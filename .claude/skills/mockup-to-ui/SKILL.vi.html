@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skill: mockup-to-ui — Dựng screen sát mockup</title>
+<style>
+  body { font-family: 'Segoe UI', system-ui, sans-serif; max-width: 920px; margin: 0 auto; padding: 24px 20px 60px; color: #2d3142; background: #fafbfc; line-height: 1.65; }
+  h1 { font-size: 1.6em; border-bottom: 3px solid #e67e22; padding-bottom: 8px; }
+  h2 { font-size: 1.25em; margin-top: 1.8em; color: #7e3f0b; }
+  code { background: #eef1f8; padding: 2px 6px; border-radius: 4px; font-size: 0.92em; }
+  .badge { display: inline-block; background: #e67e22; color: #fff; border-radius: 12px; padding: 2px 12px; font-size: 0.8em; }
+  .warn { background: #fdecea; border-left: 4px solid #e74c3c; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 0.93em; }
+  th, td { border: 1px solid #d8dce6; padding: 7px 10px; text-align: left; vertical-align: top; }
+  th { background: #fbeee2; }
+  li { margin: 5px 0; }
+</style>
+</head>
+<body>
+<span class="badge">Skill: mockup-to-ui</span>
+<h1>Dựng screen Unity sát mockup (cắt element + đặt theo toạ độ)</h1>
+<p><strong>Dùng khi:</strong> "xếp UI sát mockup", "cắt element từ mockup", "làm screen giống hình này", "gen UI bằng ChatGPT rồi dựng lại".</p>
+<p>Mockup vừa là <strong>bản thiết kế</strong> vừa là <strong>nguồn asset</strong>: thứ project đã có (template, nút, khung popup, bảng tiêu đề, nút đóng, sprite sẵn) thì dùng lại; thứ chưa có thì <strong>cắt từ mockup</strong>, làm sạch, import thành sprite — rồi đặt mọi node đúng toạ độ mockup. Dựng "na ná" là không đạt (user đã chê: "chưa giống ảnh mockup cho lắm").</p>
+<p>Tool trong <code>scripts/</code>: <code>mockup_cut.py</code> (chạy <code>py -3</code>, cần numpy + opencv-python-headless + Pillow) và <code>apply_layout.cs</code> (dán vào <code>unity_execute_code</code>, Edit mode). Ví dụ đã làm: màn PiggyBank, dữ liệu ở <code>&lt;dataDir&gt;/mockups/piggy_bank/</code> (<code>dataDir</code> trong <code>design-screen-chatgpt/config.local.json</code>).</p>
+<div class="warn"><code>python</code> trên máy này có thể trỏ vào venv của tool khác (không có pip) — dùng <code>py -3</code>.</div>
+
+<h2>1. Đo — không ước bằng mắt</h2>
+<ul>
+  <li><strong>Tỉ lệ</strong>: mockup 9:20; <code>S = 1080 / chiều rộng mockup</code> (841 px → 1.284).</li>
+  <li><strong>Khung element</strong>: tách theo khoảng cách màu LAB so với nền popup → connected components → khung chính xác của thẻ / viên / thanh / nút / nhãn / dòng chữ.</li>
+  <li><strong>Sprite có sẵn</strong> (art chính, icon): template matching có mask alpha qua dải tỉ lệ → vị trí + tỉ lệ. Điểm khớp cao chỉ chứng minh <em>vị trí</em>: ChatGPT hay <strong>vẽ lại</strong> icon nhỏ theo kiểu riêng (gem nghiêng, viền đậm) — phóng to so sánh, khác thì cắt từ mockup.</li>
+  <li><strong>Cỡ chữ</strong>: <code>fontSize ≈ chiều cao chữ hoa/số × S / 0.72</code> (Fredoka).</li>
+</ul>
+
+<h2>2. Cắt — <code>mockup_cut.py spec.json</code></h2>
+<table>
+<tr><th>type</th><th>làm gì</th></tr>
+<tr><td><code>cut</code></td><td>cắt + mask alpha (<code>roundrect</code>, <code>circle</code>, <code>diff</code> = khối lớn nhất khác màu nền, <code>hue</code> = dải màu + lấp lỗ) + <code>clean</code> (vá chữ/icon in sẵn)</td></tr>
+<tr><td><code>bar</code></td><td>thanh tiến độ → <code>_track</code> + <code>_fill</code>, 9-slice, đầu lật từ phần sạch</td></tr>
+<tr><td><code>match</code></td><td>sprite có sẵn — chỉ ghi vị trí</td></tr>
+<tr><td><code>text</code></td><td>khung + cỡ/màu chữ</td></tr>
+</table>
+<ul>
+  <li><strong>Chữ in sẵn trong viên/nhãn/ruy băng</strong>: <code>clean</code> chỉ vá điểm ảnh lệch màu viền vùng → nền phẳng sạch lại.</li>
+  <li><strong>Nền thẻ sau art chính</strong>: KHÔNG vá cả hình chữ nhật bao art — inpaint kéo màu viền thẻ vào, ra vết sẫm quanh art. Dùng <code>clean_matches</code> = vá đúng <em>hình bóng</em> sprite đã khớp (sprite thật đè lên), thêm <code>clean_hue</code> cho mẩu art mockup thò ra ngoài.</li>
+  <li>PNG ra <code>Features/&lt;X&gt;/Visuals/Mockup/</code>; import sprite Single; đặt border thanh ≈ nửa chiều cao.</li>
+</ul>
+
+<h2>2b. Cắt bị lem → nhờ ChatGPT gen lại, đừng cố vá</h2>
+<p>Vá chữ in sẵn trên hình có màu (ruy băng, viên có gradient) để lại vệt nhoè, mép dính màu, mặt lốm đốm — user đã chê ("cắt lem nhem quá ... hình nào khó cắt thì bảo chatGPT nó gen lại"). Sau mỗi lần cắt, <strong>phóng to từng sprite trên nền trung tính</strong>; cái nào lem thì gom lại 1 yêu cầu ChatGPT:</p>
+<ul>
+  <li>đính kèm sheet ảnh cắt từ mockup (phóng 2×) của các element lem;</li>
+  <li>prompt: vẽ lại thành sprite rời, <em>giữ hình dáng/màu/viền, KHÔNG chữ, KHÔNG icon</em>, lưới 2×2 cách xa, nền trong suốt, mảng màu phẳng sắc nét;</li>
+  <li><code>split_sheet.py &lt;sheet&gt; &lt;layout.json&gt; &lt;out_dir&gt; tên:mode ...</code> tách theo khối alpha (thứ tự theo hàng), co về layout (<code>fitw</code> theo bề ngang cho hình tự do, <code>pill</code> theo chiều cao + in border 9-slice ngang), import với border đó và đặt Image Sliced để viên kéo dài không méo đầu.</li>
+</ul>
+<p>Hình phẳng không có chữ in sẵn (nút quà, đầu thanh, nền thẻ sau khi vá theo bóng) thì cắt vẫn sạch.</p>
+
+<h2>3. Đặt — <code>apply_layout.cs</code></h2>
+<p><code>map.txt</code>: <code>đường dẫn node|key layout|sprite|wMul|hMul</code>. Node được neo giữa, đặt cỡ + vị trí theo layout, gán sprite (Sliced nếu có border).</p>
+<div class="warn"><strong>Bẫy:</strong> gốc Canvas của screen prefab lưu <code>localScale 0</code> + <code>sizeDelta 0</code> → đặt theo toạ độ thế giới gom mọi node về 1 điểm. Script tạm đặt gốc 1080×2400 / pivot giữa / scale 1 rồi trả lại.</div>
+<ul>
+  <li>Thứ tự vẽ: header + nút đóng sau cùng (thẻ hero rộng sẽ che nút đóng), lớp phủ (ruy băng) sau thứ nó đè.</li>
+  <li>Style chữ (cỡ, Bold, màu, viền <code>UIShadow</code>) chỉnh riêng từng screen; chữ trên nền popup màu nâu không viền.</li>
+  <li>Nới hộp chữ (<code>wMul</code> 1.1–1.6) để Best Fit không thu nhỏ / bẻ dòng.</li>
+</ul>
+
+<h2>4. Kiểm tra</h2>
+<p><strong>Chạy <code>check_layout.cs</code> trước</strong> (soát bằng máy, Edit mode, không lưu): với <code>stress.txt</code> chuỗi dài nhất + mỗi trạng thái controller 1 khối, tool báo hình vẽ sau đè vùng nét chữ thật (đo theo alpha với ảnh PNG Simple — khung ruy băng phần lớn trong suốt), chữ chồng chữ, chữ bị cắt / Best Fit chạm min. Mọi trạng thái phải OK. Ở PiggyBank tool bắt được ruy băng đè <code>USD4.99</code> và dòng báo đầy bật sẵn chồng mô tả — soát mắt ảnh chụp giá <code>$0.01</code> đã bỏ sót.</p>
+<p>Chụp live (driver unity-to-figma), ghép <strong>mockup | game</strong> cùng vùng cắt; lặp tới khi chỉ còn khác do dữ liệu (số thật, giá store test). Xoá asset bị thay (kiểm không prefab nào tham chiếu GUID), rồi đẩy frame lên Figma.</p>
+
+<h2>Bẫy chữ Unity đã gặp</h2>
+<ul>
+  <li>Text trong <code>HorizontalLayoutGroup</code> bị ép cao 27 px với font 32 → không hiện gì. Đặt tay.</li>
+  <li>Chữ nút từ template có thể đang <strong>tắt</strong> Best Fit — chỉnh <code>resizeTextMaxSize</code> không có tác dụng.</li>
+</ul>
+</body>
+</html>

@@ -1,0 +1,70 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: M_Board_Roller
+  m_Shader: {fileID: 4800000, guid: fa62fafa06f26624598e6cdf51ca9b3a, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords:
+  - _TONE
+  - _VERTEX_COLOR
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _AmbientStrength: 0.35
+    - _Cull: 2
+    - _Floor: 0.34
+    - _Form: 0.3
+    - _Gloss: 80
+    - _GlossK: 0.65
+    - _Peel: 0
+    - _ReceiveShadowStrength: 0.45
+    - _RimPower: 3.2
+    - _RimStrength: 0.25
+    - _Round: 0
+    - _Saturation: 1
+    - _SpecK: 0.9
+    - _SpecStrength: 1
+    - _Tone: 1
+    - _ToneVer: 11
+    - _UseVertexColor: 1
+    - _Wet: 0.65
+    - _Wrap: 0.5
+    m_Colors:
+    - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
+    - _Grad: {r: 0, g: 0, b: 1, a: 0}
+    - _Gummy: {r: 0, g: 0, b: 0, a: 0}
+    - _RimColor: {r: 1, g: 0.96999997, b: 0.92, a: 1}
+    - _RoundExt: {r: 1, g: 1, b: 1, a: 0}
+    - _ShadowColor: {r: 0.45, g: 0.29999998, b: 0.35999998, a: 1}
+    - _SpecColor: {r: 1, g: 1, b: 1, a: 1}
+    - _ToneDark: {r: 0.75, g: 1.15, b: -8, a: 0.75}
+    - _ToneH0: {r: -12, g: -9, b: -6, a: -3}
+    - _ToneH1: {r: -1, g: 0, b: 2, a: 3}
+    - _ToneHi: {r: 1.12, g: 0.75, b: 4, a: 0.35}
+    - _ToneS0: {r: 1.2, g: 1.18, b: 1.14, a: 1.08}
+    - _ToneS1: {r: 1.03, g: 1, b: 0.95, a: 0.9}
+    - _ToneV0: {r: 0.45, g: 0.58, b: 0.72, a: 0.86}
+    - _ToneV1: {r: 0.96, g: 1.03, b: 1.07, a: 1.1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

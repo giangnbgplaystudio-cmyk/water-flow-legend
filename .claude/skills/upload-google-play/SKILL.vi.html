@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skill: upload-google-play — Up AAB lên Google Play bằng fastlane</title>
+<style>
+  body { font-family: 'Segoe UI', system-ui, sans-serif; max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; color: #2d3142; background: #fafbfc; line-height: 1.65; }
+  h1 { font-size: 1.6em; border-bottom: 3px solid #34a866; padding-bottom: 8px; }
+  h2 { font-size: 1.25em; margin-top: 1.8em; color: #14502c; }
+  code { background: #eef1f8; padding: 2px 6px; border-radius: 4px; font-size: 0.92em; }
+  pre { background: #1e2433; color: #e8ecf5; padding: 14px 16px; border-radius: 8px; overflow-x: auto; font-size: 0.9em; line-height: 1.5; }
+  pre code { background: none; padding: 0; color: inherit; }
+  .badge { display: inline-block; background: #34a866; color: #fff; border-radius: 12px; padding: 2px 12px; font-size: 0.8em; margin-bottom: 4px; }
+  .warn { background: #fdf2e3; border-left: 4px solid #e08a2b; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  ol li, ul li { margin: 5px 0; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+  th, td { border: 1px solid #d4dae6; padding: 8px 10px; text-align: left; font-size: 0.94em; }
+  th { background: #e8f6ee; }
+</style>
+</head>
+<body>
+<span class="badge">Skill: upload-google-play</span>
+<h1>Up AAB lên Google Play — lane <code>release</code> / <code>upload_google_play</code></h1>
+<p><strong>Dùng khi nào:</strong> "up lên Play", đẩy internal testing, release lên store, hoặc upload Play bị lỗi. <strong>KHÔNG</strong> dùng để build (→ <code>setup-auto-build</code>), iOS (→ <code>upload-app-store-connect</code>), hay phát tester ngoài Play (→ <code>upload-firebase-distribution</code>).</p>
+
+<h2>Setup 1 lần</h2>
+<ol>
+  <li><strong>Service-account key:</strong> Play Console → Setup → API access → tạo/link service account → cấp quyền <strong>release</strong> trên app → tải JSON → lưu thành <code>AutoBuild/googlekey.json</code> (git-ignore, theo máy).</li>
+  <li>Appfile tự đọc package từ ProjectSettings — không phải sửa gì.</li>
+  <li>Chọn track: hằng <code>PLAY_STORE_TRACK</code> đầu Fastfile (<code>internal</code>/<code>alpha</code>/<code>beta</code>/<code>production</code>).</li>
+  <li>App <strong>mới tinh</strong> phải upload lần đầu bằng tay trên Console (API không tạo được app record); từ lần 2 dùng lane.</li>
+</ol>
+
+<h2>Cách dùng</h2>
+<pre><code>cd AutoBuild
+release.cmd                                   &#35; build AAB + upload (1 click)
+release.cmd version:2.0.1 version_code:99
+bundle exec fastlane android upload_google_play version:2.0.1   &#35; up AAB có sẵn</code></pre>
+
+<h2>Bẫy (gotchas)</h2>
+<div class="warn"><strong>Account developer bị removed/suspended = CHẾT MỌI TRACK, kể cả internal testing</strong> — banner Console ghi "changes won't be published", API trả 403/package not found. Sửa account (verify danh tính / appeal); trong lúc chờ dùng <code>upload-firebase-distribution</code>. ĐỪNG tạo account mới để lách — Google ban liên đới.</div>
+<ul>
+  <li>Chữ ký AAB phải khớp <strong>upload key</strong> đã đăng ký; build ký debug luôn bị từ chối.</li>
+  <li><code>versionCode</code> phải LỚN HƠN mọi bản đã up trên track — auto-increment của <code>setup-auto-build</code> lo được, miễn là commit thay đổi ProjectSettings sau mỗi bản ship.</li>
+  <li>App mới bắt buộc AAB (Play bỏ APK cho app mới từ 2021).</li>
+  <li>Service account theo TÀI KHOẢN Play — key của account khác không up được dù cùng package.</li>
+</ul>
+
+<h2>Cấu hình theo project</h2>
+<p>Điền cho project hiện tại (lấy từ <code>.env</code> / <code>fastlane/.env.default</code> / tài liệu project) hoặc hỏi user. Không ghi secret (mật khẩu, nội dung key) vào skill.</p>
+<ul>
+  <li><strong>Package</strong>: <code>&lt;package-id&gt;</code></li>
+  <li><strong>Track</strong>: <code>&lt;track&gt;</code> (e.g. <code>internal</code>)</li>
+  <li><strong>Service-account key</strong>: <code>AutoBuild/googlekey.json</code> — <code>&lt;present | missing&gt;</code></li>
+  <li><strong>Account status</strong>: <code>&lt;ok | blocked&gt;</code> — if the Play account is blocked, use <code>upload-firebase-distribution</code> meanwhile</li>
+</ul>
+</body>
+</html>

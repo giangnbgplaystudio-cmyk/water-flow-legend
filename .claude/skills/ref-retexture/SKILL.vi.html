@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skill: ref-retexture — Làm lại màu và lỗ giống ref cho model của artist</title>
+<style>
+  body { font-family: 'Segoe UI', system-ui, sans-serif; max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; color: #2d3142; background: #fafbfc; line-height: 1.65; }
+  h1 { font-size: 1.6em; border-bottom: 3px solid #e8a317; padding-bottom: 8px; }
+  h2 { font-size: 1.25em; margin-top: 1.8em; color: #7a5200; }
+  code { background: #eef1f8; padding: 2px 6px; border-radius: 4px; font-size: 0.92em; }
+  pre { background: #1e2433; color: #e8ecf5; padding: 14px 16px; border-radius: 8px; overflow-x: auto; font-size: 0.9em; line-height: 1.5; }
+  pre code { background: none; padding: 0; color: inherit; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+  th, td { border: 1px solid #d9dde6; padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: #fff4dc; }
+  .rule { background: #fff8e6; border-left: 4px solid #e8a317; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  .warn { background: #fdf0ee; border-left: 4px solid #c0392b; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  ol li, ul li { margin: 5px 0; }
+</style>
+</head>
+<body>
+<h1>ref-retexture — Model của artist, màu và lỗ lấy theo ảnh ref</h1>
+
+<p>Đây là nửa "màu + lỗ" của skill <a href="../fruit-models/SKILL.vi.html">fruit-models</a>, phần user đã duyệt trên quả ớt ngày 2026-12-09. Skill này áp nửa đó lên model do artist 3D làm. Ngày 2026-12-09 đã làm ớt, bóng đá, dưa hấu, đạt 85–93% so với ref.</p>
+
+<div class="rule">Không sửa hình của artist. Model chỉ được xoay, xoay trong mặt phẳng, phóng to/thu nhỏ đều và dời cho khớp ảnh ref. Không đỉnh nào bị đổi.</div>
+
+<h2>Đầu vào</h2>
+<ul>
+  <li><code>views/&lt;món&gt;/ref.png</code>: ảnh ref có nền trong suốt.</li>
+  <li><code>views/&lt;món&gt;/&lt;file&gt;.fbx</code> và <code>&lt;file&gt;_Base_Color.png</code>, lấy từ file zip artist gửi. File normal của artist không dùng, vì lỗ lấy từ ref.</li>
+  <li>Các zip đến nay đều giống nhau: 1 mesh, 1 vật liệu, trục kiểu Maya (Z lên, mặt trước −Y), mặt sau đã cắt hở sẵn.</li>
+</ul>
+
+<h2>Chạy</h2>
+<pre><code>K=.claude/skills/ref-retexture
+bash $K/scripts/run.sh $K/presets/&lt;món&gt;.json &lt;scratchpad&gt;/rt/&lt;món&gt; &lt;tag&gt; [Assets/02_Gameplay/Res/Models]</code></pre>
+<p>Mỗi món mất khoảng 1 phút. Không truyền thư mục Models thì chỉ ra ảnh xem trước trong Blender.</p>
+<table>
+<tr><th>Bước</th><th>Script</th><th>Việc</th></tr>
+<tr><td>chuẩn hoá</td><td>run.sh</td><td>Ghi bản preset có đường dẫn tuyệt đối vào <code>&lt;out&gt;/preset.json</code>. Mọi script đọc bản này.</td></tr>
+<tr><td>box mẫu lỗ</td><td><code>auto_boxes.py</code></td><td>Vùng nào chưa có box thì tự chọn ô vuông lớn nhất của vùng đó trên ref, ưu tiên gần giữa.</td></tr>
+<tr><td>xoá lỗ artist</td><td><code>art_prep.py</code></td><td>Xoá lỗ trên paint của artist, chỉ giữ bố cục màu (sọc, mảng).</td></tr>
+<tr><td>nhập model</td><td><code>import_art.py</code> (Blender)</td><td>
+  <ul>
+    <li>Xoay theo <code>rot</code>, rồi <b>tự dò góc nghiêng</b> trong mặt phẳng sao cho viền khớp ref nhất, rồi khớp khung ref.</li>
+    <li>Gán vùng cuống/lá theo từng mặt.</li>
+    <li>Làm UV mới: đường cắt ở mép hở và ở ranh giới cuống, cùng mật độ texel.</li>
+    <li>Bake paint sạch sang UV mới, bake AO.</li>
+  </ul>
+</td></tr>
+<tr><td>bóng đổ</td><td><code>bake_shadow.py</code> (fruit-models)</td><td>Bóng của đèn chính.</td></tr>
+<tr><td>màu nền</td><td><code>art_texture.py</code></td><td>Phân vùng theo từng texel từ paint của artist. Mỗi vùng được chỉnh màu cho trùng trung bình và độ trải màu của ref, rồi nhân AO và bóng.</td></tr>
+<tr><td>lỗ</td><td><code>tile_pores.py</code> (fruit-models)</td><td>Ô lỗ cắt từ ref, theo từng vùng.</td></tr>
+<tr><td>mặt trước</td><td><code>project_ref.py</code> (fruit-models)</td><td>Chiếu ảnh ref lên mọi texel thấy được từ phía trước.</td></tr>
+<tr><td>xuất</td><td><code>fruit_export.py</code> (fruit-models)</td><td>Để <code>cull_back</code> null vì artist đã cắt mặt sau.</td></tr>
+</table>
+
+<h2>Preset</h2>
+<ul>
+  <li><code>art.rot</code>: góc xoay XYZ sau transform của FBX. FBX kiểu Maya dùng <code>[-90, 0, 0]</code>.</li>
+  <li><code>art.roll</code>: cố định góc nghiêng. Mặc định tự dò trong khoảng −30..30°.</li>
+  <li><code>art.texture</code> null: FBX không kèm texture (hong.fbx). Khi đó mỗi vùng lấy màu theo ref.</li>
+  <li><code>art.tilt</code>: chúc đỉnh về phía người xem. Đặt <code>"auto"</code> để dò cùng góc nghiêng. Quả hồng cần +31° vì ref nhìn từ trên xuống, viền khớp tăng từ 0.887 lên 0.980.</li>
+  <li><code>shells</code>: chọn mảnh rời theo thứ hạng kích thước, 0 là mảnh lớn nhất. Với quả hồng: lá <code>[1,2,3,4]</code>, cuống <code>[5]</code>.</li>
+  <li><code>art.fit</code>, <code>scale</code>, <code>clean_px</code>, <code>split_front_back</code>: các tuỳ chọn khác (xem SKILL.md).</li>
+  <li><code>hues</code>: luật màu trên ref. <code>zones[].art</code>: luật màu trên paint của artist. Luật có thể là:
+    <ul>
+      <li><code>[lo, hi]</code> theo hue;</li>
+      <li><code>{"h","s","v","box"}</code>, trong đó box tính bằng pixel ref;</li>
+      <li>một danh sách luật (lấy hợp).</li>
+    </ul>
+    Luật đứng sau thắng.</li>
+  <li><code>part</code>: vùng hình học (cuống, lá), quyết định theo từng mặt, bằng màu hoặc <code>loose</code> (mảnh rời). Chỉ giữ mảng liền lớn nhất.</li>
+  <li><code>group</code>: các vùng cùng nhóm thì mặt trước lấy ref của nhau.</li>
+</ul>
+
+<h2>Chọn group</h2>
+<ul>
+  <li><b>Chung nhóm</b> khi artist vẽ bố cục khác ref. Ví dụ dưa hấu: hai loại sọc chung nhóm "body", nên mặt trước ra đúng sọc ref, mặt bên giữ sọc artist. Game chỉ nhìn mặt trước.</li>
+  <li><b>Nhóm riêng</b> khi bố cục theo hình học đã khớp ref. Ví dụ bóng đá: mảng trắng và mảng đen tách nhóm.</li>
+</ul>
+
+<h2>Unity</h2>
+<ol>
+  <li>Sao lưu <code>Res/Models/&lt;Name&gt;</code> vào scratchpad.</li>
+  <li>Thêm tên vào <code>BlenderItems</code> trong <code>SpongeModelPostprocessor.cs</code>. <b>Chờ biên dịch xong rồi mới import lại FBX</b>; import trước đó sẽ bị xoay kiểu Maya.</li>
+  <li>Sửa prefab:
+    <ul>
+      <li>mesh gốc là <code>&lt;name&gt;</code> của FBX mới;</li>
+      <li>chỉ một vật liệu <code>Sponge_&lt;name&gt;_0</code>;</li>
+      <li>xoá child <code>stem</code> nếu có.</li>
+    </ul>
+  </li>
+  <li>Vật liệu: chép thông số từ <code>Pepper/Sponge_pepper_0.mat</code>, rồi gán <code>_MainTex</code> và <code>_Normal</code> mới. Vật liệu cũ của artist có thể bị tô màu: dưa hấu có <code>_Color</code> đỏ.</li>
+  <li>Render bằng <code>unity_render.cs.txt</code>, chấm điểm bằng <code>eval_zones.py &lt;out&gt;/preset.json</code>.</li>
+</ol>
+
+<h2>Kết quả 2026-12-09</h2>
+<table>
+<tr><th>Món</th><th>Điểm</th><th>Viền</th><th>dE</th><th>Lỗ</th><th>Ghi chú</th></tr>
+<tr><td>dưa hấu</td><td>93.0%</td><td>0.960</td><td>1.5</td><td>0.892</td><td>sọc chung một nhóm</td></tr>
+<tr><td>bóng đá</td><td>90.2%</td><td>0.982</td><td>4.5</td><td>0.961</td><td>gain mảng đen 1.25</td></tr>
+<tr><td>hồng</td><td>83.2%</td><td>0.979</td><td>7.5</td><td>0.908</td><td>FBX không có texture; tự dò độ chúc +31°; không gain; lá và cuống không chiếu ref</td></tr>
+<tr><td>ớt</td><td>85.4%</td><td>0.927</td><td>5.5</td><td>0.905</td><td>múi của artist khác ref nên viền bị giới hạn</td></tr>
+</table>
+
+<h2>Lưu ý</h2>
+<div class="warn">
+  <ul>
+    <li>Gợi ý "gain x" của eval là nhiễu khi vùng gần đen hoặc kênh màu gần 0 (kênh xanh dương của màu vàng). Trên bóng đá, gợi ý ×2.2 làm mảng đen thành xám. Với vùng tối, nhìn bằng mắt để quyết.</li>
+    <li><b>Lá/cuống có hai lớp viền</b> (user góp ý 2026-12-09, quả hồng): lá của artist không trùng chỗ lá trong ref, nên chiếu ref lên sẽ vẽ thêm một viền lá thứ hai. Cách sửa:
+      <ul>
+        <li>tắt chiếu ref cho các vùng đó: <code>project.nz</code> đặt <code>[2, 3]</code>;</li>
+        <li>cho chúng <code>shade</code> 0.35 (chuyển sáng tối theo hướng đèn), cùng AO, bóng đổ và lỗ cắt từ ref.</li>
+      </ul>
+      Thân vẫn chiếu ref như cũ.</li>
+    <li><b>Sai màu ở chỗ model là thân nhưng ref là vùng khác</b> (user góp ý 2026-12-09, ớt: múi sau dưới cuống, trên ref là cổ xanh). Dùng <code>project.fill</code> <code>["body"]</code>:
+      <ul>
+        <li>các texel đó lấy màu thân vá (inpaint) từ những pixel chắc chắn là thân trên ref; vá trên ảnh chưa làm mờ, vì ảnh đã mờ kéo theo quầng xanh và màu nền;</li>
+        <li>giữ lỗ trong màu, làm dịu lỗ ở mặt xiên;</li>
+        <li><b>làm phẳng normal</b> ở đó: normal của lớp lỗ ×4 làm các mặt ngửa lên thành vệt sáng nhạt (tìm ra bằng cách render với <code>_NormalMapMultiplier</code> 0).</li>
+      </ul>
+      Ớt cũng cần <code>art.split_front_back</code> true, vì một đĩa UV duy nhất ép bẹp múi sau.</li>
+    <li>Vùng màu cam/đỏ: kênh đỏ đã gần 255 nên tăng gain chỉ đẩy kênh xanh lá, quả ngả vàng (quả hồng tụt từ 87.7% xuống 55%). Đừng gain các vùng có kênh đỏ trội.</li>
+    <li>Mảng <code>image.pixels</code> của Blender bắt đầu từ hàng dưới cùng, nên phải lấy mẫu với <code>[::-1]</code>.</li>
+    <li>Đừng đặt file tên trùng thư viện chuẩn (ví dụ <code>inspect.py</code>) trong thư mục làm việc: numpy và cv2 sẽ hỏng.</li>
+    <li>Điểm trong Blender khác điểm trong Unity. Chỉ chỉnh gain theo Unity.</li>
+  </ul>
+</div>
+</body>
+</html>

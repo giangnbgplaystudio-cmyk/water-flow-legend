@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skill: build-web-tool — dựng web tool nội bộ đúng style work-tracker</title>
+<style>
+  body { font-family: 'Segoe UI', system-ui, sans-serif; max-width: 880px; margin: 0 auto; padding: 24px 20px 60px; color: #2d3142; background: #fafbfc; line-height: 1.65; }
+  h1 { font-size: 1.6em; border-bottom: 3px solid #6366f1; padding-bottom: 8px; }
+  h2 { font-size: 1.25em; margin-top: 1.8em; color: #3b3a8f; }
+  code { background: #eef1f8; padding: 2px 6px; border-radius: 4px; font-size: 0.92em; }
+  pre { background: #1e2433; color: #e8ecf5; padding: 14px 16px; border-radius: 8px; overflow-x: auto; font-size: 0.9em; line-height: 1.5; }
+  pre code { background: none; padding: 0; color: inherit; }
+  .badge { display: inline-block; background: #6366f1; color: #fff; border-radius: 12px; padding: 2px 12px; font-size: 0.8em; margin-bottom: 4px; }
+  .rule { background: #eceefc; border-left: 4px solid #6366f1; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  .warn { background: #fdf0e6; border-left: 4px solid #e08a3c; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 0.92em; }
+  th, td { border: 1px solid #d8dce8; padding: 6px 10px; text-align: left; }
+  th { background: #eef1f8; }
+  ul li { margin: 5px 0; }
+  .swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 4px; border: 1px solid rgba(0,0,0,.15); }
+</style>
+</head>
+<body>
+<span class="badge">Skill: build-web-tool</span>
+<h1>Dựng web tool nội bộ — đúng style work-tracker</h1>
+<p><strong>Dùng khi nào:</strong> "dựng web / build dashboard / làm trang HTML xem dữ liệu" cho dự án. Mọi web tool phải nhìn giống <strong>work-tracker</strong> (dark glassmorphism, Inter, sidebar + topbar) — đây là ý user, không thương lượng.</p>
+
+<h2>Style lấy ở đâu</h2>
+<table>
+  <tr><th>File</th><th>Là gì</th></tr>
+  <tr><td><code>reference/work-tracker-style.css</code></td><td>Bản port chưng cất — <strong>copy nguyên vào folder tool mới</strong> làm điểm xuất phát (token + glass + shell + stat-card + data-table + seg-toggle + chart)</td></tr>
+  <tr><td><code>reference/work-tracker-full.css</code></td><td>Bản gốc đầy đủ 2900 dòng — đào thêm component khi cần (kanban, modal, token-filter, gantt, lightbox…)</td></tr>
+  <tr><td><code>D:\AppProject\work-tracker\web\src\index.css</code></td><td>Nguồn sống, đối chiếu khi cần bản mới nhất</td></tr>
+</table>
+<p>Mẫu chuẩn user đã duyệt: <code>AI/BalanceDashboard/</code> (đọc README.md) — copy cấu trúc từ đó.</p>
+
+<h2>Token cốt lõi</h2>
+<ul>
+  <li><span class="swatch" style="background:#0f172a"></span><code>--bg #0f172a</code> · <span class="swatch" style="background:#1e293b"></span><code>--surface #1e293b</code> · <span class="swatch" style="background:#6366f1"></span><code>--primary #6366f1</code></li>
+  <li><code>--text #f8fafc</code> · <code>--muted #94a3b8</code> · <code>--border rgba(255,255,255,.1)</code> · radius 16/8 · font <strong>Inter</strong> (Google Fonts + fallback system-ui)</li>
+  <li>Shell: <code>bg-premium</code> → <code>app-shell</code> (sidebar 260px + main) → <code>topbar</code> sticky blur → <code>tab-scroller</code>; nav active = nền primary + glow</li>
+</ul>
+
+<h2>Quy tắc bắt buộc</h2>
+<ul>
+  <li>Tool đặt trong <code>AI/{TênTool}/</code> — KHÔNG publish Artifact.</li>
+  <li>Chạy bằng <code>file://</code>, không server, không CDN: dữ liệu nhúng qua <code>data.js</code> sinh bởi <code>refresh_data.ps1</code> + <code>.bat</code>.</li>
+  <li>Chart tự viết SVG; load skill <code>dataviz</code> trước khi viết chart mới. Palette series (đã validate trên nền #0f172a):
+    <span class="swatch" style="background:#0284c7"></span>s1 <span class="swatch" style="background:#d97706"></span>s2 <span class="swatch" style="background:#0d9488"></span>s3 <span class="swatch" style="background:#a855f7"></span>s4 <span class="swatch" style="background:#ef4444"></span>s5 — gán CỐ ĐỊNH theo entity; bar nominal = 1 màu; tick Y làm tròn LÊN; legend khi ≥2 series; tooltip + bảng số liệu twin.</li>
+  <li><strong>Diagram luồng</strong> (core loop, sơ đồ faucet↔sink): copy engine trong <code>AI/BalanceDashboard/app.js</code> — khai báo <strong>spec thuần dữ liệu</strong> (nodes + edges), <code>renderDiagram()</code> mới dựng SVG. Nhờ tách vậy <code>checkSpec()</code> chạy trong node smoke và bắt sớm <em>id lạ / node đè nhau / tràn khung / nhãn dài quá ô</em>. 3 kiểu đi dây: <code>bus</code> (nhiều edge cùng bus gộp thành 1 trục), <code>pts</code> (waypoint tay cho vòng phản hồi), <code>straight</code> + anchor <code>:c</code> (đường toả hình quạt). Hover node → mờ phần còn lại.</li>
+  <li><code>app.js</code> node-test được (<code>module.exports</code> guard + <code>smoke()</code>); tab deep-link qua <code>#hash</code>; chèn text bằng <code>textContent</code>; UI tiếng Việt.</li>
+  <li>Xong phải smoke bằng node + screenshot từng tab bằng Edge headless rồi mới báo — <code>--screenshot</code> phải là <strong>đường dẫn tuyệt đối kiểu Windows</strong>, path tương đối bị "Access is denied".</li>
+  <li>Memory/tài liệu của tool ghi vào <code>README.md</code> trong folder tool (sống cùng code).</li>
+</ul>
+
+<div class="warn">⚠️ <strong>refresh_data.ps1 phải ASCII-only</strong> — PowerShell 5.1 đọc .ps1 không BOM theo ANSI, comment tiếng Việt có dấu là vỡ parse ngay.</div>
+<div class="warn">⚠️ <strong>Nguồn dữ liệu là Google Sheet</strong> → tải qua <strong>Sheets API + service account</strong> (<code>Keys/careful-engine-282714-*.json</code>, mẫu: <code>D:\AppProject\mss-apk-dashboard/refresh_data.py</code> — repo riêng <code>janreng/mss-apk-dashboard</code>; ps1 chỉ là wrapper gọi python). ĐỪNG dùng <code>export?format=csv&amp;gid=</code> ẩn danh: Google rate-limit giữa chừng không báo trước; .NET WebClient/Invoke-WebRequest còn bị 400 từ đầu.</div>
+<div class="warn">⚠️ <code>checkSpec()</code> KHÔNG bắt được dây chạy <strong>xuyên qua</strong> node (chỉ bắt node đè node). Đặt toạ độ bus xong vẫn phải chụp 1 ảnh soi — đã từng có bus đi đúng giữa một ô, trông như mũi tên mọc ra từ ô đó.</div>
+
+<h2>Khung folder khởi tạo</h2>
+<pre><code>AI/{TênTool}/
+├── index.html        # shell tĩnh: sidebar(nav) + topbar + #view
+├── style.css         # copy reference/work-tracker-style.css + class riêng
+├── app.js            # parse + model + render; smoke() test bằng node
+├── data.js           # SINH TỰ ĐỘNG — đừng sửa tay
+├── refresh_data.ps1  # ASCII-only → data.js (UTF8 no BOM)
+├── refresh_data.bat  # wrapper double-click
+└── README.md         # cách dùng + quyết định thiết kế + phát hiện</code></pre>
+</body>
+</html>

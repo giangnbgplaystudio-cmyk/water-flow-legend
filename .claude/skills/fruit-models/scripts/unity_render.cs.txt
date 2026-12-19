@@ -1,0 +1,24 @@
+// Paste into unity_execute_code (edit NAME / Name / OUT). Re-imports the model + textures and renders the prefab with
+// the game shader: "front" (1024, transparent, ortho 2.8 -> compare_ref.py / eval_zones.py), "game" (424 px = the
+// size on a 1080x1920 screen, look at it next to a game screenshot) and five other angles on a blue background
+// (side / back / from top / FROM BELOW: the user turns the model in the editor, all of them must be clean).
+var NAME="mangosteen"; var Name="Mangosteen";
+var OUT=@"C:\path\to\scratchpad\work\";
+var dir="Assets/02_Gameplay/Res/Models/"+Name+"/";
+foreach(var f in new[]{"sponge_"+NAME+".fbx","sponge_"+NAME+"_BaseColor.png","sponge_"+NAME+"_Normal.png"}) AssetDatabase.ImportAsset(dir+f, ImportAssetOptions.ForceUpdate);
+ShaderUtil.allowAsyncCompilation=false;
+var p=AssetDatabase.LoadAssetAtPath<GameObject>(dir+"sponge_"+NAME+".prefab");
+var views=new (string,Quaternion,float,int)[]{("front",Quaternion.identity,2.8f,1024),("game",Quaternion.identity,2.8f,424),("q34",Quaternion.Euler(0,-35,0),3.1f,640),("side",Quaternion.Euler(0,-80,0),3.1f,640),("back",Quaternion.Euler(0,180,0),3.1f,640),("fromtop",Quaternion.Euler(-55,0,0),3.1f,640),("frombelow",Quaternion.Euler(50,0,0),3.1f,640)};
+foreach(var kv in views){
+var go=(GameObject)UnityEngine.Object.Instantiate(p); go.hideFlags=HideFlags.HideAndDontSave;
+go.transform.position=new Vector3(1000,0,0); go.transform.rotation=kv.Item2*Quaternion.Euler(-90,0,0);
+var camGo=new GameObject("cap"){hideFlags=HideFlags.HideAndDontSave}; var cam=camGo.AddComponent<Camera>();
+bool tr=kv.Item1=="front"||kv.Item1=="game";
+cam.orthographic=true; cam.orthographicSize=kv.Item3; cam.clearFlags=CameraClearFlags.SolidColor; cam.backgroundColor=tr?new Color(0,0,0,0):new Color(0.47f,0.67f,0.92f,1);
+cam.transform.position=new Vector3(1000,0,-20); cam.nearClipPlane=0.1f; cam.farClipPlane=100;
+int R=kv.Item4; var rt=new RenderTexture(R,R,24,RenderTextureFormat.ARGB32); if(kv.Item1=="game") rt.antiAliasing=4; cam.targetTexture=rt;
+cam.Render(); RenderTexture.active=rt;
+var t=new Texture2D(R,R,TextureFormat.RGBA32,false); t.ReadPixels(new Rect(0,0,R,R),0,0); t.Apply();
+System.IO.File.WriteAllBytes(OUT+NAME+"_"+kv.Item1+".png",t.EncodeToPNG());
+RenderTexture.active=null; UnityEngine.Object.DestroyImmediate(go);UnityEngine.Object.DestroyImmediate(camGo);rt.Release();}
+return "ok";

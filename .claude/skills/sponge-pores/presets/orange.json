@@ -1,0 +1,101 @@
+{
+ "slope": 0.55,
+ "slope_max": 0.45,
+ "height_blur": 1.6,
+ "zones": [
+  {
+   "name": "body",
+   "match_lo": [
+    200,
+    90,
+    0
+   ],
+   "match_hi": [
+    255,
+    190,
+    60
+   ],
+   "target": [
+    255,
+    145,
+    28
+   ],
+   "flatten": 60,
+   "flatten_keep": 0.25,
+   "old_grow": 2.5,
+   "old_dark": 0.9,
+   "pore_sat": 1.4,
+   "pore_dark": 0.88,
+   "pores": [
+    {
+     "r": [
+      0.09,
+      0.12
+     ],
+     "density": 2.2,
+     "depth": 0.5,
+     "profile": 2,
+     "tint": 1,
+     "tint_gamma": 0.05,
+     "blue": true,
+     "min_gap": 0.3,
+     "margin": 1.05,
+     "irregular": 0,
+     "aspect": 1.05
+    },
+    {
+     "r": [
+      0.04,
+      0.06
+     ],
+     "density": 4.4,
+     "depth": 0.5,
+     "profile": 2,
+     "tint": 1,
+     "tint_gamma": 0.05,
+     "blue": true,
+     "min_gap": 0.15,
+     "margin": 1.1,
+     "irregular": 0,
+     "aspect": 1.05
+    },
+    {
+     "r": [
+      0.012,
+      0.022
+     ],
+     "density": 6.5,
+     "depth": 0.5,
+     "profile": 2,
+     "tint": 1,
+     "tint_gamma": 0.05,
+     "blue": true,
+     "min_gap": 0.08,
+     "margin": 1.2,
+     "irregular": 0,
+     "aspect": 1.0
+    }
+   ]
+  },
+  {
+   "name": "calyx",
+   "match_lo": [
+    60,
+    120,
+    0
+   ],
+   "match_hi": [
+    180,
+    240,
+    60
+   ],
+   "target": [
+    145,
+    215,
+    45
+   ],
+   "keep_normal": true
+  }
+ ],
+ "lum_recolor": true
+}

@@ -1,0 +1,494 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace FlowLegend
+{
+    /// <summary>
+    /// Port of LevelSegment / LevelSegmentBase serialized data + the runtime role of WaterFlowController/PipesController.
+    /// Camera (Bounds mode), final connectors and all pipe/hose data are RECOVERED from the segment prefab.
+    /// Flow propagation order/timing is ESTIMATED (WaterFlowController method bodies not disassembled yet).
+    /// </summary>
+    public class FLLevelSegment : MonoBehaviour
+    {
+        public enum OrthoSizeMode { Vertical = 0, Horizontal = 1, Bounds = 2 }
+
+        [Header("LevelSegmentBase (RECOVERED)")]
+        public OrthoSizeMode orthoSizeMode = OrthoSizeMode.Bounds;
+        public float cameraOrthosize = 20f;
+        public Transform[] cameraBounds;
+        public float menuCameraOrthosizeOffset = 5f;
+        public Transform tutorialTextRoot;
+        public FLConnector[] finalConnectors;
+        public LiquidType startLiquidType;
+        [Header("Content")]
+        public FLPipe[] pipes;
+        public FLCorrugatedHose[] hoses;
+        public Camera targetCamera;
+        [Header("Audio")]
+        public AudioSource sfx;
+        public AudioClip connectGood, connectBad, hoseGrab, winClip;
+
+        public event Action Completed;
+        public event Action<FLCorrugatedHose> HoseGrabbed, HoseConnected, HoseDropFailed;
+        public bool IsCompleted { get; private set; }
+
+        readonly List<FLEnd> _allEnds = new List<FLEnd>();
+        FLCorrugatedHose _drag;
+        Vector3 _dragTarget, _lastTouch;
+
+        void Start()
+        {
+            if (!targetCamera) targetCamera = Camera.main;
+            FitCamera();
+            foreach (var p in pipes) p.BuildEnds();
+            foreach (var p in pipes) _allEnds.AddRange(p.ends);
+            foreach (var fc in finalConnectors) if (fc && fc.end != null) fc.end.IsFinal = true;
+            foreach (var h in hoses) SetupHose(h);
+            LinkStaticEnds();
+            RefreshConnectorVisuals();
+        }
+
+        public void FitCamera()
+        {
+            if (!targetCamera) return;
+            float aspect = targetCamera.aspect;
+            if (orthoSizeMode == OrthoSizeMode.Bounds && cameraBounds != null && cameraBounds.Length >= 2)
+            {
+                Vector3 a = cameraBounds[0].position, b = cameraBounds[1].position;
+                Vector3 c = (a + b) * 0.5f;
+                float h = Mathf.Abs(b.y - a.y) * 0.5f, w = Mathf.Abs(b.x - a.x) * 0.5f;
+                targetCamera.orthographicSize = Mathf.Max(h, w / aspect);  // ESTIMATED fit rule
+                var cp = targetCamera.transform.position; targetCamera.transform.position = new Vector3(c.x, c.y, cp.z);
+            }
+            else
+            {
+                targetCamera.orthographicSize = orthoSizeMode == OrthoSizeMode.Horizontal ? cameraOrthosize / aspect : cameraOrthosize;
+                var cp = targetCamera.transform.position;   // ESTIMATED: centred on the segment root
+                targetCamera.transform.position = new Vector3(transform.position.x, transform.position.y, cp.z);
+            }
+        }
+
+        void SetupHose(FLCorrugatedHose h)
+        {
+            var p = h.pipe;
+            foreach (var e in p.ends)
+            {
+                bool movable = e.connectors.Exists(c => c.isMovableConnector);
+                if (movable) h.freeEnd = e; else h.fixedEnd = e;
+            }
+        }
+
+        void LinkStaticEnds()
+        {
+            foreach (var a in _allEnds)
+            {
+                if (a.linked != null || a.pipe.isHose) continue;
+                foreach (var b in _allEnds)
+                {
+                    if (b == a || b.pipe == a.pipe || b.linked != null || b.pipe.isHose) continue;
+                    if (Vector2.Distance(a.position, b.position) < FLConstants.PipeLinkDistance) { a.linked = b; b.linked = a; break; }
+                }
+            }
+            foreach (var h in hoses)
+            {
+                if (h.fixedEnd == null) continue;
+                FLEnd best = null; float bd = FLConstants.HoseFixedLinkDistance;
+                foreach (var e in _allEnds)
+                {
+                    if (e.pipe.isHose || e.linked != null) continue;
+                    float d = Vector2.Distance(e.position, h.fixedEnd.position);
+                    if (d < bd) { bd = d; best = e; }
+                }
+                if (best != null) { best.linked = h.fixedEnd; h.fixedEnd.linked = best; }
+            }
+        }
+
+        void RefreshConnectorVisuals()
+        {
+            foreach (var e in _allEnds)
+            {
+                if (e.pipe.isHose) continue;
+                bool pipeToPipe = e.linked != null && !e.linked.pipe.isHose;
+                // reference L1_a: a pipe end feeding a hose's fixed start shows only the hose's (connected, silver) coupler
+                bool hoseStart = e.linked != null && e.linked.pipe.isHose;
+                if (e.hoseVisual) e.hoseVisual.gameObject.SetActive(!pipeToPipe && !hoseStart);
+                if (e.pipeVisual) e.pipeVisual.gameObject.SetActive(pipeToPipe);
+            }
+        }
+
+        // ---------------- input (HoseMovementHandler) ----------------
+        void Update()
+        {
+            HandleInput();
+            UpdateFlow(Time.deltaTime);
+        }
+
+        Vector3 PointerWorld(Vector2 screen)
+        {
+            var w = targetCamera.ScreenToWorldPoint(new Vector3(screen.x, screen.y, -targetCamera.transform.position.z));
+            w.z = 0f; return w;
+        }
+
+        void HandleInput()
+        {
+            var pointer = Pointer.current;
+            if (pointer == null || !targetCamera || IsCompleted) return;
+            Vector3 w = PointerWorld(pointer.position.ReadValue());
+            if (pointer.press.wasPressedThisFrame)
+            {
+                float best = FLConstants.HoseGrabDistance;
+                foreach (var h in hoses)
+                {
+                    float d = Vector2.Distance(h.movableConnector.position, w);
+                    if (d < best) { best = d; _drag = h; }
+                }
+                if (_drag)
+                {
+                    Disconnect(_drag);
+                    _drag.dragging = true;
+                    // RECOVERED OnFingerTouch @0x10DD3E0: lastTouch = touch + hoseRight (forces the first TryDrag through),
+                    // lastDragPosition = current end position; then TryDrag runs once.
+                    _lastTouch = w - _drag.WallOut;
+                    _dragTarget = _drag.lastPoint.position;
+                    TryDrag(w);
+                    Play(hoseGrab);
+                    if (FLVfxAudio.Instance) FLVfxAudio.Instance.PlayGrab();
+                    HoseGrabbed?.Invoke(_drag);
+                }
+            }
+            if (_drag && pointer.press.isPressed)
+            {
+                TryDrag(w);   // bounded target; the end follows it in FixedUpdate
+                UpdateNearestBlink(_drag);
+                if (FLVfxAudio.Instance) FLVfxAudio.Instance.UpdateHoseDrag(pointer.position.ReadValue());
+            }
+            if (_drag && pointer.press.wasReleasedThisFrame)
+            {
+                ReleaseHose(_drag);
+                _drag = null;
+            }
+        }
+
+        /// <summary>RECOVERED HoseMovementHandler.TryDrag @0x10DD710: ignore finger moves under 0.1; target = finger +
+        /// (0,2.5) (WorldOffset); if it moved more than 0.05 from the end, lastDragPosition = root + BoundPosition(target - root).</summary>
+        void TryDrag(Vector3 w)
+        {
+            if (((Vector2)(w - _lastTouch)).magnitude < FLConstants.DragTouchDeadZone) return;
+            Vector3 tgt = _drag.DragOffsetTarget(w);
+            if (((Vector2)(tgt - _drag.lastPoint.position)).magnitude <= FLConstants.DragMinTargetMove) return;
+            _lastTouch = w;
+            _dragTarget = _drag.BoundDragTarget(w);
+        }
+
+        /// <summary>RECOVERED HoseMovementHandler.FixedUpdate @0x10DC274: pos += (lastDragPosition - pos) * 0.22 per fixed step.</summary>
+        void FixedUpdate()
+        {
+            if (!_drag || !_drag.dragging) return;
+            Vector3 p = _drag.lastPoint.position;
+            Vector3 t = new Vector3(_dragTarget.x, _dragTarget.y, p.z);
+            if (((Vector2)(t - p)).sqrMagnitude < Mathf.Epsilon) return;
+            _drag.SetFree(p + (t - p) * FLConstants.FingerFollowCoeff);
+        }
+
+        void ReleaseHose(FLCorrugatedHose h)
+        {
+            h.dragging = false;
+            if (h.freeEnd != null) h.freeEnd.position = h.movableConnector.position;
+            var target = FindSnapTarget(h);
+            if (target != null) { Connect(h, target); return; }
+            // RECOVERED HoseConnector.Return @0x10D5138 -> StopBlinkEffect
+            StopNearestBlink(h);
+            h.ReturnToRest(); Play(connectBad);
+            if (FLVfxAudio.Instance) FLVfxAudio.Instance.PlayHoseReturn();
+            HoseDropFailed?.Invoke(h);
+        }
+
+        /// <summary>Test/replay hook: grab hose h (as a finger press on its free end would).</summary>
+        public void GrabHose(FLCorrugatedHose h)
+        {
+            Disconnect(h);
+            h.dragging = true;
+            HoseGrabbed?.Invoke(h);
+        }
+
+        /// <summary>Test/replay hook: move a grabbed hose's free end (one finger-drag frame, no follow smoothing).</summary>
+        public void DragHoseTo(FLCorrugatedHose h, Vector3 world)
+        {
+            h.SetFree(world);
+            UpdateNearestBlink(h);
+        }
+
+        /// <summary>Test/replay hook: release a grabbed hose where it is (finger up).</summary>
+        public bool ReleaseHoseForTest(FLCorrugatedHose h) { ReleaseHose(h); return h.IsSnapping; }
+
+        /// <summary>Test/replay hook: drop hose h's free end at a world position, exactly as a finger release would.</summary>
+        public bool DropHoseAt(FLCorrugatedHose h, Vector3 world)
+        {
+            Disconnect(h);
+            h.SetFree(world);
+            UpdateNearestBlink(h);
+            ReleaseHose(h);
+            return h.IsSnapping;
+        }
+
+        // ---------------- connector blink (HoseConnector.FixedUpdate @0x10D4648) ----------------
+        // RECOVERED: while the movable connector moves, nearest = GetNearestConnector(candidates) (@0x10D4D6C: closest
+        // free connector to the moving one whose distance from StartTransformPosition is <= MaxAvailableLength). On change
+        // the old nearest stops blinking and the new one starts; the moving connector blinks while a nearest exists.
+        // InvokeConnected stops both (@0x10D6700). StartTransformPosition / MaxAvailableLength = hose root / MaxReach (ESTIMATED).
+        readonly Dictionary<FLCorrugatedHose, FLEnd> _nearest = new Dictionary<FLCorrugatedHose, FLEnd>();
+
+        FLConnectorBlink BlinkOf(FLEnd e)
+        {
+            if (e == null || !e.hoseVisual) return null;
+            Renderer r = null;
+            foreach (var x in e.hoseVisual.GetComponentsInChildren<Renderer>(true))
+                if (x.name == "Mesh") { r = x; break; }
+            if (!r) r = e.hoseVisual.GetComponentInChildren<Renderer>(true);
+            return FLConnectorBlink.On(r, FLVfxAudio.Instance ? FLVfxAudio.Instance.connectorStar : null);
+        }
+
+        FLConnectorBlink BlinkOf(FLCorrugatedHose h) =>
+            h && h.movableConnectorMesh ? FLConnectorBlink.On(h.movableConnectorMesh, FLVfxAudio.Instance ? FLVfxAudio.Instance.connectorStar : null) : null;
+
+        void UpdateNearestBlink(FLCorrugatedHose h)
+        {
+            FLEnd best = null; float bd = float.MaxValue;
+            Vector3 p = h.movableConnector.position;
+            Vector3 root = h.transform.position;
+            float reach = h.MaxReach;
+            foreach (var e in _allEnds)
+            {
+                if (!IsFreeTarget(e, h)) continue;
+                float d = Vector2.Distance(e.position, p);
+                if (d < bd) { bd = d; best = e; }
+            }
+            if (best != null && Vector2.Distance(root, best.position) > reach) best = null;
+            _nearest.TryGetValue(h, out var old);
+            if (old != best)
+            {
+                var ob = BlinkOf(old); if (ob) ob.StopBlink();
+                var nb = BlinkOf(best); if (nb) nb.StartBlink();
+                _nearest[h] = best;
+            }
+            var own = BlinkOf(h);
+            if (own) { if (best != null) { if (!own.IsBlinking) own.StartBlink(); } else own.StopBlink(); }
+        }
+
+        void StopNearestBlink(FLCorrugatedHose h, FLEnd also = null)
+        {
+            if (_nearest.TryGetValue(h, out var old)) { var ob = BlinkOf(old); if (ob) ob.StopBlink(); _nearest.Remove(h); }
+            var ab = BlinkOf(also); if (ab) ab.StopBlink();
+            var own = BlinkOf(h); if (own) own.StopBlink();
+        }
+
+        bool IsFreeTarget(FLEnd e, FLCorrugatedHose h)
+        {
+            if (e.pipe == h.pipe || e.linked != null || e.pipe.isHose) return false;
+            if (!e.hoseVisual || !e.hoseVisual.gameObject.activeInHierarchy) return false;
+            // a coupler another hose is already snapping to is taken (fixes two hoses landing on one coupler)
+            return !_snapReserved.TryGetValue(e, out var owner) || owner == h;
+        }
+
+        /// <summary>Free pipe ends a hose can be connected to (world positions of the coupler front).</summary>
+        public List<Vector3> FreeHoseTargets()
+        {
+            var l = new List<Vector3>();
+            foreach (var e in _allEnds)
+                if (!e.pipe.isHose && e.linked == null && e.hoseVisual && e.hoseVisual.gameObject.activeInHierarchy)
+                    l.Add(e.position + e.Outward * FLConstants.HoseConnectGap);
+            return l;
+        }
+
+        FLEnd FindSnapTarget(FLCorrugatedHose h)
+        {
+            FLEnd best = null; float bd = FLConstants.HoseSnapDistance;
+            Vector3 p = h.movableConnector.position;
+            foreach (var e in _allEnds)
+            {
+                if (!IsFreeTarget(e, h)) continue;
+                float d = Vector2.Distance(e.position + e.Outward * FLConstants.HoseConnectGap, p);
+                if (d < bd) { bd = d; best = e; }
+            }
+            return best;
+        }
+
+        // coupler -> hose currently snapping onto it (the link itself is only made when the snap tween completes)
+        readonly Dictionary<FLEnd, FLCorrugatedHose> _snapReserved = new Dictionary<FLEnd, FLCorrugatedHose>();
+        readonly List<FLEnd> _tmpEnds = new List<FLEnd>();
+
+        void ReleaseReservation(FLCorrugatedHose h)
+        {
+            _tmpEnds.Clear();
+            foreach (var kv in _snapReserved) if (kv.Value == h) _tmpEnds.Add(kv.Key);
+            foreach (var e in _tmpEnds) _snapReserved.Remove(e);
+        }
+
+        void Connect(FLCorrugatedHose h, FLEnd target)
+        {
+            var fx = FLVfxAudio.Instance;
+            if (fx) fx.PlayHoseSnapStart();
+            Play(connectGood);
+            ReleaseReservation(h);
+            _snapReserved[target] = h;
+            // RECOVERED: HoseConnector.TryConnect hands the link to the connection tween; IsConnected, the connect FX
+            // (<TryConnect>b__76_0) and WaterFlowController.OnConnected (TryRemoveWater) all run on its OnComplete, so
+            // the open end keeps pouring during the hover/plunge (MEASURED vid2 frames 282-296).
+            Transform root = h.movableConnector && h.movableConnector.childCount > 0 ? h.movableConnector.GetChild(0) : h.movableConnector;
+            h.SnapTo(target, () =>
+            {
+                if (_snapReserved.TryGetValue(target, out var owner) && owner == h) _snapReserved.Remove(target);
+                if (target.linked != null || h.freeEnd == null)
+                {
+                    // lost the coupler (should not happen with the reservation): go back instead of sitting on it unlinked
+                    StopNearestBlink(h);
+                    h.ReturnToRest();
+                    return;
+                }
+                // RECOVERED: Water effect if either connector IsPouring (= has a live water effect: our open-end leak),
+                // VFX_PipeConnect_Empty otherwise. Read before the link stops the leak.
+                bool pouring = (h.movableConnector && _leaking.Contains(h.movableConnector))
+                               || (target.hoseVisual && _leaking.Contains(target.hoseVisual));
+                h.freeEnd.linked = target; target.linked = h.freeEnd;
+                // RECOVERED HoseConnector.InvokeConnected @0x10D6700: StopBlinkEffect on both connectors
+                StopNearestBlink(h, target);
+                if (FLVfxAudio.Instance) FLVfxAudio.Instance.PlayHoseConnect(root, pouring);
+                HoseConnected?.Invoke(h);
+            });
+        }
+
+        void Disconnect(FLCorrugatedHose h)
+        {
+            ReleaseReservation(h);
+            if (h.freeEnd?.linked != null) { h.freeEnd.linked.linked = null; h.freeEnd.linked = null; }
+        }
+
+        // ---------------- flow (WaterFlowController) ----------------
+        readonly HashSet<FLPipe> _reached = new HashSet<FLPipe>();
+        readonly Queue<FLPipe> _queue = new Queue<FLPipe>();
+
+        void UpdateFlow(float dt)
+        {
+            _reached.Clear(); _queue.Clear();
+            foreach (var p in pipes)
+                if (p.IsSource) { p.fill = 1f; p.inputEnd = p.ends.Count > 0 ? p.ends[0] : null; p.liquid = p.liquidConverter; _reached.Add(p); _queue.Enqueue(p); }
+            while (_queue.Count > 0)
+            {
+                var p = _queue.Dequeue();
+                if (p.fill < 1f) continue;
+                foreach (var e in p.ends)
+                {
+                    if (e == p.inputEnd && !p.IsSource) continue;
+                    var n = e.linked; if (n == null) continue;
+                    var q = n.pipe;
+                    if (_reached.Contains(q)) continue;
+                    if (q.inputEnd != n) { q.inputEnd = n; q.fill = 0f; }
+                    q.liquid = q.liquidConverter != LiquidType.None ? q.liquidConverter : p.liquid;
+                    _reached.Add(q);
+                    q.fill = Mathf.Min(1f, q.fill + dt * FLConstants.WaterSpeed / q.WorldLength);
+                    _queue.Enqueue(q);
+                }
+            }
+            foreach (var p in pipes)
+            {
+                p.draining = !_reached.Contains(p) && p.fill > 0f;
+                if (p.draining)
+                {
+                    p.fill = Mathf.Max(0f, p.fill - dt * FLConstants.WaterSpeed / p.WorldLength);
+                    if (p.fill <= 0f) p.inputEnd = null;
+                }
+                p.ApplyView();
+                if (!p.IsSource) p.UpdateEffects(_reached.Contains(p));   // FillPipe/DrainPipe bubble effect (FLPipe)
+            }
+            UpdateFlowFx();
+            if (!IsCompleted)
+            {
+                foreach (var fc in finalConnectors)
+                {
+                    if (!fc || fc.pipe == null) continue;
+                    if (_reached.Contains(fc.pipe) && fc.pipe.fill >= 1f) { Complete(); break; }
+                }
+            }
+        }
+
+        // ---------------- flow feedback (VFX / audio, see Docs/FlowLegendReference/VFX_AUDIO_HOSE.md) ----------------
+        readonly HashSet<FLPipe> _full = new HashSet<FLPipe>();
+        readonly HashSet<Transform> _leaking = new HashSet<Transform>();
+        readonly HashSet<Transform> _leakNow = new HashSet<Transform>();
+        readonly List<Transform> _leakGone = new List<Transform>();
+
+        void UpdateFlowFx()
+        {
+            var fx = FLVfxAudio.Instance;
+            if (!fx) return;
+            bool anyFlow = false;
+            _leakNow.Clear();
+            foreach (var p in pipes)
+            {
+                if (p.IsSource) continue;
+                if (p.fill > 0f) anyFlow = true;
+                bool full = p.fill >= 1f && _reached.Contains(p);
+                if (full && _full.Add(p)) fx.PlayPipeFilled();          // RECOVERED keys tube_full_up_01..05
+                else if (!full) _full.Remove(p);
+                if (!full || IsCompleted) continue;
+                // open outlet of a full pipe/hose sprays (RECOVERED: VFX_Hose_/VFX_Pipe_ + liquid)
+                if (p.isHose)
+                {
+                    FLCorrugatedHose h = null;
+                    foreach (var x in hoses) if (x && x.pipe == p) { h = x; break; }
+                    // RECOVERED: WaterFlowController keeps the hose effect while dragging (TryRemoveWater only on
+                    // OnConnected / OnDrained); MEASURED vid2 frames 120-215 spray during the drag.
+                    if (h && h.freeEnd != null && h.freeEnd.linked == null && h.movableConnector)
+                        _leakNow.Add(h.movableConnector);
+                }
+                else
+                    foreach (var e in p.ends)
+                        if (e != p.inputEnd && e.linked == null && !e.IsFinal && e.hoseVisual && e.hoseVisual.gameObject.activeInHierarchy)
+                            _leakNow.Add(e.hoseVisual);
+            }
+            foreach (var t in _leakNow)
+                if (_leaking.Add(t))
+                {
+                    if (t.GetComponentInParent<FLCorrugatedHose>()) fx.StartHoseLeak(t); else fx.StartPipeLeak(t);
+                }
+            _leakGone.Clear();
+            foreach (var t in _leaking) if (!_leakNow.Contains(t)) _leakGone.Add(t);
+            foreach (var t in _leakGone) { _leaking.Remove(t); fx.StopLeak(t); }
+            if (anyFlow) fx.StartWaterLoop();
+        }
+
+        void OnDisable()
+        {
+            var fx = FLVfxAudio.Instance;
+            if (!fx) return;
+            foreach (var t in _leaking) fx.StopLeak(t);
+            _leaking.Clear();
+            fx.StopShower(); fx.StopWaterLoop(); fx.ResetPipeFilledSequence();
+        }
+
+        void Complete()
+        {
+            IsCompleted = true;
+            Play(winClip);
+            var fx = FLVfxAudio.Instance;
+            if (fx)
+            {
+                foreach (var t in _leaking) fx.StopLeak(t);
+                _leaking.Clear();
+                // shower head = the final pipe's "Shower" mesh (Shower_00/root/Shower); spray starts at its lower edge.
+                // ESTIMATED: the original ShowerConnector spawn point is code-side; bottom-centre of the head mesh used.
+                Renderer head = null;
+                foreach (var r in GetComponentsInChildren<Renderer>())
+                    if (r.name == "Shower" && r.gameObject.activeInHierarchy) { head = r; break; }
+                Vector3 at = head ? new Vector3(head.bounds.center.x, head.bounds.min.y, head.transform.position.z)
+                                  : (finalConnectors.Length > 0 && finalConnectors[0] ? finalConnectors[0].transform.position : transform.position);
+                fx.PlayShower(at, head ? head.transform.parent : null);
+            }
+            Completed?.Invoke();
+        }
+
+        void Play(AudioClip c) { if (c && sfx) sfx.PlayOneShot(c); }
+    }
+}

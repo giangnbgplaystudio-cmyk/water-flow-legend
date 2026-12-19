@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skill: use-scroller — Làm list cuộn bằng BaseScroller / BaseCellView</title>
+<style>
+  body { font-family: 'Segoe UI', system-ui, sans-serif; max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; color: #2d3142; background: #fafbfc; line-height: 1.65; }
+  h1 { font-size: 1.6em; border-bottom: 3px solid #3a7bd5; padding-bottom: 8px; }
+  h2 { font-size: 1.25em; margin-top: 1.8em; color: #1b3f77; }
+  h3 { font-size: 1.05em; margin-top: 1.4em; color: #1b3f77; }
+  code { background: #eef1f8; padding: 2px 6px; border-radius: 4px; font-size: 0.92em; }
+  pre { background: #1e2433; color: #e8ecf5; padding: 14px 16px; border-radius: 8px; overflow-x: auto; font-size: 0.9em; line-height: 1.5; }
+  pre code { background: none; padding: 0; color: inherit; }
+  .badge { display: inline-block; background: #3a7bd5; color: #fff; border-radius: 12px; padding: 2px 12px; font-size: 0.8em; margin-bottom: 4px; }
+  .rule { background: #e8f0fb; border-left: 4px solid #3a7bd5; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  .warn { background: #fdf2e3; border-left: 4px solid #e08a2b; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  .bad { color: #c0392b; font-weight: 600; }
+  ol li, ul li { margin: 5px 0; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+  th, td { border: 1px solid #d4dae6; padding: 8px 10px; text-align: left; font-size: 0.94em; }
+  th { background: #e8f0fb; }
+</style>
+</head>
+<body>
+<span class="badge">Skill: use-scroller</span>
+<h1>Làm list cuộn bằng BaseScroller / BaseCellView</h1>
+<p><strong>Dùng khi nào:</strong> thêm list/grid cell, nạp dữ liệu runtime, cuộn/nhảy tới một item, xử lý bấm vào cell, lồng list trong cell, hoặc debug các triệu chứng: mở lại thấy list <em>trống trơn</em>, cell bị kéo giãn sai size, <code>ScrollTo</code> không ăn, list hiện dữ liệu cũ.</p>
+
+<p>Mọi list đều đi qua bộ wrapper ở <code>Assets/_Project/Game/Core/Modules/UI/Scroller/</code>:</p>
+<table>
+  <tr><th>Kiểu</th><th>Vai trò</th></tr>
+  <tr><td><code>BaseScroller&lt;TData, TCell&gt;</code></td><td>MonoBehaviour trên object list. Giữ data, nuôi EnhancedScroller, lo reload/scroll.</td></tr>
+  <tr><td><code>BaseCellView&lt;TData&gt;</code></td><td>Lớp cha của component cell. Giữ <code>Data</code>, <code>DataIndex</code>, <code>ScrollHost</code>.</td></tr>
+  <tr><td><code>ICellScrollHost</code></td><td>Scroller nhìn từ phía cell — <code>CenterOnCell(dataIdx)</code>. Có nó vì <code>BaseScroller</code> là generic, cell không thể nêu cả hai tham số kiểu.</td></tr>
+</table>
+
+<div class="rule"><strong>Không bao giờ gọi thẳng <code>EnhancedScroller</code> từ code feature</strong> (không <code>ReloadData</code>, <code>JumpToDataIndex</code>, <code>RefreshActiveCellViews</code> ở call site). Wrapper tồn tại vì mỗi lệnh đó đều có một cái bẫy đi kèm — xem mục Bẫy.</div>
+
+<h2>Dựng một list</h2>
+<pre><code>public class MyScroller : BaseScroller&lt;MyRowData, MyRowCellView&gt;
+{
+    public void Load(List&lt;MyRowData&gt; rows) =&gt; SetData(rows, resetScrollPosition: true);
+}
+
+public class MyRowCellView : BaseCellView&lt;MyRowData&gt;, IPointerClickHandler
+{
+    public override void SetData(int dataIdx, MyRowData data)
+    {
+        base.SetData(dataIdx, data);   // gán Data + DataIndex — luôn gọi base trước
+        UpdateDisplay();
+    }
+
+    public void OnPointerClick(PointerEventData eventData) =&gt; CenterInView();
+}</code></pre>
+<p>Inspector: gán <code>scroller</code> (component <code>EnhancedScroller</code>), <code>cellPrefab</code>, và <code>cellSize</code>. <code>cellSize</code> phải là size <strong>THẬT</strong> theo trục cuộn — EnhancedScroller xếp mọi thứ dựa vào <code>GetCellViewSize</code>, và phép căn giữa cũng đọc nó. Cell size khác nhau thì override <code>GetCellViewSize</code>.</p>
+<ul>
+  <li><code>SetData(list, resetScrollPosition)</code> — thay data và dựng lại.</li>
+  <li><code>RefreshActiveCells()</code> — data cũ, vẽ lại các cell đang hiện (sau khi tiền/chỉ số đổi).</li>
+  <li><code>ScrollTo(dataIdx, scrollerOffset, cellOffset, tweenType, tweenTime)</code> — mặc định căn đầu list.</li>
+  <li><code>CenterOnCell(dataIdx)</code> — kéo cell vào GIỮA view, có tween.</li>
+  <li><code>OnCellCreated</code> — hook bắn cho mọi cell scroller dựng ra.</li>
+</ul>
+
+<h2>QUY TẮC: cell bấm được thì bấm vào phải tự vào giữa</h2>
+<p>Cell chỉ lú vài pixel vào view vẫn bấm được, và người chơi <em>sẽ</em> bấm. List đứng im nghĩa là họ vừa bấm vào thứ họ không đọc được. Nên: <strong>mọi cell có phản ứng khi bấm đều phải tự kéo mình vào giữa view.</strong></p>
+<ol>
+  <li>Cho cell implement <code>IPointerClickHandler</code> rồi gọi <code>CenterInView()</code>.</li>
+  <li><code>CenterInView()</code> đi qua <code>ScrollHost.CenterOnCell(DataIndex)</code> → <code>ScrollTo(idx, 0.5f, 0.5f, easeOutQuad, 0.25f)</code>. 0.5/0.5 = nửa viewport + nửa cell = căn giữa; EnhancedScroller tự clamp nên cell đầu/cuối chỉ chạy tới mép, không lố ra ngoài.</li>
+  <li>Luôn dùng <strong>tween</strong>, <span class="bad">không</span> dùng <code>immediate</code>. List nhảy tức thời làm người chơi mất phương hướng.</li>
+</ol>
+<div class="warn">Nối <code>ScrollHost</code>: <code>BaseScroller.GetCellView</code> đã tự gán. <strong>Nếu override <code>GetCellView</code> mà không gọi base thì phải tự gán <code>cell.ScrollHost = this;</code></strong> — không thì <code>CenterInView()</code> im lặng không làm gì (<code>ScrollHost</code> null).</div>
+
+<h3>Handler click bắt gì và KHÔNG bắt gì</h3>
+<ul>
+  <li><strong>Button trong cell ăn cú bấm.</strong> <code>Button</code> nhận pointer-down nên nó thành press target, <code>IPointerClickHandler</code> ở root cell không bắn — nút hành động giữ nguyên hành vi, không lo hồi quy. Đúng cả với button <code>interactable = false</code> (component vẫn được tính là handler), nên bấm nút đang tắt thì vừa không chạy vừa không căn giữa.</li>
+  <li><strong>Kéo list không bao giờ tính là bấm.</strong> Khi drag bắt đầu, EventSystem huỷ press (<code>eligibleForClick = false</code>) → cuộn list không tự căn giữa cái gì.</li>
+  <li>Suy ra: ở nhánh nút mà <strong>màn vẫn mở</strong> (ví dụ "không đủ tiền" → toast) thì gọi <code>CenterInView()</code> thủ công trước khi toast — người chơi vừa bấm một mẩu lú ra, phải cho họ thấy vì sao bấm không ăn.</li>
+  <li>Root cell không cần <code>Image</code> riêng: raycast trúng graphic con rồi event nổi lên tổ tiên đầu tiên có handler. Child nào <code>raycastTarget = false</code> là vùng chết.</li>
+</ul>
+
+<h3>List lồng list (list trong cell)</h3>
+<p><code>screen_build</code> là ca mẫu: list dọc các hàng area, mỗi hàng chứa một list ngang các level. Bấm cell trong phải căn giữa <strong>cả hai trục</strong>, không thì sửa được một chiều còn chiều kia vẫn ngoài màn:</p>
+<pre><code>public void OnPointerClick(PointerEventData eventData)
+{
+    CenterInView();                                          // trong: cell vào giữa hàng
+    GetComponentInParent&lt;AreaRowCellView&gt;()?.CenterInView();  // ngoài: hàng vào giữa list
+}</code></pre>
+<p>Ưu tiên <code>ScrollHost</code> / <code>GetComponentInParent&lt;TOuterCellView&gt;()</code> hơn là <code>GetComponentInParent&lt;EnhancedScroller&gt;()</code> — với list lồng nhau, dò hierarchy rất dễ bắt sai scroller tuỳ component nằm ở đâu.</p>
+
+<h3>Header section (loại cell thứ 2 trong cùng 1 list)</h3>
+<p><code>screen_build</code> chia dòng dưới các header "Essentials / Income / Decor" (<code>AreaUpgradeScroller</code>, 2026-11-22). Cách làm để list sau khỏi làm lại:</p>
+<ul>
+<li>Header là <b>1 dòng trong data</b>, đánh dấu trên row data (<code>AreaRowData.isHeader</code>, <code>areaIdentify == null</code>), không gắn thêm vào đầu cell đầu tiên — con của cell prefab đều stretch, nới cell để chứa header thì kéo giãn hết.</li>
+<li>Override <code>GetCellViewSize</code> (cao của header) và <code>GetCellView</code>: dòng header lấy prefab riêng (<code>scroller.GetCellView(headerPrefab)</code>), dòng khác gọi <code>base.GetCellView</code> để giữ <code>ScrollHost</code>, <code>SetData</code>, <code>OnCellCreated</code>.</li>
+<li><b>Mỗi cell prefab phải có <code>cellIdentifier</code> riêng.</b> EnhancedScroller tái dùng cell theo identifier; 2 prefab cùng để trống thì chung 1 pool, header tái dùng thành dòng (hoặc ngược lại). <code>area_row</code> = <code>area_row</code>, <code>area_section_header</code> = <code>area_section_header</code>.</li>
+<li>Vòng lặp nào trên <code>Data</code> phải bỏ qua dòng header (id null).</li>
+<li>Sort 1 lần lúc nạp list (<code>SetData(..., true)</code>), không sort lại theo tiền đổi: list nhảy dưới tay người chơi.</li>
+</ul>
+<h2>Bẫy (mỗi cái đều từng là bug thật)</h2>
+<ul>
+  <li><strong>Không bao giờ điều khiển scroller khi object đang tắt.</strong> Reload/Jump/Refresh trên RectTransform chưa được layout sẽ áp nửa vời: <code>ScrollRect.content</code> nằm một nơi, cell một nơi → mở ra list <strong>TRỐNG TRƠN dù data vẫn đủ</strong>. <code>BaseScroller</code> chặn bằng <code>CanDriveScroller</code> và dựng lại ở <code>OnEnable</code> — giữ đúng hợp đồng đó, đừng thêm đường "cứ reload đi".</li>
+  <li><strong><code>OnEnable</code> ở lớp con phải là <code>protected override</code> + gọi <code>base.OnEnable()</code>.</strong> Khai <code>private void OnEnable()</code> sẽ <em>che</em> bản của base (Unity chỉ gọi bản dẫn xuất nhất) → mất cú dựng lại khi hiện ra. <code>Start</code>/<code>Awake</code> y hệt.</li>
+  <li><strong>Đừng đọc <code>EnhancedScroller.ScrollRect</code>.</strong> Property đó trả field chỉ được gán trong <code>EnhancedScroller.Awake</code>, mà thứ tự component trên cùng GameObject không đảm bảo — đọc sớm ra null và thứ phụ thuộc nó im lặng không chạy. Dùng <code>ScrollRectComponent</code> (<code>GetComponent&lt;ScrollRect&gt;()</code>).</li>
+  <li><strong>Size cell do layout group của <code>Container</code> runtime quyết định.</strong> EnhancedScroller hardcode <code>childForceExpand</code> cả hai trục, làm cell phình theo trục cuộn (cell 340px từng thành 1737px). <code>EnsureContainerLayout()</code> ép lại cờ sau mỗi lần reload rồi rebuild ở frame sau qua <code>QueueContainerRebuild()</code> — list lồng nhau BẮT BUỘC cần độ trễ một frame đó vì lúc hàng nạp list con nó còn cao 0. Đừng rebuild đồng bộ ở đó.</li>
+  <li><strong><code>ScrollTo(..., immediate)</code> cố tình dùng <code>ReloadData(factor)</code> chứ không <code>JumpToDataIndex</code>.</strong> Jump chỉ dời content rồi chờ <code>ScrollRect.onValueChanged</code> — event đó bắn từ <code>ScrollRect.LateUpdate</code>, mà khi tutorial khoá scroll (<code>ScrollRect.enabled = false</code>) thì nó không bao giờ tới: content trôi, cell đứng, list trông như rỗng.</li>
+  <li><strong>Tutorial đang chạy = KHÔNG tự căn giữa.</strong> <code>CenterOnCell</code> return sớm khi <code>TutorialService.IsRunning</code> (ScrollRect tắt → tween sẽ làm trắng list, mà tutorial cũng đang tự lái tầm nhìn). <code>ApplyTutorialScrollLock()</code> là chỗ khoá kéo; gọi cả ở <code>OnEnable</code> <em>và</em> <code>LateUpdate</code> — cell recycle, tab bật/tắt, bám một mốc là hụt.</li>
+  <li><strong><code>ScrollTo</code> gọi lúc đang ẩn được GHI NHỚ</strong> (<code>_pendingScrollIndex</code>) và áp lại ở <code>OnEnable</code>, căn đầu list. Feature cần "mở ra là chỉ vào item X" thì đặt pending rồi áp lại SAU <code>SetData</code> (xem <code>AreaUpgradeScroller.ApplyPendingFocus</code>) — <code>SetData(reset: true)</code> sẽ xoá công đó.</li>
+  <li><strong>Cell bị tái dùng.</strong> Mọi thứ async trong cell (nạp icon) phải kiểm tra lại <code>Data</code> còn khớp với thứ đã đi lấy trước khi gán, không thì hiện art của hàng vừa cuộn qua.</li>
+</ul>
+</body>
+</html>

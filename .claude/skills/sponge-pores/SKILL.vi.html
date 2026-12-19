@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skill: sponge-pores — Làm lỗ sponge theo look đã chốt</title>
+<style>
+  body { font-family: 'Segoe UI', system-ui, sans-serif; max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; color: #2d3142; background: #fafbfc; line-height: 1.65; }
+  h1 { font-size: 1.6em; border-bottom: 3px solid #e8a317; padding-bottom: 8px; }
+  h2 { font-size: 1.25em; margin-top: 1.8em; color: #7a5200; }
+  code { background: #eef1f8; padding: 2px 6px; border-radius: 4px; font-size: 0.92em; }
+  pre { background: #1e2433; color: #e8ecf5; padding: 14px 16px; border-radius: 8px; overflow-x: auto; font-size: 0.9em; line-height: 1.5; }
+  pre code { background: none; padding: 0; color: inherit; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+  th, td { border: 1px solid #d9dde6; padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: #fff4dc; }
+  .badge { display: inline-block; background: #e8a317; color: #fff; border-radius: 12px; padding: 2px 12px; font-size: 0.8em; margin-bottom: 4px; }
+  .rule { background: #fff8e6; border-left: 4px solid #e8a317; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  .warn { background: #fdf0ee; border-left: 4px solid #c0392b; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  ol li, ul li { margin: 5px 0; }
+</style>
+</head>
+<body>
+<span class="badge">Skill: sponge-pores</span>
+<h1>Làm lỗ sponge theo look đã chốt trên star</h1>
+<p><strong>Dùng khi nào:</strong> muốn lỗ của một sponge có texture art (<code>Res/Models/&lt;Tên&gt;/sponge_&lt;tên&gt;_BaseColor.png</code> + <code>_Normal.png</code>) giống star: thưa hơn, to hơn, lỗ to dàn đều, mềm và nhạt hơn. Câu gọi kiểu: “tạo lỗ”, “làm lỗ giống star”, “giảm mật độ lỗ”, “lỗ mềm / nhạt hơn”.</p>
+<p><strong>Không dùng cho:</strong> sponge không có texture art (dùng mask/normal sinh từ <code>make_pores.py.txt</code>), hoặc việc chỉnh tông màu theo ảnh ref (làm riêng từng hình).</p>
+
+<h2>Các bước của script</h2>
+<table>
+<tr><th>Bước</th><th>Làm gì</th><th>Mặc định</th></tr>
+<tr><td><code>thin</code></td><td>Bỏ bớt lỗ nhỏ và vừa (giữ lỗ to cho bước dàn đều). Chỗ bỏ được lấp bằng màu xung quanh, normal làm phẳng.</td><td>34% số lỗ</td></tr>
+<tr><td><code>grow</code></td><td>Phóng to mọi lỗ còn lại quanh tâm.</td><td>×1.1</td></tr>
+<tr><td><code>spread</code></td><td>Lỗ to (bán kính ≥ 12 px trên ảnh 2048) dàn đều trên từng vùng màu của mặt, rồi phóng to thêm.</td><td>×1.1</td></tr>
+<tr><td><code>gain</code></td><td>Tăng độ dốc toàn bộ normal map.</td><td>×1.35</td></tr>
+<tr><td><code>soft</code></td><td>Lỗ từ 6 px: mờ mép 2 px, giữ 75% độ đậm, làm mờ thành lỗ trên normal. Lỗ nhỏ chỉ làm nhẹ.</td><td>0.75 / 2 / 2.5</td></tr>
+</table>
+<p>Script: <code>.claude/skills/sponge-pores/scripts/sponge_pores.py</code> (chỉ cần numpy + Pillow).</p>
+
+
+<h2>Hai chế độ — chọn một</h2>
+<table>
+<tr><th>Chế độ</th><th>Khi nào</th><th>Script</th></tr>
+<tr><td><strong>A — sinh lại lỗ kiểu peer (mặc định cho art mới)</strong></td><td>Lỗ trong art không giống heart/star (quá dày, quá sắc, có bóng vẽ sẵn, méo ở phần nhỏ). Đã chốt ngày 08/12/2026 trên cà tím, hoa, bóng đá, cam, dâu.</td><td><code>uvmap.py</code> + <code>regen_pores.py</code> + <code>presets/&lt;tên&gt;.json</code></td></tr>
+<tr><td>B — chỉnh lỗ có sẵn (star, 03/12/2026)</td><td>Lỗ art đã gần đúng, chỉ cần làm thưa / to / dàn đều / mềm.</td><td><code>sponge_pores.py</code> (các mục bên dưới)</td></tr>
+</table>
+
+<h2>Chế độ A — sinh lại toàn bộ lỗ kiểu peer</h2>
+<p>Xoá lỗ cũ (lấp màu từ bề mặt xung quanh, normal làm phẳng), tô lại mỗi vùng màu về một màu phẳng, rồi đóng lỗ tròn mới theo từng UV island với <strong>kích thước tính theo đơn vị thế giới</strong>: lỗ trên thân to và trên cuống nhỏ có cùng cỡ, không bao giờ vắt qua mép island. Base color và normal sinh từ cùng một height field nên luôn khớp nhau.</p>
+<table>
+<tr><th>Tầng</th><th>Bán kính (world)</th><th>Mật độ (/world²)</th><th>min_gap</th></tr>
+<tr><td>lỗ to</td><td>0.09–0.12</td><td>2.2</td><td>0.3</td></tr>
+<tr><td>lỗ vừa</td><td>0.04–0.06</td><td>4.4</td><td>0.15</td></tr>
+<tr><td>lỗ nhỏ</td><td>0.012–0.022</td><td>6.5</td><td>0.08</td></tr>
+</table>
+<p>Lỗ: <code>profile 2</code>, <code>depth 0.5</code>, <code>slope 0.55</code>, <code>slope_max 0.45</code>. Màu trong lỗ là một tông tối phẳng của màu bề mặt (<code>pore_sat</code> 1.2–1.3, <code>pore_dark</code> 0.85–0.86). Vùng màu: <code>lum_recolor</code>, <code>flatten 60</code> (mặt bên 40), <code>flatten_keep 0.25</code> — chỉ giữ shading lớn, bỏ khối vẽ sẵn.</p>
+<ol>
+<li><strong>Sao lưu</strong> như chế độ B. Luôn chạy từ bản art gốc.</li>
+<li><strong>Xuất mesh</strong> bằng <code>unity_execute_code</code> ra <code>Temp/&lt;tên&gt;_mesh.txt</code> (đoạn C# trong SKILL.md).</li>
+<li><strong>Raster UV island:</strong>
+<pre><code>python $K/scripts/uvmap.py Temp/&lt;tên&gt;_mesh.txt &lt;gốc&gt;/sponge_&lt;tên&gt;_BaseColor.png $S/&lt;tên&gt;_uv.npz</code></pre>
+Log in màu trung vị của từng island; mỗi vùng trong preset phải khớp màu đó. <strong>Một island chứa hai màu</strong> (hoa: cánh hồng và nhị vàng chung mặt trước) thì tách bằng <code>--split 255,204,36,70</code>, không thì nhị bị tô hồng và lỗ vắt qua ranh giới màu.</li>
+<li><strong>Sinh lỗ:</strong>
+<pre><code>python $K/scripts/regen_pores.py --base &lt;gốc&gt;/..._BaseColor.png --normal &lt;gốc&gt;/..._Normal.png   --uv $S/&lt;tên&gt;_uv.npz --cfg $K/presets/&lt;tên&gt;.json   --out-base $D/sponge_&lt;tên&gt;_BaseColor.png --out-normal $D/sponge_&lt;tên&gt;_Normal.png</code></pre>
+Chạy foreground (chạy nền trong Bash bị kill). Mỗi vùng phải in <code>zone &lt;tên&gt; islands N</code> với N &gt; 0; <code>no islands</code> là khoảng màu không khớp.</li>
+<li><strong>Kiểm tra cả ảnh tĩnh lẫn lúc play:</strong> render tĩnh như chế độ B, rồi Play từ <code>LoadingScene_Main</code>, load màn có hình đó, render <code>Camera.main</code> ra RenderTexture (<code>unity_screenshot_game</code> không ghi file khi editor mất focus). Lỗ gần viền phải giữ hình.</li>
+<li><strong>Báo cáo:</strong> các vùng, số lỗ, preset/cờ đã dùng, chỗ sao lưu; chưa commit cho tới khi user duyệt trong game.</li>
+</ol>
+<p><strong>Hình mới:</strong> chép preset gần nhất, đặt <code>match_lo/hi</code> quanh màu trung vị island, <code>target</code> = màu mặt phẳng của art, giữ nguyên số các tầng. Mẹo theo vùng (user đã duyệt):</p>
+<ul>
+<li><strong>Phần nhỏ (cuống, lá, hạt):</strong> bỏ tầng lỗ to, chỉ lỗ vừa + nhỏ.</li>
+<li><strong>Cuống cà tím dày lỗ:</strong> lỗ nhỏ mật độ 16, lỗ vừa 6 — art ref xếp lỗ nhỏ rất dày.</li>
+<li><strong>Mặt bên:</strong> <code>flatten 40</code>, không lỗ to; mặt bên không lỗ (<code>"pores": []</code>) cũng được.</li>
+<li><strong>Mặt bên quá tối / nổi khối</strong> (mặt bên cuống cà tím): nâng <code>target</code> gần màu mặt trước; shader đã tự đổ bóng thành bên, vẽ tối thêm là bị gấp đôi.</li>
+</ul>
+<div class="warn">
+<ul>
+<li><strong>Lỗ chỉ méo lúc play → do XPBD snap, không phải texture.</strong> <code>XpbdGeometry.MeanValueWeights</code> từng chiếu đỉnh gần viền cage lên viền, làm lệch 617/1014 đỉnh mặt trước cà tím ngay khi đứng yên. Đã sửa 08/12/2026: đỉnh gần viền dùng trung bình mượt của tối đa 8 cạnh cage gần nhất theo toạ độ (dọc, ngang) cạnh (<code>PerpEdges</code>, <code>perpIndex/perpCoef</code>, dùng trong <code>MvcJob</code> và <code>BuildPinchedMesh</code>). Tư thế nghỉ khớp tuyệt đối. Không được đưa phép chiếu cứng trở lại.</li>
+<li><strong>Phần dày trông nổi khối</strong> (cuống cà tím): cuống là khối dày bằng cả thân. Texture chỉ làm dịu được; muốn hết phải làm cuống mỏng trong mesh — đổi cả viền va chạm, hỏi user trước.</li>
+<li>Bóng đổ trong lỗ (<code>--mesh</code> + khoá <code>shadow</code>) đã thử và bỏ: kiểu peer không có bóng trong lỗ.</li>
+<li>Sponge model art (bóng đá, cam, dâu) mang màu trong texture: <code>_Color</code> trắng trong <code>LevelSpongeAssets.Colors</code>.</li>
+</ul>
+</div>
+
+<h2>Chế độ B — Quy tắc</h2>
+<div class="rule">
+<ul>
+<li><strong>Base color và normal map luôn sửa cùng một lần chạy.</strong> Lỗ được dò trên normal map, cùng vị trí đó sửa trên cả hai ảnh. Không bao giờ sửa riêng một tấm.</li>
+<li><strong>Chạy từ bản art gốc.</strong> Chạy lại lần hai sẽ thưa và to thêm lần nữa. Texture đã xử lý rồi thì lấy lại bản gốc từ git trước, hoặc hỏi user.</li>
+<li><strong>Lỗ nằm trên ranh giới hai màu thì bỏ qua</strong> (ví dụ mép cánh hoa / nhị): phóng to hay làm mềm sẽ kéo màu bên này sang bên kia.</li>
+<li><strong>Mỗi vùng màu dàn lỗ riêng</strong> (star: mỗi mặt một vùng; hoa: cánh và nhị). Vùng có dưới 2 lỗ to hoặc quá nhỏ thì bỏ qua.</li>
+<li><strong>Chỉnh tông màu không nằm trong skill này.</strong> Star có thêm bước chuyển sang vàng chanh theo ảnh ref — đó là việc riêng từng hình.</li>
+<li>Số mặc định là số đã chốt. Chỉ đổi khi user yêu cầu: “thưa hơn” → tăng <code>--thin</code>; “lỗ to hơn” → tăng <code>--grow</code> / <code>--big-grow</code>; “nhạt hơn” → giảm <code>--soft-keep</code>.</li>
+</ul>
+</div>
+
+<h2>Chế độ B — Quy trình</h2>
+<ol>
+<li><strong>Tìm và sao lưu:</strong> <code>git status --short</code> trên folder model. File đã commit và sạch thì git là bản sao lưu; nếu chưa thì chép hai ảnh ra scratchpad trước khi ghi đè.</li>
+<li><strong>Chạy script:</strong>
+<pre><code>python .claude/skills/sponge-pores/scripts/sponge_pores.py \
+  --base $D/sponge_&lt;tên&gt;_BaseColor.png --normal $D/sponge_&lt;tên&gt;_Normal.png \
+  --out-base $D/sponge_&lt;tên&gt;_BaseColor.png --out-normal $D/sponge_&lt;tên&gt;_Normal.png \
+  --preview &lt;scratchpad&gt;/&lt;tên&gt;_pores.png</code></pre>
+Đọc log: mỗi dòng <code>spread: zone N</code> là một vùng màu được dàn lỗ (star 2 vùng, hoa 4 vùng). Không có dòng nào nghĩa là không tách được mặt khỏi màu nền.</li>
+<li><strong>Kiểm tra trong Unity:</strong> import lại hai texture, render prefab bằng camera ẩn (đoạn C# trong SKILL.md). Nhớ tắt compile shader bất đồng bộ lúc render, không thì ảnh ra đen. Xem: lỗ lõm đúng chiều, không lem màu ở ranh giới, vùng màu nào cũng còn lỗ, viền nguyên vẹn.</li>
+<li><strong>Báo cáo:</strong> các bước đã chạy, số lỗ to mỗi vùng, chỗ sao lưu, và chưa commit cho tới khi user xem trong game.</li>
+</ol>
+
+<h2>Lưu ý</h2>
+<div class="warn">
+<ul>
+<li>Normal map theo chuẩn OpenGL (xanh lá hướng lên). Shader dựng tangent từ đạo hàm màn hình và đã nhân dấu định thức — trước bản sửa này lỗ lõm hiện thành u lồi.</li>
+<li><code>_Normal</code> dùng chung Tiling/Offset của <code>_Mask</code>; với normal của art phải để (1,1,0,0).</li>
+<li>Chạy bằng <code>python</code> thường, không dùng <code>python -I</code> (numpy nằm trong site-packages của user).</li>
+<li>Mặt star chỉ lệch màu nền khoảng 15 đơn vị kênh xanh lá, nên ngưỡng tách mặt để thấp (10).</li>
+</ul>
+</div>
+</body>
+</html>

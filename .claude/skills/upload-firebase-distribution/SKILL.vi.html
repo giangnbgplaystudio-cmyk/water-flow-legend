@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skill: upload-firebase-distribution — Phát APK cho tester qua Firebase App Distribution</title>
+<style>
+  body { font-family: 'Segoe UI', system-ui, sans-serif; max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; color: #2d3142; background: #fafbfc; line-height: 1.65; }
+  h1 { font-size: 1.6em; border-bottom: 3px solid #34a866; padding-bottom: 8px; }
+  h2 { font-size: 1.25em; margin-top: 1.8em; color: #14502c; }
+  code { background: #eef1f8; padding: 2px 6px; border-radius: 4px; font-size: 0.92em; }
+  pre { background: #1e2433; color: #e8ecf5; padding: 14px 16px; border-radius: 8px; overflow-x: auto; font-size: 0.9em; line-height: 1.5; }
+  pre code { background: none; padding: 0; color: inherit; }
+  .badge { display: inline-block; background: #34a866; color: #fff; border-radius: 12px; padding: 2px 12px; font-size: 0.8em; margin-bottom: 4px; }
+  .rule { background: #e8f6ee; border-left: 4px solid #34a866; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  .warn { background: #fdf2e3; border-left: 4px solid #e08a2b; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  ol li, ul li { margin: 5px 0; }
+</style>
+</head>
+<body>
+<span class="badge">Skill: upload-firebase-distribution</span>
+<h1>Phát APK cho tester qua Firebase App Distribution — lane <code>beta</code> / <code>upload_firebase</code></h1>
+<p><strong>Dùng khi nào:</strong> "up lên Firebase", phát build cho tester, beta build, hoặc khi Google Play không dùng được (account bị removed/suspended, app chưa tạo). <strong>KHÔNG</strong> dùng cho release store (→ <code>upload-google-play</code>) hay build (→ <code>setup-auto-build</code>).</p>
+
+<div class="rule">Ship APK thẳng tới tester (email mời + link cài), không dính gì Google Play. Sau này Play sống lại thì 2 đường chạy song song.</div>
+
+<h2>Setup 1 lần</h2>
+<ol>
+  <li><strong>Credentials:</strong> service-account JSON có role <strong>Firebase App Distribution Admin</strong> → lưu <code>AutoBuild/firebasekey.json</code> (git-ignore). Đường nhanh: Firebase console → Project settings → Service accounts → <em>Generate new private key</em>. Không có file thì plugin fallback sang <code>GOOGLE_APPLICATION_CREDENTIALS</code> / gcloud ADC / Firebase CLI đã login.</li>
+  <li><strong>Nhóm tester:</strong> Firebase console → App Distribution → <em>Testers &amp; Groups</em> → tạo nhóm trùng tên hằng <code>FIREBASE_TESTER_GROUPS</code> trong Fastfile — và mở tab App Distribution 1 lần để accept điều khoản.</li>
+  <li>Hết — <strong>App ID tự resolve</strong> từ <code>Assets/google-services.json</code> (match theo package name); chỉ override bằng <code>FIREBASE_APP_ID</code> trong <code>.env</code> khi thiếu file đó.</li>
+</ol>
+
+<h2>Cách dùng</h2>
+<pre><code>cd AutoBuild
+beta.cmd                                      &#35; build APK + phát (1 click)
+beta.cmd notes:"fixed tutorial soft-lock"     &#35; kèm release notes cho tester
+bundle exec fastlane android upload_firebase version:2.0.1   &#35; phát APK có sẵn</code></pre>
+
+<h2>Bẫy (gotchas)</h2>
+<div class="warn"><strong>Phát AAB đòi app Firebase phải link với account Play còn sống</strong> — mà đó thường chính là lý do mày phải dùng skill này, nên lane build &amp; ship <strong>APK</strong>.</div>
+<ul>
+  <li>Nhóm tester PHẢI tồn tại trong console trước khi up; tên nhóm sai là fail release.</li>
+  <li>Key Play ≠ key Firebase — khác GCP project/role; đừng trỏ <code>firebasekey.json</code> vào JSON của Play.</li>
+  <li>Smoke test không cần build: chạy <code>upload_firebase</code> khi chưa có APK — phải in <code>Firebase App ID: 1:...</code> rồi fail "APK not found".</li>
+  <li>Tester cài qua link cần bật "install unknown apps" và đăng nhập Google trên máy.</li>
+</ul>
+
+<h2>Cấu hình theo project</h2>
+<p>Điền cho project hiện tại (lấy từ <code>.env</code> / <code>fastlane/.env.default</code> / tài liệu project) hoặc hỏi user. Không ghi secret (mật khẩu, nội dung key) vào skill.</p>
+<ul>
+  <li><strong>Firebase project</strong>: <code>&lt;firebase-project-id&gt;</code></li>
+  <li><strong>App ID</strong>: <code>&lt;firebase-app-id&gt;</code> (or auto-resolved)</li>
+  <li><strong>Tester groups</strong>: <code>FIREBASE_TESTER_GROUPS = "&lt;group-aliases&gt;"</code></li>
+  <li><strong>Credentials</strong>: <code>AutoBuild/firebasekey.json</code> — service account <code>&lt;service-account-email&gt;</code></li>
+  <li><strong>Invite link (in release posts)</strong>: <code>FIREBASE_INSTALL_URL=&lt;invite-link&gt;</code> in <code>fastlane/.env</code></li>
+  <li><strong>Runner</strong>: <code>AutoBuild/beta.cmd</code></li>
+</ul>
+</body>
+</html>

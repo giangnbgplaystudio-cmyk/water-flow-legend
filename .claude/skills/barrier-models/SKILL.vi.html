@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skill: barrier-models — Dựng thanh chắn 3D từ ảnh map</title>
+<style>
+  body { font-family: 'Segoe UI', system-ui, sans-serif; max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; color: #2d3142; background: #fafbfc; line-height: 1.65; }
+  h1 { font-size: 1.6em; border-bottom: 3px solid #e8a317; padding-bottom: 8px; }
+  h2 { font-size: 1.25em; margin-top: 1.8em; color: #7a5200; }
+  code { background: #eef1f8; padding: 2px 6px; border-radius: 4px; font-size: 0.92em; }
+  pre { background: #1e2433; color: #e8ecf5; padding: 14px 16px; border-radius: 8px; overflow-x: auto; font-size: 0.9em; line-height: 1.5; }
+  pre code { background: none; padding: 0; color: inherit; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+  th, td { border: 1px solid #d9dde6; padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: #fff4dc; }
+  .badge { display: inline-block; background: #e8a317; color: #fff; border-radius: 12px; padding: 2px 12px; font-size: 0.8em; margin-bottom: 4px; }
+  .rule { background: #fff8e6; border-left: 4px solid #e8a317; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  .warn { background: #fdf0ee; border-left: 4px solid #c0392b; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  ol li, ul li { margin: 5px 0; }
+</style>
+</head>
+<body>
+<span class="badge">Skill: barrier-models</span>
+<h1>Dựng thanh chắn 3D từ ảnh map</h1>
+<p><strong>Dùng khi nào:</strong> cần model 3D cho các ảnh gờ / thanh chắn trong <code>Res/Textures/Maps</code>, có ảnh map mới, hoặc viền model bị lởm chởm. Câu gọi kiểu: “dựng thanh chắn”, “dựng barrier 3D”, “model gờ”. User đã duyệt ngày 08/12/2026.</p>
+<p><strong>Không dùng cho:</strong> model sponge.</p>
+<p><strong>Va chạm theo model (2026-12-08):</strong> collider gờ (thanh hộp lẫn gờ hình) đo theo hình chiếu của model (mặt trước + vách, bỏ bóng đổ) chứ không theo ảnh, vì ảnh vẽ viền tối quanh cả mặt trên mà model không có, đo theo ảnh thì collider thừa ra ~0.07 world. Ảnh chưa có model vẫn đo theo alpha. Dựng lại model xong thì chạy menu <code>SpongeArt/Levels/Refit Wall Colliders To Models</code> để khớp lại các gờ đã lưu trong level (gờ chỉnh collider bằng tay được giữ nguyên).</p>
+
+<h2>Kết quả</h2>
+<p>Mỗi ảnh thành một model: viền mặt trên tím nhạt đùn dày 0.4 world, cạnh trước bo tròn, mặt trước dán đúng phần vẽ của ảnh (vân ván, viền sáng đúng chỗ), thành bên màu tím đậm phẳng, không có mặt sau, bật backface culling. Tất cả nằm trong <code>Assets/02_Gameplay/Res/Models/Barriers/</code>.</p>
+<table>
+<tr><th>File</th><th>Vai trò</th></tr>
+<tr><td><code>barrier_outlines.py.txt</code></td><td>Bước 1 (python thường): tách viền mặt trên, làm texture, ghi <code>barriers.json</code></td></tr>
+<tr><td><code>make_barriers.py.txt</code></td><td>Bước 2 (Blender headless): dựng mesh, xuất <code>barrier_&lt;ảnh&gt;.fbx</code></td></tr>
+<tr><td><code>Barrier_&lt;ảnh&gt;.mat</code>, <code>Barrier_Side_&lt;màu&gt;.mat</code>, <code>Barrier_Shadow_&lt;ảnh&gt;.mat</code></td><td>URP Unlit, Cull Back: slot 0 texture mặt trước, slot 1 màu thành bên, slot 2 bóng đổ trong suốt</td></tr>
+<tr><td><code>barrier_&lt;ảnh&gt;_Shadow.png</code></td><td>Bóng đổ (đen + alpha), rộng hơn ảnh 32 px mỗi bên</td></tr>
+<tr><td><code>barrier_&lt;ảnh&gt;.prefab</code></td><td>Prefab dùng trong game</td></tr>
+</table>
+<p>Menu <strong>SpongeArt/Build Barrier Prefabs</strong> (<code>BarrierAssets.cs</code>) tạo material + prefab rồi Sync Level Database. Lúc chơi, <code>LevelManager.CreateWallSprite</code> dựng prefab <code>barrier_&lt;spriteName&gt;</code> tại vị trí ảnh (xoay -90° quanh X như sponge, lật X nếu <code>flipX</code>); ảnh nào chưa có model thì vẫn vẽ ảnh.</p>
+
+<h2>Quy trình</h2>
+<pre><code>B=Assets/02_Gameplay/Res/Models/Barriers
+python $B/barrier_outlines.py.txt Assets/02_Gameplay/Res/Textures/Maps $B
+blender --background --factory-startup --python $B/make_barriers.py.txt -- &lt;đường dẫn tuyệt đối $B&gt;</code></pre>
+<ol>
+<li>Log bước 1: mỗi ảnh <code>parts 1</code>, riêng <code>map_8_*</code> là 3 răng. Nhiều hơn là mask bắt nhầm thành bên sáng.</li>
+<li>Bước 2 chạy headless, <strong>không</strong> chạy trong Blender đang mở của user (script xoá scene).</li>
+<li>Trong Unity chạy menu SpongeArt/Build Barrier Prefabs.</li>
+<li>Render kiểm tra: hàng ảnh và model nhìn thẳng phải khớp; nhìn chéo cận cảnh hình lõm (chữ thập <code>map_15_giua</code>, chữ Z <code>map_12_t</code>) để soi viền.</li>
+<li>Play một màn có gờ (màn 1–5) để xem.</li>
+</ol>
+
+<h2>Quy tắc (user đã yêu cầu)</h2>
+<div class="rule">
+<ul>
+<li><strong>Mặt trước = ảnh.</strong> UV phẳng theo pixel ảnh, material Unlit để màu y ảnh. Không bật đổ sáng nếu user không bảo.</li>
+<li><strong>Không mặt sau + backface culling.</strong> Camera không bao giờ thấy mặt sau nên không dựng; material <code>_Cull = 2</code>.</li>
+<li><strong>Viền mượt, không lem màu:</strong>
+<ul>
+<li>viền là đường đồng mức sub-pixel của kênh đỏ đã làm mờ, ở mức 97 (giữa bậc màu cứng mặt trên → thành bên). Ngưỡng cũ 118 cắt vào dải shading mềm sát mép nên viền lượn sóng, có gai;</li>
+<li>sau đó làm mượt dọc chiều dài, giản lược 0.6 px (gợn nhỏ thành đường thẳng), bo Chaikin 2 lần, lùi vào 1 px;</li>
+<li>bo cạnh dựng bằng các vòng offset theo pháp tuyến viền, không dùng bevel của Blender (bị tự cắt ở góc lõm);</li>
+<li>nắp trước chia tam giác bằng <code>tessellate_polygon</code>;</li>
+<li>thành bên là material màu phẳng riêng;</li>
+<li>texture: trong viền mượt là ảnh gốc, ngoài viền kéo màu ra bằng làm mờ chuẩn hoá. Cách cũ lấp bằng pixel gần nhất theo mask bậc thang tạo vệt răng lược ở mép, nhìn thành gai.</li>
+</ul></li>
+<li><strong>Thành bên xiên giống ảnh.</strong> Ảnh 2D vẽ mỗi thanh hơi xoay: có viền tối đều quanh mặt (4–24 px) và thành bên lộ về một phía, hướng về khe giữa: thanh trên lộ đáy (<code>map_1_2_3</code>, <code>map_4_tren</code>: 16 px), thanh dưới lộ đỉnh (<code>map_4_duoi</code>: 20 px), hình bên trái lộ phía phải. Đây không phải một phối cảnh đồng nhất, nên không giải được bằng camera hay làm model dày hơn. Script đo riêng từng ảnh (<code>rim_px</code>, <code>side_px</code> trong <code>barriers.json</code>, độ khớp 0.91–0.99); vòng sau của thành bên = viền nới thêm rim và dời theo v (đùn xiên). Mặt trước vẫn khớp ảnh 100%. Màu thành bên = trung vị mọi pixel đặc ngoài mặt trên (nêm vẽ mặt xiên sáng hơn).</li>
+<li><strong>Bóng đổ = bóng của ảnh 2D.</strong> Đo trên mọi ảnh có vẽ bóng: màu đen, lệch 16 px sang trái và 18 px xuống, mờ ~2 px, đậm 22.5%. Chỗ ảnh có vẽ bóng thì giữ đúng bóng vẽ; phần bị khối che thì dùng mô hình trên. Ảnh không vẽ bóng (<code>map_12_*</code>, <code>map_14_*</code>, <code>map_19_giua</code>, <code>map_4_duoi_*</code>) cũng được cùng bóng đó. Bóng là tấm phẳng đặt sau model 0.02, trong suốt.</li>
+<li>Bỏ qua ảnh ghép cả layout (<code>map_1_2_3</code>, <code>map_4</code>, <code>map_5</code>, <code>map_6</code>, <code>map_7</code>), bản cũ <code>_don</code>, <code>map_4_duoi</code> / <code>map_4_tren</code> không hậu tố.</li>
+</ul>
+</div>
+
+<h2>Lưu ý</h2>
+<div class="warn">
+<ul>
+<li>Level editor: <code>LevelEditorWall</code> (ExecuteAlways, SelectionBase) dựng model dưới con <code>Art</code> tên <code>Model barrier_&lt;ảnh&gt;[ flip]</code> (DontSave, đặt như trong game) và tắt SpriteRenderer; sprite vẫn là dữ liệu cho lưu / Lật / Khớp collider. Đổi ảnh hay lật (kể cả Undo) thì model tự dựng lại. Ảnh chưa có model thì vẫn hiện ảnh. Scale gờ trong Level Editor được lưu vào <code>WallSpawn.scale</code> (x, y; thiếu/0 = 1): game co model theo (±sx, 1, sy), va chạm gờ hình co theo (SDF lấy mẫu tại local/scale, khoảng cách nhân min(sx, sy)); thanh gờ thì nhân luôn vào <code>size</code>. Xoay gờ trong editor thì model xoay theo, lưu vào <code>WallSpawn.artAngle</code> (độ, mặc định 0): game xoay model theo góc này, va chạm gờ hình xoay theo; thanh gờ dùng <code>angle</code> riêng cho collider. Lật thì góc đổi dấu, Khớp collider tính cả góc. Lưới "Thêm gờ" vẫn là ảnh 2D thu nhỏ, bấm vào thì dựng model. Models/Barriers nằm trong thư mục model sponge nên lưới "Thêm sponge" phải bỏ prefab <code>barrier_*</code> (tool nào liệt kê prefab sponge cũng vậy).</li>
+<li>Va chạm không đổi: vẫn là hộp / <code>WallShape</code> đo từ ảnh.</li>
+<li>FBX import với <code>materialImportMode = None</code>; submesh 0 = mặt trước, 1 = thành bên.</li>
+</ul>
+</div>
+</body>
+</html>

@@ -1,0 +1,4116 @@
+{
+"materials": [
+{
+"pid": 156,
+"name": "PipeCoreGradient",
+"shader": "Custom/PipeCoreGradient",
+"queue": 3001,
+"keywords": [],
+"tex": [
+{
+"name": "_MainTex",
+"tex": 0,
+"sx": 1.0,
+"sy": 1.0,
+"ox": 0.0,
+"oy": 0.0
+}
+],
+"colors": [
+{
+"name": "_BorderColor",
+"r": 0.14124,
+"g": 0.18703,
+"b": 0.43396,
+"a": 1.0
+},
+{
+"name": "_Color",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_CoreColor",
+"r": 0.25031,
+"g": 0.32347,
+"b": 0.70755,
+"a": 1.0
+},
+{
+"name": "_EmissionColor",
+"r": 0.0,
+"g": 0.0,
+"b": 0.0,
+"a": 1.0
+},
+{
+"name": "_InnerColor",
+"r": 0.16567,
+"g": 0.29642,
+"b": 0.68868,
+"a": 1.0
+},
+{
+"name": "_MainColor",
+"r": 0.89804,
+"g": 0.50588,
+"b": 0.23922,
+"a": 1.0
+},
+{
+"name": "_OuterColor",
+"r": 0.09131,
+"g": 0.15416,
+"b": 0.33962,
+"a": 1.0
+},
+{
+"name": "_ShadowColor",
+"r": 0.18039,
+"g": 0.17255,
+"b": 0.42353,
+"a": 1.0
+},
+{
+"name": "_SystemPosition",
+"r": 0.0,
+"g": 0.0,
+"b": 0.0,
+"a": 0.0
+}
+],
+"floats": [
+{
+"name": "_BumpScale",
+"v": 1.0
+},
+{
+"name": "_ColorsThickness",
+"v": 0.1
+},
+{
+"name": "_CoreThickness",
+"v": 1.0
+},
+{
+"name": "_CoreThikness",
+"v": 0.676
+},
+{
+"name": "_CutOff",
+"v": 0.0
+},
+{
+"name": "_Cutoff",
+"v": 0.5
+},
+{
+"name": "_DetailNormalMapScale",
+"v": 1.0
+},
+{
+"name": "_DstBlend",
+"v": 0.0
+},
+{
+"name": "_GlossMapScale",
+"v": 1.0
+},
+{
+"name": "_Glossiness",
+"v": 0.5
+},
+{
+"name": "_GlossyReflections",
+"v": 1.0
+},
+{
+"name": "_IsFilling",
+"v": 1.0
+},
+{
+"name": "_MeshHeight",
+"v": 0.0
+},
+{
+"name": "_MeshWidth",
+"v": 0.0
+},
+{
+"name": "_Metallic",
+"v": 0.0
+},
+{
+"name": "_Mode",
+"v": 0.0
+},
+{
+"name": "_OcclusionStrength",
+"v": 1.0
+},
+{
+"name": "_OutlineRange_Pipe",
+"v": -0.33
+},
+{
+"name": "_OutlineRange_Pipe_Angled_x",
+"v": 1.16
+},
+{
+"name": "_OutlineRange_Pipe_Angled_y",
+"v": 1.0
+},
+{
+"name": "_Parallax",
+"v": 0.02
+},
+{
+"name": "_ShadowRange",
+"v": -0.45
+},
+{
+"name": "_ShadowRange_Z",
+"v": 6.0
+},
+{
+"name": "_ShouldUseMultipleColors",
+"v": 0.0
+},
+{
+"name": "_SmoothnessTextureChannel",
+"v": 0.0
+},
+{
+"name": "_SpecularHighlights",
+"v": 1.0
+},
+{
+"name": "_SrcBlend",
+"v": 1.0
+},
+{
+"name": "_UVSec",
+"v": 0.0
+},
+{
+"name": "_ZWrite",
+"v": 1.0
+}
+],
+"ints": []
+},
+{
+"pid": 160,
+"name": "TubeMaterial",
+"shader": "Playgendary/TubeShader",
+"queue": -1,
+"keywords": [
+"F_DIFFUSE",
+"F_RIM",
+"F_SPECULAR"
+],
+"tex": [
+{
+"name": "_DisolveTexture",
+"tex": 602,
+"sx": 1.0,
+"sy": 1.0,
+"ox": 0.0,
+"oy": 0.0
+},
+{
+"name": "_MainTex",
+"tex": 1093,
+"sx": 5.0,
+"sy": 10.0,
+"ox": 0.10000000149011612,
+"oy": -0.4699999988079071
+}
+],
+"colors": [
+{
+"name": "_ClogData",
+"r": 0.0,
+"g": 0.0,
+"b": 0.0,
+"a": 0.0
+},
+{
+"name": "_Color",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_Color1",
+"r": 0.0,
+"g": 0.46226,
+"b": 0.0068,
+"a": 1.0
+},
+{
+"name": "_Color2",
+"r": 0.26375,
+"g": 1.0,
+"b": 0.0,
+"a": 1.0
+},
+{
+"name": "_EmissionColor",
+"r": 0.0,
+"g": 0.0,
+"b": 0.0,
+"a": 1.0
+},
+{
+"name": "_EmptyColor",
+"r": 0.16471,
+"g": 0.29804,
+"b": 0.6902,
+"a": 1.0
+},
+{
+"name": "_GradientLimits",
+"r": 0.0,
+"g": 0.0,
+"b": 0.0,
+"a": 0.0
+},
+{
+"name": "_InnerHighlight",
+"r": 0.0,
+"g": 0.0,
+"b": 0.0,
+"a": 0.0
+},
+{
+"name": "_MainColor",
+"r": 0.6552,
+"g": 0.29886,
+"b": 0.86792,
+"a": 1.0
+},
+{
+"name": "_Offset",
+"r": 0.0,
+"g": 0.0,
+"b": 0.0,
+"a": 0.0
+},
+{
+"name": "_OutlineColor",
+"r": 0.01569,
+"g": 0.28235,
+"b": 0.01961,
+"a": 1.0
+},
+{
+"name": "_RimColor",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_ShadowColor",
+"r": 0.17857,
+"g": 0.17422,
+"b": 0.42453,
+"a": 1.0
+},
+{
+"name": "_TintColor",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+}
+],
+"floats": [
+{
+"name": "_BumpScale",
+"v": 1.0
+},
+{
+"name": "_CLOGGING_ON",
+"v": 0.0
+},
+{
+"name": "_ColorLerp",
+"v": 1.0
+},
+{
+"name": "_Cutoff",
+"v": 0.5
+},
+{
+"name": "_DetailNormalMapScale",
+"v": 1.0
+},
+{
+"name": "_DstBlend",
+"v": 0.0
+},
+{
+"name": "_EmissionIntensity",
+"v": 1.0
+},
+{
+"name": "_F_TriplanarMapping",
+"v": 0.0
+},
+{
+"name": "_F_diffuse",
+"v": 1.0
+},
+{
+"name": "_F_emission",
+"v": 0.0
+},
+{
+"name": "_F_gradient",
+"v": 0.0
+},
+{
+"name": "_F_reflection",
+"v": 0.0
+},
+{
+"name": "_F_rim",
+"v": 1.0
+},
+{
+"name": "_F_specular",
+"v": 1.0
+},
+{
+"name": "_F_texture_transition",
+"v": 0.0
+},
+{
+"name": "_GlossMapScale",
+"v": 1.0
+},
+{
+"name": "_Glossiness",
+"v": 0.5
+},
+{
+"name": "_GlossyReflections",
+"v": 1.0
+},
+{
+"name": "_Metallic",
+"v": 0.0
+},
+{
+"name": "_Mode",
+"v": 0.0
+},
+{
+"name": "_OcclusionStrength",
+"v": 1.0
+},
+{
+"name": "_OutlineRange",
+"v": 0.1
+},
+{
+"name": "_Parallax",
+"v": 0.02
+},
+{
+"name": "_RimPower",
+"v": 4.86
+},
+{
+"name": "_ShadingValue",
+"v": 0.0
+},
+{
+"name": "_ShadowRange",
+"v": 0.51
+},
+{
+"name": "_ShadowRangeZ",
+"v": 6.0
+},
+{
+"name": "_SmoothnessTextureChannel",
+"v": 0.0
+},
+{
+"name": "_SpecIntensity",
+"v": 0.08
+},
+{
+"name": "_SpecShininess",
+"v": 0.045
+},
+{
+"name": "_SpecularHighlights",
+"v": 1.0
+},
+{
+"name": "_SrcBlend",
+"v": 1.0
+},
+{
+"name": "_TintMultiplyer",
+"v": 1.0
+},
+{
+"name": "_TransitionFactor",
+"v": 0.0
+},
+{
+"name": "_UVSec",
+"v": 0.0
+},
+{
+"name": "_ZWrite",
+"v": 1.0
+}
+],
+"ints": []
+},
+{
+"pid": 162,
+"name": "WaterFlow",
+"shader": "Custom/WaterFlowShader",
+"queue": 3002,
+"keywords": [],
+"tex": [
+{
+"name": "_MainTex",
+"tex": 0,
+"sx": 1.0,
+"sy": 1.0,
+"ox": 0.0,
+"oy": 0.0
+},
+{
+"name": "_MaskTexture",
+"tex": 1039,
+"sx": 1.0,
+"sy": 1.0,
+"ox": 0.0,
+"oy": 0.0
+},
+{
+"name": "_SideGradTex",
+"tex": 0,
+"sx": 1.0,
+"sy": 1.0,
+"ox": 0.0,
+"oy": 0.0
+}
+],
+"colors": [
+{
+"name": "_BorderColor",
+"r": 0.93396,
+"g": 0.52463,
+"b": 0.0,
+"a": 1.0
+},
+{
+"name": "_Color",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_CoreColor",
+"r": 0.90588,
+"g": 0.62745,
+"b": 0.27059,
+"a": 1.0
+},
+{
+"name": "_EmissionColor",
+"r": 0.0,
+"g": 0.0,
+"b": 0.0,
+"a": 1.0
+},
+{
+"name": "_MainColor",
+"r": 0.89804,
+"g": 0.50588,
+"b": 0.23922,
+"a": 1.0
+},
+{
+"name": "_ShadowColor",
+"r": 0.18039,
+"g": 0.17255,
+"b": 0.42353,
+"a": 1.0
+},
+{
+"name": "_SystemPosition",
+"r": 0.0,
+"g": 0.0,
+"b": 0.0,
+"a": 0.0
+},
+{
+"name": "_WaveColor",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+}
+],
+"floats": [
+{
+"name": "_Amp",
+"v": 0.05
+},
+{
+"name": "_BumpScale",
+"v": 1.0
+},
+{
+"name": "_ColorsThickness",
+"v": 0.1
+},
+{
+"name": "_CoreThikness",
+"v": 0.6
+},
+{
+"name": "_CutOff",
+"v": 0.942
+},
+{
+"name": "_Cutoff",
+"v": 0.5
+},
+{
+"name": "_DetailNormalMapScale",
+"v": 1.0
+},
+{
+"name": "_DstBlend",
+"v": 0.0
+},
+{
+"name": "_Freq",
+"v": 7.0
+},
+{
+"name": "_GlossMapScale",
+"v": 1.0
+},
+{
+"name": "_Glossiness",
+"v": 0.5
+},
+{
+"name": "_GlossyReflections",
+"v": 1.0
+},
+{
+"name": "_IsFilling",
+"v": 1.0
+},
+{
+"name": "_MeshHeight",
+"v": 0.0
+},
+{
+"name": "_MeshWidth",
+"v": 0.0
+},
+{
+"name": "_Metallic",
+"v": 0.0
+},
+{
+"name": "_Mode",
+"v": 0.0
+},
+{
+"name": "_OcclusionStrength",
+"v": 1.0
+},
+{
+"name": "_OutlineRange_Pipe",
+"v": -0.33
+},
+{
+"name": "_OutlineRange_Pipe_z",
+"v": 1.0
+},
+{
+"name": "_Parallax",
+"v": 0.02
+},
+{
+"name": "_ShadowRange",
+"v": -0.45
+},
+{
+"name": "_ShadowRange_Z",
+"v": 6.0
+},
+{
+"name": "_ShouldUseMultipleColors",
+"v": 0.0
+},
+{
+"name": "_SmoothnessTextureChannel",
+"v": 0.0
+},
+{
+"name": "_SpecularHighlights",
+"v": 1.0
+},
+{
+"name": "_Speed",
+"v": 200.0
+},
+{
+"name": "_SrcBlend",
+"v": 1.0
+},
+{
+"name": "_UVSec",
+"v": 0.0
+},
+{
+"name": "_WaveThickness",
+"v": 0.08
+},
+{
+"name": "_ZWrite",
+"v": 1.0
+}
+],
+"ints": []
+},
+{
+"pid": 163,
+"name": "WaterFlowKeyPipe",
+"shader": "Custom/WaterFlowShader",
+"queue": 3002,
+"keywords": [],
+"tex": [
+{
+"name": "_MainTex",
+"tex": 0,
+"sx": 1.0,
+"sy": 0.6000000238418579,
+"ox": 1.0,
+"oy": 0.20000000298023224
+},
+{
+"name": "_MaskTexture",
+"tex": 1039,
+"sx": 1.0,
+"sy": 0.6000000238418579,
+"ox": 1.0,
+"oy": 0.20000000298023224
+},
+{
+"name": "_SideGradTex",
+"tex": 0,
+"sx": 1.0,
+"sy": 0.6000000238418579,
+"ox": 1.0,
+"oy": 0.20000000298023224
+}
+],
+"colors": [
+{
+"name": "_BorderColor",
+"r": 0.93396,
+"g": 0.52463,
+"b": 0.0,
+"a": 1.0
+},
+{
+"name": "_Color",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_CoreColor",
+"r": 0.90588,
+"g": 0.62745,
+"b": 0.27059,
+"a": 1.0
+},
+{
+"name": "_EmissionColor",
+"r": 0.0,
+"g": 0.0,
+"b": 0.0,
+"a": 1.0
+},
+{
+"name": "_MainColor",
+"r": 0.89804,
+"g": 0.50588,
+"b": 0.23922,
+"a": 1.0
+},
+{
+"name": "_ShadowColor",
+"r": 0.18039,
+"g": 0.17255,
+"b": 0.42353,
+"a": 1.0
+},
+{
+"name": "_SystemPosition",
+"r": 0.0,
+"g": 0.0,
+"b": 0.0,
+"a": 0.0
+},
+{
+"name": "_WaveColor",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+}
+],
+"floats": [
+{
+"name": "_Amp",
+"v": 0.05
+},
+{
+"name": "_BumpScale",
+"v": 1.0
+},
+{
+"name": "_ColorsThickness",
+"v": 0.1
+},
+{
+"name": "_CoreThikness",
+"v": 1.0
+},
+{
+"name": "_CutOff",
+"v": 0.942
+},
+{
+"name": "_Cutoff",
+"v": 0.5
+},
+{
+"name": "_DetailNormalMapScale",
+"v": 1.0
+},
+{
+"name": "_DstBlend",
+"v": 0.0
+},
+{
+"name": "_Freq",
+"v": 7.0
+},
+{
+"name": "_GlossMapScale",
+"v": 1.0
+},
+{
+"name": "_Glossiness",
+"v": 0.5
+},
+{
+"name": "_GlossyReflections",
+"v": 1.0
+},
+{
+"name": "_IsFilling",
+"v": 1.0
+},
+{
+"name": "_MeshHeight",
+"v": 0.0
+},
+{
+"name": "_MeshWidth",
+"v": 0.0
+},
+{
+"name": "_Metallic",
+"v": 0.0
+},
+{
+"name": "_Mode",
+"v": 0.0
+},
+{
+"name": "_OcclusionStrength",
+"v": 1.0
+},
+{
+"name": "_OutlineRange_Pipe",
+"v": -0.33
+},
+{
+"name": "_OutlineRange_Pipe_z",
+"v": 1.0
+},
+{
+"name": "_Parallax",
+"v": 0.02
+},
+{
+"name": "_ShadowRange",
+"v": -0.45
+},
+{
+"name": "_ShadowRange_Z",
+"v": 6.0
+},
+{
+"name": "_ShouldUseMultipleColors",
+"v": 0.0
+},
+{
+"name": "_SmoothnessTextureChannel",
+"v": 0.0
+},
+{
+"name": "_SpecularHighlights",
+"v": 1.0
+},
+{
+"name": "_Speed",
+"v": 200.0
+},
+{
+"name": "_SrcBlend",
+"v": 1.0
+},
+{
+"name": "_UVSec",
+"v": 0.0
+},
+{
+"name": "_WaveThickness",
+"v": 0.08
+},
+{
+"name": "_ZWrite",
+"v": 1.0
+}
+],
+"ints": []
+},
+{
+"pid": 174,
+"name": "Background_Basement_1",
+"shader": "Playgendary/Playgendary_Gradient_Background",
+"queue": -1,
+"keywords": [
+"F_ANIM_AXIS_X",
+"F_RIM",
+"_FALLOFFBLEND_ADDITIVE"
+],
+"tex": [
+{
+"name": "_Gradient_texture",
+"tex": 602,
+"sx": 1.0,
+"sy": 1.0,
+"ox": 0.0,
+"oy": 0.05999999865889549
+},
+{
+"name": "_MainTex",
+"tex": 1072,
+"sx": 1.0,
+"sy": 1.0,
+"ox": 0.0,
+"oy": 0.07999999821186066
+}
+],
+"colors": [
+{
+"name": "_Color_1",
+"r": 0.25882,
+"g": 0.28627,
+"b": 0.49804,
+"a": 1.0
+},
+{
+"name": "_Color_1_t",
+"r": 0.28235,
+"g": 0.32549,
+"b": 0.5451,
+"a": 1.0
+},
+{
+"name": "_Color_2",
+"r": 0.37255,
+"g": 0.42745,
+"b": 0.61961,
+"a": 1.0
+},
+{
+"name": "_Color_2_t",
+"r": 0.45098,
+"g": 0.52157,
+"b": 0.71765,
+"a": 1.0
+}
+],
+"floats": [
+{
+"name": "_ColorLerp",
+"v": 1.0
+},
+{
+"name": "_ColorLerp_t",
+"v": 0.922
+},
+{
+"name": "_MaskValue",
+"v": 0.984
+}
+],
+"ints": []
+},
+{
+"pid": 199,
+"name": "Bath_Curtains_1",
+"shader": "Playgendary/Shader+MULTIFUNC+CUTOUT",
+"queue": -1,
+"keywords": [
+"F_ADDITIVE_FREQ",
+"F_ANIM_AXIS_X",
+"_FALLOFFBLEND_ADDITIVE"
+],
+"tex": [
+{
+"name": "_DiffuseRampTex",
+"tex": 0,
+"sx": 1.0,
+"sy": 1.0,
+"ox": 0.0,
+"oy": 0.0
+},
+{
+"name": "_EmissionMap",
+"tex": 0,
+"sx": 1.0,
+"sy": 1.0,
+"ox": 0.0,
+"oy": 0.0
+},
+{
+"name": "_GradientTex",
+"tex": 0,
+"sx": 1.0,
+"sy": 1.0,
+"ox": 0.0,
+"oy": 0.0
+},
+{
+"name": "_MainTex",
+"tex": 655,
+"sx": 1.0,
+"sy": 1.0,
+"ox": 0.0,
+"oy": 0.0
+},
+{
+"name": "_ReflectionCube",
+"tex": 0,
+"sx": 1.0,
+"sy": 1.0,
+"ox": 0.0,
+"oy": 0.0
+},
+{
+"name": "_ReflectionTex",
+"tex": 0,
+"sx": 1.0,
+"sy": 1.0,
+"ox": 0.0,
+"oy": 0.0
+},
+{
+"name": "_SecondMainTex",
+"tex": 0,
+"sx": 1.0,
+"sy": 1.0,
+"ox": 0.0,
+"oy": 0.0
+},
+{
+"name": "_SpecTex",
+"tex": 0,
+"sx": 1.0,
+"sy": 1.0,
+"ox": 0.0,
+"oy": 0.0
+}
+],
+"colors": [
+{
+"name": "_GradientLimits",
+"r": 0.0,
+"g": 0.0,
+"b": 0.0,
+"a": 0.0
+},
+{
+"name": "_MainColor",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_RimColor",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+}
+],
+"floats": [
+{
+"name": "_EmissionIntensity",
+"v": 1.0
+},
+{
+"name": "_F_TriplanarMapping",
+"v": 0.0
+},
+{
+"name": "_F_diffuse",
+"v": 0.0
+},
+{
+"name": "_F_emission",
+"v": 0.0
+},
+{
+"name": "_F_gradient",
+"v": 0.0
+},
+{
+"name": "_F_reflection",
+"v": 0.0
+},
+{
+"name": "_F_rim",
+"v": 0.0
+},
+{
+"name": "_F_specular",
+"v": 0.0
+},
+{
+"name": "_F_texture_transition",
+"v": 0.0
+},
+{
+"name": "_FlashImpact",
+"v": 0.0
+},
+{
+"name": "_RimPower",
+"v": 3.0
+},
+{
+"name": "_SpecIntensity",
+"v": 1.0
+},
+{
+"name": "_SpecShininess",
+"v": 0.5
+},
+{
+"name": "_TransitionFactor",
+"v": 0.0
+}
+],
+"ints": []
+},
+{
+"pid": 202,
+"name": "Ducky",
+"shader": "Playgendary/Unlit_Outline",
+"queue": -1,
+"keywords": [
+"_FALLOFFBLEND_ADDITIVE"
+],
+"tex": [
+{
+"name": "_DisolveTexture",
+"tex": 1319,
+"sx": 1.0,
+"sy": 1.0,
+"ox": 0.0,
+"oy": 0.0
+},
+{
+"name": "_Gradient1",
+"tex": 0,
+"sx": 1.0,
+"sy": 1.0,
+"ox": 0.0,
+"oy": 0.0
+},
+{
+"name": "_Gradient2",
+"tex": 0,
+"sx": 1.0,
+"sy": 1.0,
+"ox": 0.0,
+"oy": 0.0
+},
+{
+"name": "_MainTex",
+"tex": 1316,
+"sx": 1.0,
+"sy": 1.0,
+"ox": 0.0,
+"oy": 0.0
+}
+],
+"colors": [
+{
+"name": "_Color",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_Color1",
+"r": 0.99216,
+"g": 0.7451,
+"b": 0.18039,
+"a": 1.0
+},
+{
+"name": "_Color2",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_EmissionColor",
+"r": 0.0,
+"g": 0.0,
+"b": 0.0,
+"a": 1.0
+},
+{
+"name": "_GradientLimits",
+"r": 0.0,
+"g": 0.0,
+"b": 0.0,
+"a": 0.0
+},
+{
+"name": "_MainColor",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_OutlineColor",
+"r": 0.47451,
+"g": 0.17647,
+"b": 0.09412,
+"a": 1.0
+},
+{
+"name": "_RimColor",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_ShadowColor",
+"r": 0.0,
+"g": 0.0,
+"b": 0.0,
+"a": 1.0
+},
+{
+"name": "_TintColor",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+}
+],
+"floats": [
+{
+"name": "_Angle",
+"v": 0.0
+},
+{
+"name": "_BumpScale",
+"v": 1.0
+},
+{
+"name": "_ColorLerp",
+"v": 0.01
+},
+{
+"name": "_Cutoff",
+"v": 0.5
+},
+{
+"name": "_DetailNormalMapScale",
+"v": 1.0
+},
+{
+"name": "_DstBlend",
+"v": 0.0
+},
+{
+"name": "_EmissionIntensity",
+"v": 1.0
+},
+{
+"name": "_F_TriplanarMapping",
+"v": 0.0
+},
+{
+"name": "_F_diffuse",
+"v": 0.0
+},
+{
+"name": "_F_emission",
+"v": 0.0
+},
+{
+"name": "_F_gradient",
+"v": 0.0
+},
+{
+"name": "_F_reflection",
+"v": 0.0
+},
+{
+"name": "_F_rim",
+"v": 0.0
+},
+{
+"name": "_F_specular",
+"v": 0.0
+},
+{
+"name": "_F_texture_transition",
+"v": 0.0
+},
+{
+"name": "_FalloffPower",
+"v": 1.0
+},
+{
+"name": "_GlossMapScale",
+"v": 1.0
+},
+{
+"name": "_Glossiness",
+"v": 0.5
+},
+{
+"name": "_GlossyReflections",
+"v": 1.0
+},
+{
+"name": "_Metallic",
+"v": 0.0
+},
+{
+"name": "_Mode",
+"v": 0.0
+},
+{
+"name": "_OcclusionStrength",
+"v": 1.0
+},
+{
+"name": "_OutlineRange",
+"v": 0.0608
+},
+{
+"name": "_Parallax",
+"v": 0.02
+},
+{
+"name": "_RimPower",
+"v": 3.0
+},
+{
+"name": "_SmoothnessTextureChannel",
+"v": 0.0
+},
+{
+"name": "_SpecIntensity",
+"v": 0.0
+},
+{
+"name": "_SpecShininess",
+"v": 0.0
+},
+{
+"name": "_SpecularHighlights",
+"v": 1.0
+},
+{
+"name": "_SrcBlend",
+"v": 1.0
+},
+{
+"name": "_TransitionFactor",
+"v": 0.0
+},
+{
+"name": "_UVSec",
+"v": 0.0
+},
+{
+"name": "_ZWrite",
+"v": 1.0
+}
+],
+"ints": []
+},
+{
+"pid": 210,
+"name": "Glass_Blue",
+"shader": "Playgendary/Unlit_Outline_VerticalShadows",
+"queue": -1,
+"keywords": [
+"F_DIFFUSE",
+"_FALLOFFBLEND_ADDITIVE"
+],
+"tex": [
+{
+"name": "_MainTex",
+"tex": 0,
+"sx": 1.0,
+"sy": 1.0,
+"ox": 0.0,
+"oy": 0.0
+}
+],
+"colors": [
+{
+"name": "_Color",
+"r": 0.53302,
+"g": 0.94656,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_EmissionColor",
+"r": 0.0,
+"g": 0.0,
+"b": 0.0,
+"a": 1.0
+},
+{
+"name": "_EmissionMapColor",
+"r": 0.0,
+"g": 0.0,
+"b": 0.0,
+"a": 1.0
+},
+{
+"name": "_FalloffColor",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_GradientLimits",
+"r": 0.0,
+"g": 0.0,
+"b": 0.0,
+"a": 0.0
+},
+{
+"name": "_MainColor",
+"r": 0.52157,
+"g": 0.94118,
+"b": 0.98431,
+"a": 1.0
+},
+{
+"name": "_ModelSpaceLineColor",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_OutlineColor",
+"r": 0.18039,
+"g": 0.17255,
+"b": 0.42353,
+"a": 1.0
+},
+{
+"name": "_RimColor",
+"r": 0.04314,
+"g": 0.96471,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_ShadowColor",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 0.0
+},
+{
+"name": "_Tint",
+"r": 0.62736,
+"g": 0.92208,
+"b": 1.0,
+"a": 1.0
+}
+],
+"floats": [
+{
+"name": "_BumpScale",
+"v": 1.0
+},
+{
+"name": "_Cutoff",
+"v": 0.5
+},
+{
+"name": "_DetailNormalMapScale",
+"v": 1.0
+},
+{
+"name": "_DstBlend",
+"v": 0.0
+},
+{
+"name": "_EmissionIntensity",
+"v": 1.0
+},
+{
+"name": "_F_Falloff",
+"v": 0.0
+},
+{
+"name": "_F_TriplanarMapping",
+"v": 0.0
+},
+{
+"name": "_F_ao",
+"v": 0.0
+},
+{
+"name": "_F_diffuse",
+"v": 1.0
+},
+{
+"name": "_F_emission",
+"v": 0.0
+},
+{
+"name": "_F_emission_map",
+"v": 0.0
+},
+{
+"name": "_F_falloff",
+"v": 0.0
+},
+{
+"name": "_F_gradient",
+"v": 0.0
+},
+{
+"name": "_F_model_space_line",
+"v": 0.0
+},
+{
+"name": "_F_reflection",
+"v": 0.0
+},
+{
+"name": "_F_rim",
+"v": 0.0
+},
+{
+"name": "_F_specular",
+"v": 0.0
+},
+{
+"name": "_F_texture_transition",
+"v": 0.0
+},
+{
+"name": "_FalloffBlend",
+"v": 0.0
+},
+{
+"name": "_FalloffPower",
+"v": 1.0
+},
+{
+"name": "_GlossMapScale",
+"v": 1.0
+},
+{
+"name": "_Glossiness",
+"v": 0.5
+},
+{
+"name": "_GlossyReflections",
+"v": 1.0
+},
+{
+"name": "_Metallic",
+"v": 0.0
+},
+{
+"name": "_Mode",
+"v": 0.0
+},
+{
+"name": "_ModelSpaceLineUvBottom",
+"v": 0.0
+},
+{
+"name": "_ModelSpaceLineUvTop",
+"v": 0.0
+},
+{
+"name": "_OcclusionStrength",
+"v": 1.0
+},
+{
+"name": "_OutlineRange",
+"v": -0.155
+},
+{
+"name": "_OutlineRange_Z",
+"v": 6.3
+},
+{
+"name": "_Parallax",
+"v": 0.02
+},
+{
+"name": "_RimBrightness",
+"v": 3.06
+},
+{
+"name": "_RimPower",
+"v": 4.0
+},
+{
+"name": "_SmoothnessTextureChannel",
+"v": 0.0
+},
+{
+"name": "_SpecIntensity",
+"v": 1.0
+},
+{
+"name": "_SpecShininess",
+"v": 0.5
+},
+{
+"name": "_SpecularHighlights",
+"v": 1.0
+},
+{
+"name": "_SrcBlend",
+"v": 1.0
+},
+{
+"name": "_TransitionFactor",
+"v": 0.0
+},
+{
+"name": "_UVSec",
+"v": 0.0
+},
+{
+"name": "_ZWrite",
+"v": 1.0
+}
+],
+"ints": []
+},
+{
+"pid": 214,
+"name": "Key",
+"shader": "Playgendary/Unlit_Outline",
+"queue": -1,
+"keywords": [
+"_FALLOFFBLEND_ADDITIVE"
+],
+"tex": [
+{
+"name": "_DisolveTexture",
+"tex": 1319,
+"sx": 1.0,
+"sy": 1.0,
+"ox": 0.0,
+"oy": 0.0
+},
+{
+"name": "_Gradient1",
+"tex": 0,
+"sx": 1.0,
+"sy": 1.0,
+"ox": 0.0,
+"oy": 0.0
+},
+{
+"name": "_Gradient2",
+"tex": 0,
+"sx": 1.0,
+"sy": 1.0,
+"ox": 0.0,
+"oy": 0.0
+},
+{
+"name": "_MainTex",
+"tex": 0,
+"sx": 1.0,
+"sy": 1.0,
+"ox": 0.0,
+"oy": 0.0
+}
+],
+"colors": [
+{
+"name": "_Color",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_Color1",
+"r": 1.0,
+"g": 0.60305,
+"b": 0.0,
+"a": 1.0
+},
+{
+"name": "_Color2",
+"r": 1.0,
+"g": 0.87751,
+"b": 0.0,
+"a": 1.0
+},
+{
+"name": "_EmissionColor",
+"r": 0.0,
+"g": 0.0,
+"b": 0.0,
+"a": 1.0
+},
+{
+"name": "_GradientLimits",
+"r": 0.0,
+"g": 0.0,
+"b": 0.0,
+"a": 0.0
+},
+{
+"name": "_MainColor",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_OutlineColor",
+"r": 0.26415,
+"g": 0.21296,
+"b": 0.04112,
+"a": 1.0
+},
+{
+"name": "_RimColor",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_ShadowColor",
+"r": 0.0,
+"g": 0.0,
+"b": 0.0,
+"a": 1.0
+},
+{
+"name": "_TintColor",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+}
+],
+"floats": [
+{
+"name": "_Angle",
+"v": 0.0
+},
+{
+"name": "_BumpScale",
+"v": 1.0
+},
+{
+"name": "_ColorLerp",
+"v": 0.03
+},
+{
+"name": "_Cutoff",
+"v": 0.5
+},
+{
+"name": "_DetailNormalMapScale",
+"v": 1.0
+},
+{
+"name": "_DstBlend",
+"v": 0.0
+},
+{
+"name": "_EmissionIntensity",
+"v": 1.0
+},
+{
+"name": "_F_TriplanarMapping",
+"v": 0.0
+},
+{
+"name": "_F_diffuse",
+"v": 0.0
+},
+{
+"name": "_F_emission",
+"v": 0.0
+},
+{
+"name": "_F_gradient",
+"v": 0.0
+},
+{
+"name": "_F_reflection",
+"v": 0.0
+},
+{
+"name": "_F_rim",
+"v": 0.0
+},
+{
+"name": "_F_specular",
+"v": 0.0
+},
+{
+"name": "_F_texture_transition",
+"v": 0.0
+},
+{
+"name": "_FalloffPower",
+"v": 1.0
+},
+{
+"name": "_GlossMapScale",
+"v": 1.0
+},
+{
+"name": "_Glossiness",
+"v": 0.5
+},
+{
+"name": "_GlossyReflections",
+"v": 1.0
+},
+{
+"name": "_Metallic",
+"v": 0.0
+},
+{
+"name": "_Mode",
+"v": 0.0
+},
+{
+"name": "_OcclusionStrength",
+"v": 1.0
+},
+{
+"name": "_OutlineRange",
+"v": 0.1
+},
+{
+"name": "_Parallax",
+"v": 0.02
+},
+{
+"name": "_RimPower",
+"v": 3.0
+},
+{
+"name": "_SmoothnessTextureChannel",
+"v": 0.0
+},
+{
+"name": "_SpecIntensity",
+"v": 0.0
+},
+{
+"name": "_SpecShininess",
+"v": 0.0
+},
+{
+"name": "_SpecularHighlights",
+"v": 1.0
+},
+{
+"name": "_SrcBlend",
+"v": 1.0
+},
+{
+"name": "_TransitionFactor",
+"v": 0.0
+},
+{
+"name": "_UVSec",
+"v": 0.0
+},
+{
+"name": "_ZWrite",
+"v": 1.0
+}
+],
+"ints": []
+},
+{
+"pid": 230,
+"name": "PlumberAtlas_01",
+"shader": "Playgendary/Unlit_Outline_VerticalShadows_Stencil_ShadowsOnly",
+"queue": 2999,
+"keywords": [
+"_FALLOFFBLEND_ADDITIVE"
+],
+"tex": [
+{
+"name": "_MainTex",
+"tex": 1045,
+"sx": 1.0,
+"sy": 1.0,
+"ox": 0.0,
+"oy": 0.0
+}
+],
+"colors": [
+{
+"name": "_Color",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_EmissionColor",
+"r": 0.0,
+"g": 0.0,
+"b": 0.0,
+"a": 1.0
+},
+{
+"name": "_EmissionMapColor",
+"r": 0.0,
+"g": 0.0,
+"b": 0.0,
+"a": 1.0
+},
+{
+"name": "_FalloffColor",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_ModelSpaceLineColor",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_OutlineColor",
+"r": 0.17857,
+"g": 0.17422,
+"b": 0.42453,
+"a": 1.0
+},
+{
+"name": "_Tint",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_TintColor",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+}
+],
+"floats": [
+{
+"name": "_BumpScale",
+"v": 1.0
+},
+{
+"name": "_Cutoff",
+"v": 0.5
+},
+{
+"name": "_DetailNormalMapScale",
+"v": 1.0
+},
+{
+"name": "_DstBlend",
+"v": 0.0
+},
+{
+"name": "_F_Falloff",
+"v": 0.0
+},
+{
+"name": "_F_ao",
+"v": 0.0
+},
+{
+"name": "_F_diffuse",
+"v": 0.0
+},
+{
+"name": "_F_emission_map",
+"v": 0.0
+},
+{
+"name": "_F_falloff",
+"v": 0.0
+},
+{
+"name": "_F_model_space_line",
+"v": 0.0
+},
+{
+"name": "_F_reflection",
+"v": 0.0
+},
+{
+"name": "_F_specular",
+"v": 0.0
+},
+{
+"name": "_FalloffBlend",
+"v": 0.0
+},
+{
+"name": "_FalloffPower",
+"v": 1.0
+},
+{
+"name": "_GlossMapScale",
+"v": 1.0
+},
+{
+"name": "_Glossiness",
+"v": 0.5
+},
+{
+"name": "_GlossyReflections",
+"v": 1.0
+},
+{
+"name": "_Metallic",
+"v": 0.0
+},
+{
+"name": "_Mode",
+"v": 0.0
+},
+{
+"name": "_ModelSpaceLineUvBottom",
+"v": 0.0
+},
+{
+"name": "_ModelSpaceLineUvTop",
+"v": 0.0
+},
+{
+"name": "_OcclusionStrength",
+"v": 1.0
+},
+{
+"name": "_OutlineRange",
+"v": -0.45
+},
+{
+"name": "_OutlineRange_Z",
+"v": 43.0
+},
+{
+"name": "_Parallax",
+"v": 0.02
+},
+{
+"name": "_SmoothnessTextureChannel",
+"v": 0.0
+},
+{
+"name": "_SpecIntensity",
+"v": 0.0
+},
+{
+"name": "_SpecShininess",
+"v": 0.0
+},
+{
+"name": "_SpecularHighlights",
+"v": 1.0
+},
+{
+"name": "_SrcBlend",
+"v": 1.0
+},
+{
+"name": "_UVSec",
+"v": 0.0
+},
+{
+"name": "_ZWrite",
+"v": 1.0
+}
+],
+"ints": []
+},
+{
+"pid": 246,
+"name": "PlumberAtlas_Outline_01",
+"shader": "Playgendary/Unlit_Outline",
+"queue": -1,
+"keywords": [
+"_FALLOFFBLEND_ADDITIVE"
+],
+"tex": [
+{
+"name": "_DisolveTexture",
+"tex": 856,
+"sx": 1.0,
+"sy": 1.0,
+"ox": 0.0,
+"oy": 0.0
+},
+{
+"name": "_Gradient1",
+"tex": 0,
+"sx": 1.0,
+"sy": 1.0,
+"ox": 0.0,
+"oy": 0.0
+},
+{
+"name": "_Gradient2",
+"tex": 0,
+"sx": 1.0,
+"sy": 1.0,
+"ox": 0.0,
+"oy": 0.0
+},
+{
+"name": "_MainTex",
+"tex": 1045,
+"sx": 1.0,
+"sy": 1.0,
+"ox": 0.0,
+"oy": 0.0
+}
+],
+"colors": [
+{
+"name": "_Color",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_Color1",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_Color2",
+"r": 0.32941,
+"g": 0.67059,
+"b": 0.92549,
+"a": 1.0
+},
+{
+"name": "_EmissionColor",
+"r": 0.0,
+"g": 0.0,
+"b": 0.0,
+"a": 1.0
+},
+{
+"name": "_EmissionMapColor",
+"r": 0.0,
+"g": 0.0,
+"b": 0.0,
+"a": 1.0
+},
+{
+"name": "_FalloffColor",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_ModelSpaceLineColor",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_OutlineColor",
+"r": 0.24706,
+"g": 0.24314,
+"b": 0.59216,
+"a": 1.0
+},
+{
+"name": "_TintColor",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+}
+],
+"floats": [
+{
+"name": "_Angle",
+"v": 0.0
+},
+{
+"name": "_BumpScale",
+"v": 1.0
+},
+{
+"name": "_ColorLerp",
+"v": 0.45
+},
+{
+"name": "_Cutoff",
+"v": 0.5
+},
+{
+"name": "_DetailNormalMapScale",
+"v": 1.0
+},
+{
+"name": "_DstBlend",
+"v": 0.0
+},
+{
+"name": "_F_ao",
+"v": 0.0
+},
+{
+"name": "_F_diffuse",
+"v": 0.0
+},
+{
+"name": "_F_emission_map",
+"v": 0.0
+},
+{
+"name": "_F_falloff",
+"v": 0.0
+},
+{
+"name": "_F_model_space_line",
+"v": 0.0
+},
+{
+"name": "_F_reflection",
+"v": 0.0
+},
+{
+"name": "_F_specular",
+"v": 0.0
+},
+{
+"name": "_FalloffBlend",
+"v": 0.0
+},
+{
+"name": "_FalloffPower",
+"v": 1.17
+},
+{
+"name": "_GlossMapScale",
+"v": 1.0
+},
+{
+"name": "_Glossiness",
+"v": 0.5
+},
+{
+"name": "_GlossyReflections",
+"v": 1.0
+},
+{
+"name": "_Metallic",
+"v": 0.0
+},
+{
+"name": "_Mode",
+"v": 0.0
+},
+{
+"name": "_ModelSpaceLineUvBottom",
+"v": 0.0
+},
+{
+"name": "_ModelSpaceLineUvTop",
+"v": 0.0
+},
+{
+"name": "_OcclusionStrength",
+"v": 1.0
+},
+{
+"name": "_OutlineRange",
+"v": 0.04
+},
+{
+"name": "_Parallax",
+"v": 0.02
+},
+{
+"name": "_SmoothnessTextureChannel",
+"v": 0.0
+},
+{
+"name": "_SpecIntensity",
+"v": 0.0
+},
+{
+"name": "_SpecShininess",
+"v": 0.0
+},
+{
+"name": "_SpecularHighlights",
+"v": 1.0
+},
+{
+"name": "_SrcBlend",
+"v": 1.0
+},
+{
+"name": "_UVSec",
+"v": 0.0
+},
+{
+"name": "_ZWrite",
+"v": 1.0
+}
+],
+"ints": []
+},
+{
+"pid": 247,
+"name": "PlumberAtlas_Pipes",
+"shader": "Playgendary/Unlit_Outline_VerticalShadows_Stencil_ShadowsOnly_PipeSizeChanger",
+"queue": -1,
+"keywords": [
+"_FALLOFFBLEND_ADDITIVE"
+],
+"tex": [
+{
+"name": "_MainTex",
+"tex": 1045,
+"sx": 1.0,
+"sy": 1.0,
+"ox": 0.0,
+"oy": 0.0
+}
+],
+"colors": [
+{
+"name": "_Color",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_EmissionColor",
+"r": 0.0,
+"g": 0.0,
+"b": 0.0,
+"a": 1.0
+},
+{
+"name": "_EmissionMapColor",
+"r": 0.0,
+"g": 0.0,
+"b": 0.0,
+"a": 1.0
+},
+{
+"name": "_FalloffColor",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_ModelSpaceLineColor",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_OutlineColor",
+"r": 0.17857,
+"g": 0.17422,
+"b": 0.42453,
+"a": 1.0
+},
+{
+"name": "_Tint",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_TintColor",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+}
+],
+"floats": [
+{
+"name": "_BumpScale",
+"v": 1.0
+},
+{
+"name": "_Cutoff",
+"v": 0.5
+},
+{
+"name": "_DetailNormalMapScale",
+"v": 1.0
+},
+{
+"name": "_DstBlend",
+"v": 0.0
+},
+{
+"name": "_F_Falloff",
+"v": 0.0
+},
+{
+"name": "_F_ao",
+"v": 0.0
+},
+{
+"name": "_F_diffuse",
+"v": 0.0
+},
+{
+"name": "_F_emission_map",
+"v": 0.0
+},
+{
+"name": "_F_falloff",
+"v": 0.0
+},
+{
+"name": "_F_model_space_line",
+"v": 0.0
+},
+{
+"name": "_F_reflection",
+"v": 0.0
+},
+{
+"name": "_F_specular",
+"v": 0.0
+},
+{
+"name": "_FalloffBlend",
+"v": 0.0
+},
+{
+"name": "_FalloffPower",
+"v": 1.0
+},
+{
+"name": "_GlossMapScale",
+"v": 1.0
+},
+{
+"name": "_Glossiness",
+"v": 0.5
+},
+{
+"name": "_GlossyReflections",
+"v": 1.0
+},
+{
+"name": "_Metallic",
+"v": 0.0
+},
+{
+"name": "_Mode",
+"v": 0.0
+},
+{
+"name": "_ModelSpaceLineUvBottom",
+"v": 0.0
+},
+{
+"name": "_ModelSpaceLineUvTop",
+"v": 0.0
+},
+{
+"name": "_OcclusionStrength",
+"v": 1.0
+},
+{
+"name": "_OutlineRange",
+"v": -0.45
+},
+{
+"name": "_OutlineRange_Pipe",
+"v": 0.15
+},
+{
+"name": "_OutlineRange_Z",
+"v": 43.0
+},
+{
+"name": "_Parallax",
+"v": 0.02
+},
+{
+"name": "_SmoothnessTextureChannel",
+"v": 0.0
+},
+{
+"name": "_SpecIntensity",
+"v": 0.0
+},
+{
+"name": "_SpecShininess",
+"v": 0.0
+},
+{
+"name": "_SpecularHighlights",
+"v": 1.0
+},
+{
+"name": "_SrcBlend",
+"v": 1.0
+},
+{
+"name": "_UVSec",
+"v": 0.0
+},
+{
+"name": "_ZWrite",
+"v": 1.0
+}
+],
+"ints": []
+},
+{
+"pid": 250,
+"name": "PlumberAtlas_Theme_1",
+"shader": "Playgendary/Unlit_Outline_VerticalShadows",
+"queue": 3000,
+"keywords": [
+"F_FALLOFF",
+"_FALLOFFBLEND_ADDITIVE"
+],
+"tex": [
+{
+"name": "_MainTex",
+"tex": 1189,
+"sx": 1.0,
+"sy": 1.0,
+"ox": 0.0,
+"oy": 0.0
+}
+],
+"colors": [
+{
+"name": "_Color",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_EmissionColor",
+"r": 0.0,
+"g": 0.0,
+"b": 0.0,
+"a": 1.0
+},
+{
+"name": "_EmissionMapColor",
+"r": 0.0,
+"g": 0.0,
+"b": 0.0,
+"a": 1.0
+},
+{
+"name": "_FalloffColor",
+"r": 0.0,
+"g": 0.0,
+"b": 0.0,
+"a": 1.0
+},
+{
+"name": "_ModelSpaceLineColor",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_OutlineColor",
+"r": 0.18039,
+"g": 0.17255,
+"b": 0.42353,
+"a": 1.0
+},
+{
+"name": "_Tint",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+}
+],
+"floats": [
+{
+"name": "_BumpScale",
+"v": 1.0
+},
+{
+"name": "_Cutoff",
+"v": 0.5
+},
+{
+"name": "_DetailNormalMapScale",
+"v": 1.0
+},
+{
+"name": "_DstBlend",
+"v": 0.0
+},
+{
+"name": "_F_Falloff",
+"v": 0.0
+},
+{
+"name": "_F_ao",
+"v": 0.0
+},
+{
+"name": "_F_diffuse",
+"v": 0.0
+},
+{
+"name": "_F_emission_map",
+"v": 0.0
+},
+{
+"name": "_F_falloff",
+"v": 1.0
+},
+{
+"name": "_F_model_space_line",
+"v": 0.0
+},
+{
+"name": "_F_reflection",
+"v": 0.0
+},
+{
+"name": "_F_specular",
+"v": 0.0
+},
+{
+"name": "_FalloffBlend",
+"v": 0.0
+},
+{
+"name": "_FalloffPower",
+"v": 1.0
+},
+{
+"name": "_GlossMapScale",
+"v": 1.0
+},
+{
+"name": "_Glossiness",
+"v": 0.5
+},
+{
+"name": "_GlossyReflections",
+"v": 1.0
+},
+{
+"name": "_Metallic",
+"v": 0.0
+},
+{
+"name": "_Mode",
+"v": 0.0
+},
+{
+"name": "_ModelSpaceLineUvBottom",
+"v": 0.0
+},
+{
+"name": "_ModelSpaceLineUvTop",
+"v": 0.0
+},
+{
+"name": "_OcclusionStrength",
+"v": 1.0
+},
+{
+"name": "_OutlineRange",
+"v": -0.51
+},
+{
+"name": "_OutlineRange_Z",
+"v": 30.0
+},
+{
+"name": "_Parallax",
+"v": 0.02
+},
+{
+"name": "_SmoothnessTextureChannel",
+"v": 0.0
+},
+{
+"name": "_SpecIntensity",
+"v": 0.0
+},
+{
+"name": "_SpecShininess",
+"v": 0.0
+},
+{
+"name": "_SpecularHighlights",
+"v": 1.0
+},
+{
+"name": "_SrcBlend",
+"v": 1.0
+},
+{
+"name": "_UVSec",
+"v": 0.0
+},
+{
+"name": "_ZWrite",
+"v": 1.0
+}
+],
+"ints": []
+},
+{
+"pid": 261,
+"name": "PlumberAtlas_Theme_Specular_1",
+"shader": "Playgendary/Unlit_Outline_VerticalShadows",
+"queue": -1,
+"keywords": [
+"F_FALLOFF",
+"_FALLOFFBLEND_ADDITIVE"
+],
+"tex": [
+{
+"name": "_MainTex",
+"tex": 1189,
+"sx": 1.0,
+"sy": 1.0,
+"ox": 0.0,
+"oy": 0.0
+}
+],
+"colors": [
+{
+"name": "_Color",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_EmissionColor",
+"r": 0.0,
+"g": 0.0,
+"b": 0.0,
+"a": 1.0
+},
+{
+"name": "_EmissionMapColor",
+"r": 0.0,
+"g": 0.0,
+"b": 0.0,
+"a": 1.0
+},
+{
+"name": "_FalloffColor",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_GradientLimits",
+"r": 0.0,
+"g": 0.0,
+"b": 0.0,
+"a": 0.0
+},
+{
+"name": "_MainColor",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_ModelSpaceLineColor",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_OutlineColor",
+"r": 0.17857,
+"g": 0.17422,
+"b": 0.42453,
+"a": 1.0
+},
+{
+"name": "_RimColor",
+"r": 0.0,
+"g": 0.83644,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_ShadowColor",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_Tint",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+}
+],
+"floats": [
+{
+"name": "_BumpScale",
+"v": 1.0
+},
+{
+"name": "_Cutoff",
+"v": 0.5
+},
+{
+"name": "_DetailNormalMapScale",
+"v": 1.0
+},
+{
+"name": "_DstBlend",
+"v": 0.0
+},
+{
+"name": "_EmissionIntensity",
+"v": 1.0
+},
+{
+"name": "_F_Falloff",
+"v": 0.0
+},
+{
+"name": "_F_TriplanarMapping",
+"v": 0.0
+},
+{
+"name": "_F_ao",
+"v": 0.0
+},
+{
+"name": "_F_diffuse",
+"v": 1.0
+},
+{
+"name": "_F_emission",
+"v": 0.0
+},
+{
+"name": "_F_emission_map",
+"v": 0.0
+},
+{
+"name": "_F_falloff",
+"v": 0.0
+},
+{
+"name": "_F_gradient",
+"v": 0.0
+},
+{
+"name": "_F_model_space_line",
+"v": 0.0
+},
+{
+"name": "_F_reflection",
+"v": 0.0
+},
+{
+"name": "_F_rim",
+"v": 0.0
+},
+{
+"name": "_F_specular",
+"v": 1.0
+},
+{
+"name": "_F_texture_transition",
+"v": 0.0
+},
+{
+"name": "_FalloffBlend",
+"v": 0.0
+},
+{
+"name": "_FalloffPower",
+"v": 1.0
+},
+{
+"name": "_GlossMapScale",
+"v": 1.0
+},
+{
+"name": "_Glossiness",
+"v": 0.5
+},
+{
+"name": "_GlossyReflections",
+"v": 1.0
+},
+{
+"name": "_Metallic",
+"v": 0.0
+},
+{
+"name": "_Mode",
+"v": 0.0
+},
+{
+"name": "_ModelSpaceLineUvBottom",
+"v": 0.0
+},
+{
+"name": "_ModelSpaceLineUvTop",
+"v": 0.0
+},
+{
+"name": "_OcclusionStrength",
+"v": 1.0
+},
+{
+"name": "_OutlineRange",
+"v": -0.51
+},
+{
+"name": "_OutlineRange_Z",
+"v": 30.0
+},
+{
+"name": "_Parallax",
+"v": 0.02
+},
+{
+"name": "_RimPower",
+"v": 8.79
+},
+{
+"name": "_SmoothnessTextureChannel",
+"v": 0.0
+},
+{
+"name": "_SpecIntensity",
+"v": 0.136
+},
+{
+"name": "_SpecShininess",
+"v": 0.007
+},
+{
+"name": "_SpecularHighlights",
+"v": 1.0
+},
+{
+"name": "_SrcBlend",
+"v": 1.0
+},
+{
+"name": "_TransitionFactor",
+"v": 0.0
+},
+{
+"name": "_UVSec",
+"v": 0.0
+},
+{
+"name": "_ZWrite",
+"v": 1.0
+}
+],
+"ints": []
+},
+{
+"pid": 292,
+"name": "Stencil_Pipes",
+"shader": "Playgendary/Stencil_Hole_Pipes",
+"queue": -1,
+"keywords": [],
+"tex": [],
+"colors": [
+{
+"name": "_Color",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_EmissionColor",
+"r": 0.0,
+"g": 0.0,
+"b": 0.0,
+"a": 1.0
+},
+{
+"name": "_myColour",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+}
+],
+"floats": [
+{
+"name": "_BumpScale",
+"v": 1.0
+},
+{
+"name": "_Cutoff",
+"v": 0.5
+},
+{
+"name": "_DetailNormalMapScale",
+"v": 1.0
+},
+{
+"name": "_DstBlend",
+"v": 0.0
+},
+{
+"name": "_GlossMapScale",
+"v": 1.0
+},
+{
+"name": "_Glossiness",
+"v": 0.5
+},
+{
+"name": "_GlossyReflections",
+"v": 1.0
+},
+{
+"name": "_Metallic",
+"v": 0.0
+},
+{
+"name": "_Mode",
+"v": 0.0
+},
+{
+"name": "_OcclusionStrength",
+"v": 1.0
+},
+{
+"name": "_Parallax",
+"v": 0.02
+},
+{
+"name": "_SmoothnessTextureChannel",
+"v": 0.0
+},
+{
+"name": "_SpecularHighlights",
+"v": 1.0
+},
+{
+"name": "_SrcBlend",
+"v": 1.0
+},
+{
+"name": "_UVSec",
+"v": 0.0
+},
+{
+"name": "_ZWrite",
+"v": 1.0
+}
+],
+"ints": []
+},
+{
+"pid": 300,
+"name": "Tank_Water",
+"shader": "Playgendary/Playgendary_Texture_Sinusoid",
+"queue": 3001,
+"keywords": [
+"F_ANIM_AXIS_Y",
+"F_RIM",
+"_FALLOFFBLEND_ADDITIVE"
+],
+"tex": [
+{
+"name": "_MainTex",
+"tex": 1018,
+"sx": 0.1899999976158142,
+"sy": 1.0,
+"ox": 2.4200000762939453,
+"oy": 0.0
+},
+{
+"name": "_Mask",
+"tex": 1132,
+"sx": 1.0,
+"sy": 1.0,
+"ox": 0.0,
+"oy": 0.0
+},
+{
+"name": "_NoiseTex",
+"tex": 0,
+"sx": 0.2800000011920929,
+"sy": 0.41999998688697815,
+"ox": -0.38999998569488525,
+"oy": 0.0
+},
+{
+"name": "_SecondTex",
+"tex": 1018,
+"sx": 0.1899999976158142,
+"sy": 1.0,
+"ox": 2.4200000762939453,
+"oy": 0.0
+}
+],
+"colors": [
+{
+"name": "_Color",
+"r": 0.53302,
+"g": 0.94656,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_EmissionColor",
+"r": 0.0,
+"g": 0.0,
+"b": 0.0,
+"a": 1.0
+},
+{
+"name": "_EmissionMapColor",
+"r": 0.0,
+"g": 0.0,
+"b": 0.0,
+"a": 1.0
+},
+{
+"name": "_FalloffColor",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_GradientLimits",
+"r": 0.0,
+"g": 0.0,
+"b": 0.0,
+"a": 0.0
+},
+{
+"name": "_MainColor",
+"r": 0.04245,
+"g": 0.96363,
+"b": 1.0,
+"a": 0.59608
+},
+{
+"name": "_MainTexTint",
+"r": 0.19608,
+"g": 0.98823,
+"b": 0.98824,
+"a": 0.92941
+},
+{
+"name": "_Middle_Color",
+"r": 0.60849,
+"g": 0.93149,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_ModelSpaceLineColor",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_RimColor",
+"r": 0.04314,
+"g": 0.96471,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_ScrollSpeeds",
+"r": -5.0,
+"g": -20.0,
+"b": 0.0,
+"a": 0.0
+},
+{
+"name": "_SecondTexTint",
+"r": 0.12736,
+"g": 0.78624,
+"b": 1.0,
+"a": 0.31373
+},
+{
+"name": "_ShadowColor",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+}
+],
+"floats": [
+{
+"name": "_Amount",
+"v": 0.5
+},
+{
+"name": "_Amp",
+"v": 0.03
+},
+{
+"name": "_Amp_Sin",
+"v": 0.02
+},
+{
+"name": "_BumpScale",
+"v": 1.0
+},
+{
+"name": "_Cutoff",
+"v": 0.5
+},
+{
+"name": "_DetailNormalMapScale",
+"v": 1.0
+},
+{
+"name": "_DstBlend",
+"v": 0.0
+},
+{
+"name": "_EmissionIntensity",
+"v": 1.0
+},
+{
+"name": "_F_Additive_Freq",
+"v": 0.0
+},
+{
+"name": "_F_Anim_Axis_X",
+"v": 0.0
+},
+{
+"name": "_F_Anim_Axis_Y",
+"v": 1.0
+},
+{
+"name": "_F_TriplanarMapping",
+"v": 0.0
+},
+{
+"name": "_F_ao",
+"v": 0.0
+},
+{
+"name": "_F_diffuse",
+"v": 0.0
+},
+{
+"name": "_F_emission",
+"v": 0.0
+},
+{
+"name": "_F_emission_map",
+"v": 0.0
+},
+{
+"name": "_F_falloff",
+"v": 0.0
+},
+{
+"name": "_F_gradient",
+"v": 0.0
+},
+{
+"name": "_F_model_space_line",
+"v": 0.0
+},
+{
+"name": "_F_reflection",
+"v": 0.0
+},
+{
+"name": "_F_rim",
+"v": 1.0
+},
+{
+"name": "_F_specular",
+"v": 0.0
+},
+{
+"name": "_F_texture_transition",
+"v": 0.0
+},
+{
+"name": "_FalloffBlend",
+"v": 0.0
+},
+{
+"name": "_FalloffPower",
+"v": 3.0
+},
+{
+"name": "_Freq",
+"v": 6.0
+},
+{
+"name": "_Freq_Sin",
+"v": 13.0
+},
+{
+"name": "_GlossMapScale",
+"v": 1.0
+},
+{
+"name": "_Glossiness",
+"v": 0.5
+},
+{
+"name": "_GlossyReflections",
+"v": 1.0
+},
+{
+"name": "_Height",
+"v": 0.5
+},
+{
+"name": "_MainTex_Speed",
+"v": 0.0
+},
+{
+"name": "_Mask_Offset",
+"v": -0.09
+},
+{
+"name": "_Metallic",
+"v": 0.0
+},
+{
+"name": "_Mode",
+"v": 0.0
+},
+{
+"name": "_ModelSpaceLineUvBottom",
+"v": 0.0
+},
+{
+"name": "_ModelSpaceLineUvTop",
+"v": 0.0
+},
+{
+"name": "_OcclusionStrength",
+"v": 1.0
+},
+{
+"name": "_Parallax",
+"v": 0.02
+},
+{
+"name": "_RimBrightness",
+"v": 2.39
+},
+{
+"name": "_RimPower",
+"v": 4.2
+},
+{
+"name": "_SecondTex_Speed",
+"v": 0.0
+},
+{
+"name": "_SmoothnessTextureChannel",
+"v": 0.0
+},
+{
+"name": "_SpecIntensity",
+"v": 1.0
+},
+{
+"name": "_SpecShininess",
+"v": 0.5
+},
+{
+"name": "_SpecularHighlights",
+"v": 1.0
+},
+{
+"name": "_Speed",
+"v": 98.0
+},
+{
+"name": "_SrcBlend",
+"v": 1.0
+},
+{
+"name": "_TransitionFactor",
+"v": 0.0
+},
+{
+"name": "_UVSec",
+"v": 0.0
+},
+{
+"name": "_ZWrite",
+"v": 1.0
+}
+],
+"ints": []
+},
+{
+"pid": 301,
+"name": "Tile_blue",
+"shader": "Playgendary/Shader+MULTIFUNC",
+"queue": -1,
+"keywords": [
+"_FALLOFFBLEND_ADDITIVE"
+],
+"tex": [
+{
+"name": "_AO",
+"tex": 0,
+"sx": 1.0,
+"sy": 1.0,
+"ox": 0.0,
+"oy": 0.0
+},
+{
+"name": "_DiffuseRampTex",
+"tex": 0,
+"sx": 1.0,
+"sy": 1.0,
+"ox": 0.0,
+"oy": 0.0
+},
+{
+"name": "_EmissionMap",
+"tex": 0,
+"sx": 1.0,
+"sy": 1.0,
+"ox": 0.0,
+"oy": 0.0
+},
+{
+"name": "_FalloffTex",
+"tex": 0,
+"sx": 1.0,
+"sy": 1.0,
+"ox": 0.0,
+"oy": 0.0
+},
+{
+"name": "_MainTex",
+"tex": 599,
+"sx": 1.0,
+"sy": 1.0,
+"ox": 0.0,
+"oy": 0.0
+},
+{
+"name": "_ReflectionCube",
+"tex": 0,
+"sx": 1.0,
+"sy": 1.0,
+"ox": 0.0,
+"oy": 0.0
+},
+{
+"name": "_ReflectionTex",
+"tex": 0,
+"sx": 1.0,
+"sy": 1.0,
+"ox": 0.0,
+"oy": 0.0
+},
+{
+"name": "_SpecTex",
+"tex": 0,
+"sx": 1.0,
+"sy": 1.0,
+"ox": 0.0,
+"oy": 0.0
+}
+],
+"colors": [
+{
+"name": "_Color",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_EmissionColor",
+"r": 0.0,
+"g": 0.0,
+"b": 0.0,
+"a": 1.0
+},
+{
+"name": "_EmissionMapColor",
+"r": 0.0,
+"g": 0.0,
+"b": 0.0,
+"a": 1.0
+},
+{
+"name": "_FalloffColor",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+},
+{
+"name": "_ModelSpaceLineColor",
+"r": 1.0,
+"g": 1.0,
+"b": 1.0,
+"a": 1.0
+}
+],
+"floats": [
+{
+"name": "_BumpScale",
+"v": 1.0
+},
+{
+"name": "_Cutoff",
+"v": 0.5
+},
+{
+"name": "_DetailNormalMapScale",
+"v": 1.0
+},
+{
+"name": "_DstBlend",
+"v": 0.0
+},
+{
+"name": "_F_ao",
+"v": 0.0
+},
+{
+"name": "_F_diffuse",
+"v": 0.0
+},
+{
+"name": "_F_emission_map",
+"v": 0.0
+},
+{
+"name": "_F_falloff",
+"v": 0.0
+},
+{
+"name": "_F_model_space_line",
+"v": 0.0
+},
+{
+"name": "_F_reflection",
+"v": 0.0
+},
+{
+"name": "_F_specular",
+"v": 0.0
+},
+{
+"name": "_FalloffBlend",
+"v": 0.0
+},
+{
+"name": "_FalloffPower",
+"v": 3.0
+},
+{
+"name": "_GlossMapScale",
+"v": 1.0
+},
+{
+"name": "_Glossiness",
+"v": 0.5
+},
+{
+"name": "_GlossyReflections",
+"v": 1.0
+},
+{
+"name": "_Metallic",
+"v": 0.0
+},
+{
+"name": "_Mode",
+"v": 0.0
+},
+{
+"name": "_ModelSpaceLineUvBottom",
+"v": 0.0
+},
+{
+"name": "_ModelSpaceLineUvTop",
+"v": 0.0
+},
+{
+"name": "_OcclusionStrength",
+"v": 1.0
+},
+{
+"name": "_Parallax",
+"v": 0.02
+},
+{
+"name": "_SmoothnessTextureChannel",
+"v": 0.0
+},
+{
+"name": "_SpecIntensity",
+"v": 0.0
+},
+{
+"name": "_SpecShininess",
+"v": 0.0
+},
+{
+"name": "_SpecularHighlights",
+"v": 1.0
+},
+{
+"name": "_SrcBlend",
+"v": 1.0
+},
+{
+"name": "_UVSec",
+"v": 0.0
+},
+{
+"name": "_ZWrite",
+"v": 1.0
+}
+],
+"ints": []
+}
+],
+"textures": [
+{
+"pid": 582,
+"name": "Pipe_T_large",
+"png": "Pipe_T_large__582.png",
+"filter": 1,
+"wrapU": 1,
+"wrapV": 1,
+"mips": 1,
+"colorSpace": 0,
+"aniso": 1
+},
+{
+"pid": 599,
+"name": "wall_bathroom_texture_6",
+"png": "wall_bathroom_texture_6__599.png",
+"filter": 1,
+"wrapU": 1,
+"wrapV": 1,
+"mips": 1,
+"colorSpace": 1,
+"aniso": 1
+},
+{
+"pid": 602,
+"name": "Background_BlackWhite_Gradient",
+"png": "Background_BlackWhite_Gradient__602.png",
+"filter": 1,
+"wrapU": 1,
+"wrapV": 1,
+"mips": 1,
+"colorSpace": 1,
+"aniso": 1
+},
+{
+"pid": 647,
+"name": "Pipe_1x1_00_left_input",
+"png": "Pipe_1x1_00_left_input__647.png",
+"filter": 1,
+"wrapU": 1,
+"wrapV": 1,
+"mips": 1,
+"colorSpace": 0,
+"aniso": 1
+},
+{
+"pid": 648,
+"name": "Pipe_T_1x2x1_00_right_inputs",
+"png": "Pipe_T_1x2x1_00_right_inputs__648.png",
+"filter": 1,
+"wrapU": 1,
+"wrapV": 1,
+"mips": 1,
+"colorSpace": 0,
+"aniso": 1
+},
+{
+"pid": 654,
+"name": "Pipe_angle_2x2_01_down_inputs",
+"png": "Pipe_angle_2x2_01_down_inputs__654.png",
+"filter": 1,
+"wrapU": 1,
+"wrapV": 1,
+"mips": 1,
+"colorSpace": 0,
+"aniso": 1
+},
+{
+"pid": 655,
+"name": "curtains_orange",
+"png": "curtains_orange__655.png",
+"filter": 1,
+"wrapU": 1,
+"wrapV": 1,
+"mips": 1,
+"colorSpace": 1,
+"aniso": 1
+},
+{
+"pid": 691,
+"name": "Pipe_angle_large",
+"png": "Pipe_angle_large__691.png",
+"filter": 1,
+"wrapU": 1,
+"wrapV": 1,
+"mips": 1,
+"colorSpace": 0,
+"aniso": 1
+},
+{
+"pid": 714,
+"name": "Pipe_1x1_00_right_input",
+"png": "Pipe_1x1_00_right_input__714.png",
+"filter": 1,
+"wrapU": 1,
+"wrapV": 1,
+"mips": 1,
+"colorSpace": 0,
+"aniso": 1
+},
+{
+"pid": 765,
+"name": "Pipe_angle_1x1_00_right_inputs",
+"png": "Pipe_angle_1x1_00_right_inputs__765.png",
+"filter": 1,
+"wrapU": 1,
+"wrapV": 1,
+"mips": 1,
+"colorSpace": 0,
+"aniso": 1
+},
+{
+"pid": 768,
+"name": "Pipe_angle_small",
+"png": "Pipe_angle_small__768.png",
+"filter": 1,
+"wrapU": 1,
+"wrapV": 1,
+"mips": 1,
+"colorSpace": 0,
+"aniso": 1
+},
+{
+"pid": 831,
+"name": "Pipe_angle_1x1_00_down_inputs",
+"png": "Pipe_angle_1x1_00_down_inputs__831.png",
+"filter": 1,
+"wrapU": 1,
+"wrapV": 1,
+"mips": 1,
+"colorSpace": 0,
+"aniso": 1
+},
+{
+"pid": 856,
+"name": "Gradient_horizontal",
+"png": "Gradient_horizontal__856.png",
+"filter": 1,
+"wrapU": 1,
+"wrapV": 1,
+"mips": 1,
+"colorSpace": 1,
+"aniso": 1
+},
+{
+"pid": 923,
+"name": "Pipe_angle_2x2_01_right_inputs",
+"png": "Pipe_angle_2x2_01_right_inputs__923.png",
+"filter": 1,
+"wrapU": 1,
+"wrapV": 1,
+"mips": 1,
+"colorSpace": 0,
+"aniso": 1
+},
+{
+"pid": 980,
+"name": "Pipe_angle_2x2_00_right_inputs",
+"png": "Pipe_angle_2x2_00_right_inputs__980.png",
+"filter": 1,
+"wrapU": 1,
+"wrapV": 1,
+"mips": 1,
+"colorSpace": 0,
+"aniso": 1
+},
+{
+"pid": 1018,
+"name": "plumber_water_textures",
+"png": "plumber_water_textures__1018.png",
+"filter": 1,
+"wrapU": 0,
+"wrapV": 0,
+"mips": 1,
+"colorSpace": 1,
+"aniso": 1
+},
+{
+"pid": 1029,
+"name": "Pipe_T_1x1x1_00_left_inputs",
+"png": "Pipe_T_1x1x1_00_left_inputs__1029.png",
+"filter": 1,
+"wrapU": 1,
+"wrapV": 1,
+"mips": 1,
+"colorSpace": 0,
+"aniso": 1
+},
+{
+"pid": 1039,
+"name": "Pipe_3x3_overlap_0_horizontal_right_input",
+"png": "Pipe_3x3_overlap_0_horizontal_right_input__1039.png",
+"filter": 1,
+"wrapU": 1,
+"wrapV": 1,
+"mips": 1,
+"colorSpace": 0,
+"aniso": 1
+},
+{
+"pid": 1045,
+"name": "Plumber_Atlas",
+"png": "Plumber_Atlas__1045.png",
+"filter": 0,
+"wrapU": 1,
+"wrapV": 1,
+"mips": 1,
+"colorSpace": 1,
+"aniso": 1
+},
+{
+"pid": 1070,
+"name": "Pipe_T_1x1x1_00_right_inputs",
+"png": "Pipe_T_1x1x1_00_right_inputs__1070.png",
+"filter": 1,
+"wrapU": 1,
+"wrapV": 1,
+"mips": 1,
+"colorSpace": 0,
+"aniso": 1
+},
+{
+"pid": 1072,
+"name": "brick_textures",
+"png": "brick_textures__1072.png",
+"filter": 1,
+"wrapU": 1,
+"wrapV": 1,
+"mips": 1,
+"colorSpace": 1,
+"aniso": 1
+},
+{
+"pid": 1093,
+"name": "texture",
+"png": "texture__1093.png",
+"filter": 1,
+"wrapU": 0,
+"wrapV": 0,
+"mips": 6,
+"colorSpace": 1,
+"aniso": 1
+},
+{
+"pid": 1115,
+"name": "Pipe_straight",
+"png": "Pipe_straight__1115.png",
+"filter": 1,
+"wrapU": 1,
+"wrapV": 1,
+"mips": 1,
+"colorSpace": 0,
+"aniso": 1
+},
+{
+"pid": 1118,
+"name": "Pipe_angle_2x2_00_downt_inputs",
+"png": "Pipe_angle_2x2_00_downt_inputs__1118.png",
+"filter": 1,
+"wrapU": 1,
+"wrapV": 1,
+"mips": 1,
+"colorSpace": 0,
+"aniso": 1
+},
+{
+"pid": 1132,
+"name": "Gradient_vertical",
+"png": "Gradient_vertical__1132.png",
+"filter": 1,
+"wrapU": 1,
+"wrapV": 1,
+"mips": 1,
+"colorSpace": 1,
+"aniso": 1
+},
+{
+"pid": 1160,
+"name": "Pipe_angle_g_inverse",
+"png": "Pipe_angle_g_inverse__1160.png",
+"filter": 1,
+"wrapU": 1,
+"wrapV": 1,
+"mips": 1,
+"colorSpace": 0,
+"aniso": 1
+},
+{
+"pid": 1189,
+"name": "Atlas_theme_1",
+"png": "Atlas_theme_1__1189.png",
+"filter": 0,
+"wrapU": 1,
+"wrapV": 1,
+"mips": 1,
+"colorSpace": 1,
+"aniso": 1
+},
+{
+"pid": 1205,
+"name": "Pipe_T_small",
+"png": "Pipe_T_small__1205.png",
+"filter": 1,
+"wrapU": 1,
+"wrapV": 1,
+"mips": 1,
+"colorSpace": 0,
+"aniso": 1
+},
+{
+"pid": 1233,
+"name": "Pipe_T_1x2x1_00_up_inputs",
+"png": "Pipe_T_1x2x1_00_up_inputs__1233.png",
+"filter": 1,
+"wrapU": 1,
+"wrapV": 1,
+"mips": 1,
+"colorSpace": 0,
+"aniso": 1
+},
+{
+"pid": 1316,
+"name": "Basement_Atlas",
+"png": "Basement_Atlas__1316.png",
+"filter": 0,
+"wrapU": 1,
+"wrapV": 1,
+"mips": 1,
+"colorSpace": 1,
+"aniso": 1
+},
+{
+"pid": 1319,
+"name": "Gradient_horizontal_Inverse",
+"png": "Gradient_horizontal_Inverse__1319.png",
+"filter": 1,
+"wrapU": 1,
+"wrapV": 1,
+"mips": 1,
+"colorSpace": 1,
+"aniso": 1
+},
+{
+"pid": 1347,
+"name": "Pipe_T_1x1x1_00_up_inputs",
+"png": "Pipe_T_1x1x1_00_up_inputs__1347.png",
+"filter": 1,
+"wrapU": 1,
+"wrapV": 1,
+"mips": 1,
+"colorSpace": 0,
+"aniso": 1
+},
+{
+"pid": 1352,
+"name": "Pipe_T_1x2x1_00_left_inputs",
+"png": "Pipe_T_1x2x1_00_left_inputs__1352.png",
+"filter": 1,
+"wrapU": 1,
+"wrapV": 1,
+"mips": 1,
+"colorSpace": 0,
+"aniso": 1
+}
+],
+"waves": [
+{
+"pid": 413658,
+"gradientTex": 582,
+"speed": 390.0,
+"frequency": 7.0
+},
+{
+"pid": 413659,
+"gradientTex": 1205,
+"speed": 390.0,
+"frequency": 7.0
+},
+{
+"pid": 413665,
+"gradientTex": 1160,
+"speed": 390.0,
+"frequency": 7.0
+},
+{
+"pid": 413666,
+"gradientTex": 691,
+"speed": 390.0,
+"frequency": 7.0
+},
+{
+"pid": 413667,
+"gradientTex": 768,
+"speed": 390.0,
+"frequency": 7.0
+},
+{
+"pid": 413670,
+"gradientTex": 1115,
+"speed": 300.0,
+"frequency": 16.0
+}
+]
+}

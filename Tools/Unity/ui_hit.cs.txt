@@ -1,0 +1,15 @@
+// Snippet gửi qua editor/execute-code: chạm thử (raycast EventSystem) vào tâm các nút đang hiện, in object nhận chạm đầu tiên.
+var es = UnityEngine.EventSystems.EventSystem.current;
+var sb = new System.Text.StringBuilder();
+foreach (var b in UnityEngine.Object.FindObjectsByType<UnityEngine.UI.Button>(UnityEngine.FindObjectsSortMode.None))
+{
+    if (!b.gameObject.activeInHierarchy || b.name == "Dim") continue;
+    var rt = (UnityEngine.RectTransform)b.transform;
+    var ped = new UnityEngine.EventSystems.PointerEventData(es) { position = UnityEngine.RectTransformUtility.WorldToScreenPoint(null, rt.position) };
+    var res = new System.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();
+    es.RaycastAll(ped, res);
+    var top = res.Count > 0 ? res[0].gameObject : null;
+    var handler = top != null ? UnityEngine.EventSystems.ExecuteEvents.GetEventHandler<UnityEngine.EventSystems.IPointerClickHandler>(top) : null;
+    sb.Append(b.name).Append(" -> ").Append(handler != null ? handler.name : (top != null ? top.name : "none")).Append(handler == b.gameObject ? " OK" : " FAIL").Append(" | ");
+}
+return sb.ToString();

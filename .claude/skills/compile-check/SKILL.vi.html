@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skill: compile-check — Kiểm tra compile C# qua Unity MCP</title>
+<style>
+  body { font-family: 'Segoe UI', system-ui, sans-serif; max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; color: #2d3142; background: #fafbfc; line-height: 1.65; }
+  h1 { font-size: 1.6em; border-bottom: 3px solid #34a866; padding-bottom: 8px; }
+  h2 { font-size: 1.25em; margin-top: 1.8em; color: #14502c; }
+  code { background: #eef1f8; padding: 2px 6px; border-radius: 4px; font-size: 0.92em; }
+  pre { background: #1e2433; color: #e8ecf5; padding: 14px 16px; border-radius: 8px; overflow-x: auto; font-size: 0.9em; line-height: 1.5; }
+  pre code { background: none; padding: 0; color: inherit; }
+  .badge { display: inline-block; background: #34a866; color: #fff; border-radius: 12px; padding: 2px 12px; font-size: 0.8em; margin-bottom: 4px; }
+  .rule { background: #e8f6ee; border-left: 4px solid #34a866; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  .warn { background: #fdf0ee; border-left: 4px solid #c0392b; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  ol li, ul li { margin: 5px 0; }
+</style>
+</head>
+<body>
+<span class="badge">Skill: compile-check</span>
+<h1>Kiểm tra compile C# qua Unity MCP</h1>
+<p><strong>Dùng khi nào:</strong> ngay sau khi sửa file <code>.cs</code> — ép Unity recompile, chờ xong, đọc lỗi, tự sửa (tối đa 2 vòng). Kích hoạt khi nói "compile check", "kiểm tra compile", "check lỗi compile", "có lỗi build không", hoặc là bước verify máy cuối cùng của mọi task C# trước khi báo xong.</p>
+
+<div class="warn"><strong>Gotcha quan trọng:</strong> <code>unity_get_compilation_errors</code> chỉ đọc kết quả của <em>lần compile trước đó</em> — nó KHÔNG tự trigger recompile. Đọc mà không ép refresh trước thì kết quả là đồ cũ (có thể báo "sạch" trong khi code hiện tại đang lỗi).</div>
+
+<h2>Quy trình</h2>
+<ol>
+  <li><strong>Chọn instance Unity:</strong> <code>unity_list_instances</code>.
+    <ul>
+      <li>Đúng 1 instance → dùng luôn.</li>
+      <li>Nhiều instance → <code>unity_select_instance</code> chọn instance của project hiện tại (path trùng folder gốc repo), truyền <code>port</code> vào mọi call sau.</li>
+      <li>Không có instance nào → <strong>DỪNG</strong>, báo user: <em>"Unity Editor chưa mở project — không thể compile-check qua MCP. Mở Unity rồi chạy lại."</em> Không được lẳng lặng bỏ qua rồi báo task xong.</li>
+    </ul>
+  </li>
+  <li><strong>Ép recompile:</strong> <code>unity_execute_menu_item("Assets/Refresh")</code> (hoặc <code>unity_asset_import</code> đúng các file vừa sửa nếu full refresh quá chậm).</li>
+  <li><strong>Chờ compile xong:</strong> poll <code>unity_editor_state</code> tới khi hết <em>compiling</em> và hết <em>importing</em>. Đọc lỗi giữa chừng cũng ra đồ cũ.</li>
+  <li><strong>Đọc lỗi:</strong> <code>unity_get_compilation_errors</code> với <code>severity: "error"</code>.</li>
+  <li><strong>Vòng sửa (tối đa 2 vòng):</strong>
+    <ul>
+      <li>Không lỗi → báo: danh sách file <code>.cs</code> đã kiểm + <code>compile: clean</code>.</li>
+      <li>Có lỗi → đọc từng lỗi (file + dòng + message), sửa code, quay lại bước 2.</li>
+      <li>Sau 2 vòng vẫn lỗi → DỪNG, báo <code>COMPILE_BLOCKED — lỗi compile còn lại sau 2 vòng sửa, cần can thiệp tay</code> + liệt kê nguyên văn lỗi còn lại. KHÔNG được nhận là task đã xong.</li>
+    </ul>
+  </li>
+</ol>
+
+<h2>Ghi chú</h2>
+<ul>
+  <li>Warning <strong>không</strong> chặn — chỉ gate theo <code>severity: "error"</code>; warning chỉ nêu khi user hỏi.</li>
+  <li><strong>Compile trong Editor KHÔNG bắt được lỗi build player.</strong> <code>CompilationPipeline</code> compile với <code>UNITY_EDITOR</code> đang bật, nên mọi thứ nằm trong <code>#if UNITY_EDITOR</code> vẫn thấy được — dòng code ngoài guard mà tham chiếu member editor-only (kinh điển: attribute Odin <code>[ValueDropdown(nameof(HamEditorOnly))]</code> để lộ ra ngoài <code>#if</code>) sẽ báo <strong>0 lỗi ở đây rồi build fail</strong> với <code>CS0103: The name 'X' does not exist in the current context</code>. Khi vừa sửa attribute / <code>#if</code> guard / code trong folder <code>Editor/</code>, hoặc user nói build fail → verify compile cho PLAYER thay vì tin bước này:
+<pre><code>var outDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "playerScriptCompile_check");
+System.IO.Directory.CreateDirectory(outDir);
+var settings = new UnityEditor.Build.Player.ScriptCompilationSettings {
+    target = UnityEditor.EditorUserBuildSettings.activeBuildTarget,
+    group  = UnityEditor.BuildPipeline.GetBuildTargetGroup(UnityEditor.EditorUserBuildSettings.activeBuildTarget),
+    options = UnityEditor.Build.Player.ScriptCompilationOptions.None,
+};
+var result = UnityEditor.Build.Player.PlayerBuildInterface.CompilePlayerScripts(settings, outDir);
+// result.assemblies co Assembly-CSharp.dll = script build duoc; loi hien trong console</code></pre>
+  Chạy vài giây (không build APK, không build asset) mà bắt đúng loại lỗi mà build thật sẽ gặp.</li>
+  <li>Compile sạch mới là <strong>tầng máy</strong> của verify. Bug runtime vẫn phải kiểm Play Mode / screenshot (<code>unity_play_mode</code>, <code>unity_screenshot_game</code>) — compile được ≠ chạy đúng.</li>
+  <li>Luôn đi qua tool <code>unity_*</code> của Unity MCP, không bao giờ gọi thẳng HTTP bridge.</li>
+</ul>
+
+<div class="rule">Skill này port từ bộ <code>claude-best-skills</code> (project m1/sm00x), đã bỏ các phụ thuộc <code>.claude/rules</code> và <code>/run-backlog</code> không tồn tại ở repo này.</div>
+</body>
+</html>

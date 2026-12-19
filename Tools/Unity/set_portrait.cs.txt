@@ -1,0 +1,27 @@
+// Snippet gửi qua editor/execute-code: thêm (nếu chưa có) và chọn Game view 1080x2340 (điện thoại dọc 9:19.5).
+var asm = typeof(UnityEditor.Editor).Assembly;
+var sizesType = asm.GetType("UnityEditor.GameViewSizes");
+var single = typeof(UnityEditor.ScriptableSingleton<>).MakeGenericType(sizesType);
+var inst = single.GetProperty("instance").GetValue(null);
+var group = sizesType.GetMethod("GetGroup").Invoke(inst, new object[] { (int)UnityEditor.GameViewSizeGroupType.Android });
+var gsType = asm.GetType("UnityEditor.GameViewSize");
+var gstType = asm.GetType("UnityEditor.GameViewSizeType");
+int total = (int)group.GetType().GetMethod("GetTotalCount").Invoke(group, null);
+int idx = -1;
+for (int i = 0; i < total; i++)
+{
+    var sz = group.GetType().GetMethod("GetGameViewSize").Invoke(group, new object[] { i });
+    if ((int)gsType.GetProperty("width").GetValue(sz) == 1080 && (int)gsType.GetProperty("height").GetValue(sz) == 2340) { idx = i; break; }
+}
+if (idx < 0)
+{
+    var ctor = gsType.GetConstructor(new[] { gstType, typeof(int), typeof(int), typeof(string) });
+    var newSize = ctor.Invoke(new object[] { System.Enum.Parse(gstType, "FixedResolution"), 1080, 2340, "Phone 1080x2340" });
+    group.GetType().GetMethod("AddCustomSize").Invoke(group, new[] { newSize });
+    idx = total;
+}
+var gvType = asm.GetType("UnityEditor.GameView");
+var gv = UnityEditor.EditorWindow.GetWindow(gvType);
+gvType.GetMethod("SizeSelectionCallback", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+    .Invoke(gv, new object[] { idx, null });
+return "size index " + idx;

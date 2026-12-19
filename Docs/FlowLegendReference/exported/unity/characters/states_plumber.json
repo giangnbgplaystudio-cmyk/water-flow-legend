@@ -1,0 +1,95 @@
+{
+ "states": [
+  {
+   "state": 0,
+   "animTrigger": "Plumber_LevelStart_00",
+   "animSequence": [],
+   "animRandom": [],
+   "emotion": "Wonder1",
+   "emotionSequence": [],
+   "emotionRandom": [],
+   "sounds": [],
+   "afterSounds": []
+  },
+  {
+   "state": 1,
+   "animTrigger": "Plumber_Idle_Hold",
+   "animSequence": [],
+   "animRandom": [],
+   "emotion": "",
+   "emotionSequence": [],
+   "emotionRandom": [
+    "Impatience1",
+    "Impatience2"
+   ],
+   "sounds": [],
+   "afterSounds": []
+  },
+  {
+   "state": 2,
+   "animTrigger": "",
+   "animSequence": [],
+   "animRandom": [],
+   "emotion": "",
+   "emotionSequence": [],
+   "emotionRandom": [
+    "Happy1",
+    "Happy2"
+   ],
+   "sounds": [],
+   "afterSounds": []
+  },
+  {
+   "state": 3,
+   "animTrigger": "",
+   "animSequence": [],
+   "animRandom": [],
+   "emotion": "",
+   "emotionSequence": [],
+   "emotionRandom": [
+    "Angry1",
+    "Angry2"
+   ],
+   "sounds": [
+    "hmm"
+   ],
+   "afterSounds": []
+  },
+  {
+   "state": 4,
+   "animTrigger": "Plumber_GoodReaction_HoseConnected",
+   "animSequence": [],
+   "animRandom": [],
+   "emotion": "",
+   "emotionSequence": [],
+   "emotionRandom": [
+    "Wonder1",
+    "Wonder2"
+   ],
+   "sounds": [
+    "plumber_happy01",
+    "plumber_happy02"
+   ],
+   "afterSounds": []
+  },
+  {
+   "state": 5,
+   "animTrigger": "Plumber_GoodReaction_LvlCompleted",
+   "animSequence": [],
+   "animRandom": [
+    "Plumber_Victory_00",
+    "Plumber_Victory_01",
+    "Plumber_Victory_02"
+   ],
+   "emotion": "",
+   "emotionSequence": [],
+   "emotionRandom": [
+    "Happy2",
+    "Happy3",
+    "Happy1"
+   ],
+   "sounds": [],
+   "afterSounds": []
+  }
+ ]
+}

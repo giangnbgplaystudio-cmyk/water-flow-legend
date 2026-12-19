@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skill: merge-psd-ui — Ghép node psd vào object gốc của prefab màn hình</title>
+<style>
+  body { font-family: 'Segoe UI', system-ui, sans-serif; max-width: 960px; margin: 0 auto; padding: 24px 20px 60px; color: #2d3142; background: #fafbfc; line-height: 1.65; }
+  h1 { font-size: 1.6em; border-bottom: 3px solid #e67e22; padding-bottom: 8px; }
+  h2 { font-size: 1.25em; margin-top: 1.8em; color: #7e3f0a; }
+  h3 { font-size: 1.05em; margin-top: 1.4em; color: #7e3f0a; }
+  code { background: #eef1f8; padding: 2px 6px; border-radius: 4px; font-size: 0.92em; }
+  pre { background: #1e2433; color: #e8ecf5; padding: 14px 16px; border-radius: 8px; overflow-x: auto; font-size: 0.88em; line-height: 1.5; }
+  pre code { background: none; padding: 0; color: inherit; }
+  .badge { display: inline-block; background: #e67e22; color: #fff; border-radius: 12px; padding: 2px 12px; font-size: 0.8em; margin-bottom: 4px; }
+  .rule { background: #fdf2e9; border-left: 4px solid #e67e22; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  .warn { background: #fdecea; border-left: 4px solid #e74c3c; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 0.93em; }
+  th, td { border: 1px solid #d8dce6; padding: 7px 10px; text-align: left; vertical-align: top; }
+  th { background: #f6ebe0; }
+  ol li, ul li { margin: 5px 0; }
+</style>
+</head>
+<body>
+<span class="badge">Skill: merge-psd-ui</span>
+<h1>Ghép node <code>psd</code> vào object gốc của prefab màn hình</h1>
+
+<p>Artist export PSD → importer tạo trong prefab một node <code>psd</code> phẳng: mỗi layer là một GameObject con (Image hoặc Text), anchor tâm, <code>anchoredPosition</code> = toạ độ tâm layer trong hệ canvas reference. Node đó là <strong>bản thiết kế toạ độ</strong> chứ không phải UI dùng được: không Button, không localize, không anim, font builtin. Skill này bê từng element của node psd <strong>vào object gốc</strong> (nút của popup, text có <code>UILocalize</code>, hero có Animator, view runtime…) rồi xoá node psd. Kết quả: pixel đúng như psd, hành vi đúng như cũ.</p>
+
+<div class="rule"><strong>Skill này là nửa “xếp layout”; Base UI (skill <code>use-base-ui</code>) là nửa “dựng”.</strong> Một màn là <code>&lt;Name&gt;Box : BaseBox</code>, mở qua <code>BoxFactory</code>, prefab nằm ở <code>Assets/Resources/UI/Popups/&lt;Name&gt;Box.prefab</code>. Chữ, nút và thanh coin lấy từ <strong>template dùng chung trong <code>Assets/01_Base/Res/Templates/</code></strong> (<code>Text</code>, <code>Button</code> + variant <code>ButtonBlue</code>/<code>ButtonYellow</code>, <code>CurrencyBar</code>): mọi <code>…Txt</code> / <code>…Btn</code> / thanh coin trong màn đã ghép là <strong>prefab instance</strong> của chúng, sửa template là mọi màn đổi theo. Cái gì node psd cần mà chưa có (text, nút, badge mới) thì <code>PrefabUtility.InstantiatePrefab(template, parent)</code>, không bao giờ GameObject thô; chỉ decor thuần mới là <code>Image</code> trơn. Skill này chỉ quyết định <em>đặt ở đâu, style thế nào và tên gì</em>.</div>
+
+<h2>Đặt tên — PascalCase + hậu tố vai trò</h2>
+<p>Mọi node skill này tạo ra <strong>hoặc đụng tới đủ để đổi tên</strong> (element psd đã ghép, instance template Btn/Txt, decor mới, group bọc) đặt theo <strong>PascalCase, không gạch dưới, không dấu cách, không <code>(Clone)</code></strong>, giống các popup của project (<code>SpongeWinBox</code>: <code>ContinueBtn</code>, <code>X2Btn</code>, <code>ProgressTxt</code>, <code>CoinTxt</code>, <code>LevelBadge</code>, <code>CoinGroup</code>, <code>ProgressGroup</code>, <code>CoinIcon</code>, <code>Card</code>, <code>Chest</code>, <code>Dim</code>, <code>Content</code>):</p>
+<table>
+<tr><th>Vai trò</th><th>Hậu tố / dạng</th><th>Ví dụ</th></tr>
+<tr><td>Nút (có <code>Button</code>)</td><td><code>…Btn</code></td><td><code>ContinueBtn</code>, <code>X2Btn</code>, <code>ExitBtn</code>, <code>MusicBtn</code></td></tr>
+<tr><td>Chữ runtime / tĩnh (<code>Text</code>)</td><td><code>…Txt</code> (nhãn cố định trong nút/badge có thể là <code>Label</code>)</td><td><code>LevelTxt</code>, <code>CoinTxt</code>, <code>Label</code></td></tr>
+<tr><td>Container / giữ layout</td><td><code>…Group</code></td><td><code>CoinGroup</code>, <code>RewardGroup</code>, <code>ProgressGroup</code></td></tr>
+<tr><td>Ảnh icon</td><td><code>…Icon</code></td><td><code>CoinIcon</code>, <code>StarIcon</code></td></tr>
+<tr><td>Nền / khung / decor</td><td>danh từ trơn</td><td><code>Bg</code>, <code>Card</code>, <code>Frame</code>, <code>Glow</code>, <code>Ribbon</code>, <code>Dim</code></td></tr>
+<tr><td>Thân popup (<code>mainPanel</code> của BaseBox)</td><td><code>Content</code></td><td><code>Content</code></td></tr>
+</table>
+<ul>
+<li>Tên layer psd (<code>btn_play</code>, <code>ellipse_3_copy_2</code>, <code>nen_hong</code>, <code>text-title</code>) <strong>không bao giờ</strong> là tên node: dịch vai trò sang bảng trên khi element vào node thật (<code>btn_play</code> → <code>PlayBtn</code>, <code>text_title</code> → <code>TitleTxt</code>).</li>
+<li>Không đổi tên node mà Box tìm theo <strong>tên</strong> (<code>transform.Find("…")</code>) hay path mà clip Animator ghi vào — grep script Box và chạy <code>04-anim-bindings.cs</code> trước; đổi tên mấy node đó là gãy logic không báo lỗi. Node truy cập qua <code>[SerializeField]</code> thì đổi thoải mái.</li>
+<li>File art và folder theo quy tắc riêng (STEP −1: mỗi artboard một folder PascalCase); bảng này dành cho GameObject.</li>
+</ul>
+
+<p><strong>Dùng khi:</strong> “ghép psd vào prefab”, “replace object psd vào object gốc”, “áp layout psd”, “làm UI theo psd”, “xếp UI theo PSD”, hoặc được giao prefab có node psd kèm “giữ anim/logic”. Giao thẳng file PSD (chưa có node psd) cũng dùng được: STEP −1 export headless + import batch. <strong>KHÔNG dùng</strong> khi chỉ đổi một sprite lẻ (sửa tay), hay dựng layout area world-space (tool khác — xem Binding).</p>
+
+<h2>Dependencies</h2>
+<ul>
+<li>Unity Editor đang mở project + Unity MCP (<code>unity_execute_code</code>, <code>unity_play_mode</code>, <code>unity_screenshot_game</code>, <code>unity_editor_state</code>, <code>unity_get_compilation_errors</code>).</li>
+<li>Importer đã chạy: prefab có node psd, kèm <code>layers.csv</code> + <code>layers_mapping.json</code> cạnh art. Chưa có → STEP −1 (Photoshop đang mở file + PowerShell COM).</li>
+<li>Python có PIL (tuỳ chọn). Script mẫu trong <code>scripts/</code> của skill — paste vào <code>unity_execute_code</code>, điền biến đầu file.</li>
+</ul>
+
+<h3>Cài vào project mới (skill đóng kèm đủ tool)</h3>
+<p><code>tools/</code> của skill là bản <strong>canonical</strong>; sửa tool thì sửa ở đây rồi copy ra.</p>
+<table>
+<tr><th>Tool</th><th>Trong skill</th><th>Cài vào project</th></tr>
+<tr><td>Exporter Photoshop</td><td><code>tools/photoshop/Export Layers To Files (Fast).jsx</code> + <code>…-progress_bar.json</code> (+ LICENSE MIT)</td><td>Không cần cài — <code>scripts/07-export-psd-headless.ps1</code> đọc thẳng từ đây. Artist muốn bấm tay thì copy CẢ HAI file vào <code>Presets/Scripts</code> của Photoshop (thiếu json là lỗi resource).</td></tr>
+<tr><td>Importer Unity</td><td><code>tools/unity/PsdLayerImporter.cs</code></td><td><strong>Project này CHƯA cài.</strong> Copy vào <code>Assets/02_Gameplay/Deploy/Editor/</code> (chỗ để editor tool phía game, vd <code>LevelSceneBuilder.cs</code>). Cần uGUI + component <code>UIShadow</code> cho viền chữ (cột <code>shadow_color</code>): project vendor UIEffect v3 ở <code>Assets/03_ThirdParty/UIEffect</code> → <code>using Coffee.UIExtensions;</code>. (Bản khác: package v4 → <code>Coffee.UIEffects</code>; v5 không còn <code>UIShadow</code> → <code>UnityEngine.UI.Outline</code>.) Copy xong Refresh → menu <code>Assets/PSD Layers/Import</code> hiện là xong; API batch <code>PsdLayerImporter.ImportCsvBatch(csv, replaceExisting)</code>.</td></tr>
+<tr><td>Kiểm tra nhanh</td><td>—</td><td>Export 1 artboard nhỏ → import vào prefab test → node <code>psd</code> đủ con, <code>nullSprites=0</code>, z-order đúng (layer dưới cùng PSD = sibling 0).</td></tr>
+</table>
+<p><strong>Hợp đồng <code>layers.csv</code></strong> (JSX ghi, importer đọc) — 16 cột, dòng 0 là header: <code>filename, layer_name, layer_type, parent_group, x, y, width, height, canvas_width, canvas_height, font_size, shadow_color, text_content, text_color, text_align, group_path</code>. x/y quy về artboard; <code>group_path</code> là chuỗi group cha ngoài→trong nối bằng <code>/</code> (không gồm artboard); importer cần ≥ 12 cột, thiếu <code>group_path</code> thì fallback về <code>parent_group</code>.</p>
+
+<h2>Nguyên tắc</h2>
+<ol>
+<li><strong>Object gốc là chủ, psd chỉ là nguồn toạ độ + sprite + style chữ.</strong> Component logic (field của Box, Button + <code>UIButtonSound</code>, <code>UILocalize</code>, Animator, view spawn runtime) sống nguyên. Không kéo node psd vào dùng thẳng.</li>
+<li><strong>Toạ độ đo, không đoán.</strong> psd child dùng hệ S (tâm canvas = (0,0)). Object gốc nằm trong container có LayoutGroup/anchor riêng → đo tâm container theo S bằng <code>GetWorldCorners</code> sau <code>ForceRebuildLayoutImmediate</code>, rồi C = S − tâm(container). Sai số ≤ 3 px.</li>
+<li><strong>Thứ tự render = sibling order của node psd</strong> (con cuối vẽ trên cùng). Decor mới chèn đúng chỗ bằng <code>SetSiblingIndex</code>.</li>
+<li><strong>Text:</strong> mọi <code>…Txt</code> là <strong>INSTANCE của template <code>Text</code></strong> (<code>Assets/01_Base/Res/Templates/Text.prefab</code>: FredokaOne 60, trắng, <code>Outline</code> navy, Overflow×2, không raycast) — <code>PrefabUtility.InstantiatePrefab(textTpl, parent)</code> trong <code>LoadPrefabContents</code>, đổi tên theo bảng Đặt tên; chỉ ghi đè nội dung, cỡ, màu, alignment và màu/độ dày Outline (chữ phẳng thì tắt Outline). Lấy từ psd đúng 4 thứ: font size, màu fill, màu viền, alignment. Màn đang ghép còn <code>Text</code> trần → thay bằng instance (copy rect + mấy field đó + <code>Shadow</code>/<code>UILocalize</code> thừa, rồi nối lại field Box đang trỏ vào). Nhãn tĩnh → thêm <code>UILocalize</code> (hoặc <code>UILocalizeFirstUpper</code> để key VIẾT HOA hiện “Continue”) lên instance và set <code>key</code>; chữ Box điền lúc runtime → không localize. <strong>Best Fit</strong> tắt, size tường minh. <strong>Ngoại lệ: text Box điền lúc runtime</strong> trong mặt nút cố định — cho nó một khung + Best Fit với <code>maxSize</code> = size PSD, không bao giờ <code>Overflow</code> (STEP 6.6).</li>
+<li><strong>Button:</strong> mọi <code>…Btn</code> là INSTANCE của template nút — <code>Button</code> (mặt xanh lá) hoặc variant <code>ButtonBlue</code> / <code>ButtonYellow</code> (chọn theo màu để mặt nút và viền chữ khớp sẵn); có <code>Image</code> + <code>Button</code> + <code>UIButtonSound</code> + con <code>Label</code> (instance <code>Text</code>). Chỉ ghi đè rect, sprite (mặt PSD khác template — kèm <code>type</code>/<code>color</code>), chữ/cỡ/viền của <code>Label</code>, và thêm phần riêng làm con (<code>AdsIcon</code>, <code>CoinIcon</code>, <code>Shadow</code>). Nút chỉ có icon (X đóng) = instance <code>Button</code> với icon làm sprite, <code>Label</code> tắt. Chữ đã bake trong mặt PSD → tắt <code>Label</code>, ghi report. Listener: thêm <code>[SerializeField] Button</code> vào script Box, <code>AddListener</code> trong <code>OnAwake</code> (không để listener persistent). CHỈ tạo <code>Image</code> trần cho decor thuần.</li>
+<li><strong>Thanh coin:</strong> instance <code>CurrencyBar</code> (Bg + CoinIcon + PlusIcon + <code>ValueTxt</code>, đã nối <code>CoinTopUI</code>) — không ghép lại từ 3 layer thanh coin của PSD; tâm root = tâm nền thanh trong PSD − (23.5, 0.5). <code>CoinTopUI</code> tự hiện <code>UseProfile.Coin</code> khi enable; bấm mở shop cần code gọi <code>Init()</code>.</li>
+<li><strong>Animator:</strong> clip ghi <code>anchoredPosition</code>/rotation của node root → dịch node đó vô ích. Dịch <strong>con</strong> theo offset = tâm psd − tâm nghỉ của clip idle. Art mới phẳng đã bake part động → tắt part cũ và ghi trade-off trong report.</li>
+<li><strong>View spawn runtime</strong> (list/reward/currency clone từ template con inactive): sửa template con chứ không tạo instance; RectMask2D/cell đủ cho icon mới.</li>
+<li><strong>Prefab variant / nested instance:</strong> popup Base đa số là prefab thường, nhưng có chứa nested instance (vd <code>RewardElement</code>, <code>SafeArea</code>). Trong <code>LoadPrefabContents</code> không delete/reparent node của base hay con của nested instance — chỉ deactivate, đổi rect/sprite, <code>enabled = false</code>, thêm GameObject thường. Node psd là object thêm nên xoá được. <strong>Không bao giờ Unpack.</strong> <strong>Không sửa thẳng popup Base cho riêng một game</strong> (<code>WinBox</code>, <code>LoseBox</code>…) — subclass / làm box phía game (<code>SpongeWinBox</code>) như <code>use-base-ui</code> dặn.</li>
+<li><strong>Ref không có art khớp → null + báo.</strong> Không giữ art cũ lệch style.</li>
+<li><strong>Một mạch, một lần save</strong>, verify trên đĩa + render + Play. Không tin log “ok” từng bước.</li>
+</ol>
+
+<h2>Quy trình</h2>
+<h3>STEP −1 — Export PSD &amp; import vào prefab (dev giao PSD, chưa có node psd)</h3>
+<ol>
+<li><strong>Chốt artboard.</strong> Mỗi artboard export vào <strong>một folder riêng</strong> (<code>Assets/02_Gameplay/Res/Textures/&lt;Screen&gt;/</code>, cạnh <code>Win/</code>, <code>Lose/</code>, <code>Revive/</code>) — chung folder là <code>layers.csv</code> ghi đè nhau. Tên PascalCase, không gạch dưới.</li>
+<li><strong>Ảnh tham chiếu</strong> cả artboard (PNG) vào scratch → đọc để hiểu design trước.</li>
+<li><strong>Export layer + CSV:</strong> <code>scripts/07-export-psd-headless.ps1</code> (COM Photoshop, chạy nền). <strong>Giữ <code>fileType = "PSD"</code></strong>: chỉ nhánh PSD của JSX mới crop từng file theo bounds thật của layer → <strong>kích thước file == w/h trong CSV</strong>. Đặt fileType raster (<code>PNG-24</code>…) khi export artboard thì <code>trim</code> BỊ BỎ QUA, mọi layer xuất ra full canvas → importer nhét ảnh 1080x2400 vào rect 122x121, sprite nào cũng bé tí và lệch tâm. Muốn giữ PNG trong repo (nhẹ hơn PSD nhiều): export PSD → convert bằng PIL (<code>Image.open(f).convert('RGBA').save(f[:-4]+'.png')</code>) → xoá file <code>.psd</code> → thay <code>.psd"</code> thành <code>.png"</code> trong <code>layers.csv</code> TRƯỚC khi import; verify từng dòng PNG size == <code>width,height</code> trong CSV. Kiểm CSV: dòng 0 = layer trên cùng, <code>group_path</code> lồng, tên trùng có <code>-001</code>, text nhiều dòng ghi <code>\n</code>. Toạ độ sai rõ = exporter lỗi, sửa exporter không sửa tay CSV.</li>
+<li><strong>Contact sheet</strong> các layer (PIL) → biết cái nào card/glow/sparkle/badge/chữ bake.</li>
+<li><strong>Refresh Unity</strong> rồi <code>scripts/08-import-csv-to-prefab.cs</code>: scene tạm → instantiate → <code>ImportCsvBatch(csv, false)</code> → <code>ApplyPrefabInstance</code>. Phải <code>nullSprites=0</code>; còn null ⇒ texture chưa là Sprite → Refresh + chạy lại. Artboard cao hơn màn thì node được dời để mép trên artboard = mép trên màn.</li>
+<li>Đọc hết số đo/sprite của node psd <strong>ngay lần render đầu</strong> — node biến mất ở lần save variant kế tiếp (Pitfalls).</li>
+</ol>
+
+<h3>STEP 0 — Xác định đúng prefab và phần logic</h3>
+<ul>
+<li><code>grep -n "m_Name: psd" &lt;prefab&gt;</code> để chắc node ở prefab nào. Không có → dừng, yêu cầu import.</li>
+<li>Đọc script Box (<code>&lt;Name&gt;Box : BaseBox</code> — box game ở <code>Assets/02_Gameplay/Deploy/View/</code>, box Base ở <code>Assets/01_Base/Deploy/View/Popups/&lt;Name&gt;Box/</code>): field <code>[SerializeField]</code> trỏ node nào (<code>01-dump-hierarchy.cs</code> in luôn), <code>mainPanel</code> / <code>buttonDim</code> của <code>BaseBox</code>, và mọi <code>transform.Find("…")</code> theo tên = danh sách <strong>phải giữ</strong> (node <code>Find</code> thì không được đổi tên).</li>
+<li>Popup do editor builder sinh ra → ghép vào cả <strong>builder</strong>, không thì lần build sau xoá sạch; hỏi dev đâu là nguồn chuẩn. (Popup game <code>WinBox</code>/<code>LoseBox</code>/<code>ReviveBox</code> không có builder: sửa thẳng prefab.)</li>
+<li>Đọc <code>layers.csv</code>: z-order gốc, font size/màu, layer nào là text.</li>
+</ul>
+
+<h3>STEP 1 — Dump hierarchy, lập bảng mapping</h3>
+<p>Chạy <code>01-dump-hierarchy.cs</code>. Mỗi psd child một dòng:</p>
+<table>
+<tr><th>psd child</th><th>Tâm S / size</th><th>Object gốc đích</th><th>Hành động</th></tr>
+<tr><td><code>ribbon</code></td><td>(3,855) 878×250</td><td><code>Content/TitleGroup/Ribbon</code></td><td>đổi sprite, resize cha</td></tr>
+<tr><td><code>title_text</code></td><td>(2,906) 77pt</td><td><code>Content/TitleGroup/TitleTxt</code></td><td>size/màu/Outline, giữ UILocalize</td></tr>
+<tr><td><code>hero</code></td><td>(6,301) 793×855</td><td><code>Content/Hero/Art/Body</code> (Animator)</td><td>sprite + offset con, tắt part bake</td></tr>
+<tr><td><code>glow</code></td><td>(−4,5) 568²</td><td><em>(mới)</em> <code>Glow</code> trước <code>Hero</code></td><td>MakeImg</td></tr>
+<tr><td><code>cta_btn</code></td><td>(0,−691) 455×173</td><td><code>Content/ContinueBtn</code></td><td>rect + font 72 + icon 90</td></tr>
+<tr><td><code>badge_x2</code></td><td>(300,−520) 160×90</td><td><em>(mới)</em> <code>X2Btn</code> = instance <code>ButtonBlue</code></td><td>chữ Label, thêm AdsIcon, nối trong Box</td></tr>
+</table>
+<p>Cột “Object gốc đích” ghi bằng tên PascalCase <strong>cuối cùng</strong> (bảng Đặt tên) — node bị đổi tên thì ghi tên mới và việc đổi tên là một phần hành động. Element psd không có đối tác → decor thuần thì <code>Image</code> thường; text/button/badge là instance template (nguyên tắc 4–5); object gốc không có trong psd → <code>Image.enabled = false</code> / <code>SetActive(false)</code>.</p>
+
+<h3>STEP 2 — Nhìn art + render tham chiếu</h3>
+<ul>
+<li><code>02-export-sprites.cs</code> → PNG từng layer ra scratch.</li>
+<li><code>03-render-prefab.cs</code> (có node psd) → <code>before_full</code>, <code>ref_psd_only</code>, <code>before_no_psd</code> + bảng số đo hệ S. <strong>Root screen thường lưu <code>localScale = 0</code></strong> — script set 1; quên là ảnh trống, size = 0.</li>
+</ul>
+
+<h3>STEP 3 — Chốt hệ toạ độ</h3>
+<ul>
+<li>Từ bảng số đo: tâm từng container theo S; ghi công thức C = S − tâm(container) cho từng parent.</li>
+<li><strong>Cách rẻ nhất khi thân popup không có khung riêng</strong> (PSD mang khung của nó): cho container thân popup đúng kích thước canvas, canh tâm (anchors 0.5/0.5, <code>sizeDelta</code> = reference resolution, pos 0) → C == S cho mọi con, không phải quy đổi gì. Chỉ làm khi container đó không vẽ gì và không ăn raycast (<code>Image</code> bị disable), không thì nó nuốt luôn cú chạm nền để đóng popup.</li>
+<li>Có Animator: <code>04-anim-bindings.cs</code> → path bị ghi, tâm nghỉ clip idle; offset con = tâm psd − tâm nghỉ.</li>
+<li>Nút anchor đáy/đỉnh: đổi tâm S sang mép rồi trừ mép container.</li>
+</ul>
+
+<h3>STEP 4 — Script ghép một mạch</h3>
+<p>Dựa trên <code>05-merge-skeleton.cs</code>: <code>LoadPrefabContents</code> → sửa theo bảng → xoá psd → <code>SaveAsPrefabAsset(root, path, out ok)</code> → <code>Unload</code>. Field private ghi qua <code>SerializedObject.FindProperty</code> (null ⇒ tên sai/chưa compile — không nuốt); class assembly khác lấy qua <code>GetByName</code>; viết đủ <code>UnityEngine.Object.DestroyImmediate</code>; check <code>Application.isPlaying</code> đầu script. In <code>SAVE ok=</code>, rồi grep file trên đĩa. File không đổi dù <code>ok=true</code> → <code>SetDirty</code> + <code>SaveAssetIfDirty</code> (memory <code>prefab-serialized-write-not-flushed</code>).</p>
+
+<h3>STEP 5 — Verify tĩnh</h3>
+<p><code>03-render-prefab.cs</code> lần nữa (PSD_NODE = null) → <code>after_full.png</code> + số đo. Lệch &gt; 3 px hoặc chữ xuống dòng/mất → sửa, chạy lại STEP 4.</p>
+
+<h3>STEP 6 — Verify runtime</h3>
+<p><code>unity_editor_state</code> → <code>unity_get_compilation_errors</code> = 0 → <code>unity_play_mode play</code> từ <code>LoadingScene_Main</code> → poll tới khi scene <code>GamePlay</code> active → <code>06-runtime-show.cs</code> (gọi <code>&lt;Name&gt;Box.Setup().Show(...)</code> bằng reflection — đúng đường <code>BoxFactory</code> game dùng; <code>Show</code> có tham số thì điền <code>SHOW_ARGS</code>) → chờ anim mở (<code>durationAppear</code>) → <code>unity_screenshot_game</code> + dump (state Animator, text localize đã đổi — thiếu key thì <code>Localization.Get</code> trả về <strong>chính key</strong> <code>s_xxx</code>, item runtime đúng chỗ) → <code>stop</code>. <strong>Không</strong> Refresh khi đang Play.</p>
+
+<h3>STEP 6.6 — Stress mọi text điền lúc runtime nằm trong khung cố định, ở MỌI trạng thái</h3>
+<p>PSD chỉ có MỘT chữ mẫu ngắn cho mỗi nhãn ("Spin"), còn màn thì mở ở MỘT trạng thái (vd nút FREE hiện, nút ADS thế chỗ nó đang ẩn). Chuỗi thật dài hơn nhiều ("Watch Ad (2/2)", tiếng Đức/Hà Lan/Nga còn dài gấp đôi) và trạng thái ẩn không bao giờ được render → STEP 5 và STEP 6.8 đều qua, trong khi trên máy thật chữ đè icon và tràn khỏi mặt nút. Trước khi soi đa tỉ lệ:</p>
+<ol>
+<li><strong>Liệt kê text controller ghi lúc runtime</strong> (nhãn nút, giá, bộ đếm, đồng hồ — mọi <code>[SerializeField] Text</code> / value của view tiền tệ) và <strong>mọi node trạng thái controller bật/tắt</strong> (<code>SetActive(isFree)</code> / <code>!isFree</code>, max, khoá, hết hàng).</li>
+<li><strong>Cho chữ một khung, không cho tràn.</strong> Text runtime trong mặt nút cố định: khung = bề rộng trong của mặt nút trừ icon + spacing (đặt <code>LayoutElement.preferredWidth/Height</code> nếu LayoutGroup điều khiển), <code>Wrap</code> + <code>Truncate</code>, <strong>Best Fit ON với <code>maxSize</code> = size PSD</strong> và <code>minSize</code> còn đọc được. Luật "Best Fit off" ở nguyên tắc 4 chỉ dành cho nhãn TĨNH có chuỗi đúng như chuỗi PSD; <code>Overflow</code> cả 2 chiều cho chuỗi runtime chính là đường chữ tràn ra ngoài.</li>
+<li>Chạy <code>scripts/12-text-fit-stress.cs</code> trong Play khi màn đang mở: với mỗi text, bật các node trạng thái đã liệt kê, đổ giá trị của key ở mọi ngôn ngữ (tham số format điền giá trị rộng nhất, literal cho số), generate bằng chính setting của component rồi báo <code>FAIL escape</code> (glyph ra khỏi rect Button), <code>FAIL overlap</code> (glyph đè icon cùng nút), <code>FAIL truncate</code>, <code>WARN small</code>, kèm size nhỏ nhất đã dùng. Tất cả OK rồi mới sang STEP 6.8; sau đó ép trạng thái ẩn trên instance đang chạy và chụp một lần để nhìn.</li>
+<li>Báo cáo size nhỏ nhất/số dòng mỗi text (vd <code>de "Werbung ansehen (99/99)" 31pt 2 dòng</code>).</li>
+</ol>
+
+<h3>STEP 6.3 — Thay art export bằng art DÙNG CHUNG của project trước khi xoá file hay pack atlas</h3>
+<p>Artist vẽ mọi màn từ cùng một bộ kit, nên một phần art PSD export ra đã có sẵn trong folder UI dùng chung (Binding: <code>Assets/02_Gameplay/Res/Textures/</code> của game, art popup Base trong <code>Assets/01_Base/Res/Textures/</code>) dưới dạng khung 9-slice, mặt nút hay icon chung (close, back, star…). Giữ bản export là thêm một texture GUID khác, thêm một kiểu lệch khi asset chung đổi style, và nút không co giãn được. Vì vậy sau khi verify ghép (STEP 5) và TRƯỚC khi dọn folder art (6.5) hay pack atlas (6.7):</p>
+<ol>
+<li><strong>Sheet + số, không nhìn chủ quan.</strong> <code>scripts/10-shared-art-sheet.py</code> (PIL) dựng 2 contact sheet — folder dùng chung (mọi sub-folder, kèm size và border 9-slice đọc từ <code>.meta</code>) và art vừa ghép của feature — rồi in cho từng file feature những file chung có cùng màu chủ đạo (chỉ pixel alpha &gt; 250) và mọi khung 9-slice TRẮNG là ứng viên “tô màu”. Đọc cả hai sheet một lần rồi quyết từng dòng.</li>
+<li><strong>Ba kiểu khớp, ba cách xử lý:</strong>
+<ul>
+<li><strong>Cùng icon, export lại</strong> (close, back, gift, star; cùng màu fill, cùng hình, size lệch vài px): trỏ <code>Image</code> của object gốc vào sprite chung, giữ rect PSD, <code>Simple</code> + <code>preserveAspect</code>. Nút có sẵn (<code>ExitBtn</code>, <code>BackBtn</code>) vốn đã dùng nó — STEP 4 chỉ vô tình ghi đè.</li>
+<li><strong>Mặt nút / khung mà folder chung có bản 9-slice</strong> (cùng màu fill; bản PSD là hình bo góc phẳng cỡ cố định): sprite chung, <code>Image.type = Sliced</code>, rect PSD, <code>color = white</code>. Đọc border trên sheet; mặt có border trên/dưới = 0 (khung header, dải decor, tab) không được kéo dọc. Viền lệch tông nhẹ chấp nhận được — dev muốn một kiểu nút thống nhất.</li>
+<li><strong>Khung trắng 9-slice + tô màu</strong>: khung PSD một màu phẳng (thẻ răng cưa, hộp bo góc trơn) = khung chung màu trắng tô màu chủ đạo của PSD (<code>Image.color = #xxxxxx</code>, <code>Sliced</code>). So dáng góc (răng cưa, bán kính) trên sheet trước khi chốt.</li>
+<li>Không khớp, hoặc mảnh PSD có chi tiết bake sẵn (cửa sổ trong, đường khâu đứt, gradient, nhân vật, ruy-băng có đuôi, badge màu thương hiệu) → <strong>giữ file export</strong>; đừng ghép ba khung tô màu để “tiết kiệm một texture”.</li>
+</ul></li>
+<li><strong>Verify như STEP 5</strong>: render lại bằng <code>03-render-prefab.cs</code>, crop vùng đã thay đặt cạnh ref PSD (PIL); template ô spawn runtime cần instance giả dưới anchor mới thấy ở Edit mode (hoặc xem trong Play, STEP 6).</li>
+<li><strong>Xoá file đã thay</strong> chỉ sau khi grep GUID khắp <code>Assets/</code> (prefab khác có thể đã dùng), rồi mới chạy 6.5 / 6.7 để atlas pack không có chúng.</li>
+<li><strong>Report</strong> bảng thay: file export → sprite chung (+ Sliced/tint), và file nào giữ làm art riêng, vì sao.</li>
+</ol>
+
+<h3>STEP 6.5 — Dọn file text thừa của export</h3>
+<p>JSX xuất MỌI layer ra ảnh, kể cả text — sau ghép, text thật là template nên file ảnh của layer <code>text</code> (cột <code>layer_type</code>) không còn ai dùng. Menu cleanup của importer có dialog confirm → agent chạy headless: đọc <code>layers.csv</code>, lọc <code>layer_type == "text"</code>, <code>AssetDatabase.DeleteAsset</code> từng file, <code>Refresh</code>. KHÔNG xoá row CSV, KHÔNG đụng file <code>image</code>. Chỉ chạy SAU khi node psd đã xoá + verify.</p>
+
+<h3>STEP 6.7 — Bảo đảm SpriteAtlas của feature pack art mới</h3>
+<div class="rule"><strong>Project hiện tại:</strong> không có <code>*.spriteatlas</code> nào và <code>EditorSettings.spritePackerMode = 0</code> (Disabled). Ở đây bước này <strong>chỉ báo cáo</strong>: ghi số sprite mới + lưu ý draw call vào report và hỏi dev có thêm atlas không. Dev đồng ý thì mới chạy script dưới (dev tự đổi packer mode — không bao giờ là mình).</div>
+<p>Chạy <code>09-ensure-sprite-atlas.cs</code> với <code>FEATURE_DIR</code> = folder art của màn (ở đây <code>Assets/02_Gameplay/Res/Textures/&lt;Screen&gt;/</code>), và <code>PACK_FOLDERS</code> / <code>COMPRESSION_QUALITY</code> / <code>MAX_TEXTURE_SIZE</code> theo chuẩn project (Binding). Chưa có atlas → tạo <code>&lt;FeatureName&gt;.spriteatlas</code>; đã có → chỉ thêm folder packable thiếu, setting lệch in <code>WARN</code> cho dev quyết. Chuẩn generic: Master · Include in Build ✓ · Rotation ✗ · Tight ✗ · Dilation ✗ · Padding 4 · R/W ✗ · Mip ✗ · sRGB ✓ · Bilinear · Android + iOS override (max size, ASTC 6x6 = <code>m_TextureFormat: 50</code>, quality theo Binding). Script pack ngay, in <code>spriteCount</code>. <code>spritePackerMode</code> là setting toàn project — chỉ NOTE.</p>
+
+<h3>STEP 6.8 — Soi màn ở các tỉ lệ “lạ” (tablet 3:4 và Z Fold mở) trước khi báo xong</h3>
+<p>PSD vẽ cho một khung phone; game còn chạy trên tablet và máy gập, nơi CanvasScaler (Expand, reference 1080×1920) làm canvas RỘNG hơn thiết kế (3:4 → 1440×1920 unit, Z Fold mở → ~1600×1920) hoặc CAO hơn (phone 20:9 → 1080×2400, màn ngoài Z Fold → 1080×2767). Khung thiết kế ở đây là 16:9 nên phone 20:9 phổ biến đã là trường hợp “cao hơn” — soi luôn. HUD neo mép trôi ra ngoài, panel neo stretch phình ra, popup ổn trên phone có thể có nút nằm dưới thanh của màn khác hay chữ văng ra ngoài dải. Nên chưa xem ở các tỉ lệ đó thì chưa xong:</p>
+<ol>
+<li><strong>Vẫn trong Play, màn đang mở</strong> (sau STEP 6), chạy <code>scripts/11-multi-res-check.cs</code>. Script đổi Game View lần lượt qua <code>RESOLUTIONS</code> (tự thêm size thiếu), chờ vài frame, mỗi tỉ lệ đo: mọi <code>Button</code> đang bật nằm trong màn / dải pillarbox, raycast tại tâm trúng chính nó (scrim full màn thì dò gần góc; button lồng nhau tính là một cụm), kích thước chạm ≥ <code>MIN_TOUCH_PX</code>; mọi <code>Text</code> không bị cắt (<code>characterCountVisible</code> &lt; độ dài), rect trong dải, cỡ chữ vật lý (<code>fontSize × scale canvas</code>) ≥ <code>MIN_GLYPH_PX</code>; chụp một PNG mỗi tỉ lệ (<code>multires_&lt;label&gt;.png</code>) + <code>multires_report.txt</code>; cuối cùng trả lại size Game View cũ.</li>
+<li><strong>Đọc report rồi NHÌN từng PNG</strong> — số không thấy hero đè caption, thẻ bị kéo méo, hay nền không còn phủ hết canvas rộng. Soi cụ thể: không nút nào bị che, chữ nào cũng đọc được, panel/khung giữ dáng, decor vẫn bám vào thứ nó trang trí.</li>
+<li><strong>Sửa trong prefab, không sửa theo từng tỉ lệ</strong>: thứ phải đi theo popup thì neo tâm trong thân popup (container 1080×1920 canh tâm giữ C == S ở mọi tỉ lệ); thứ phải bám mép màn (thanh HUD, nút đóng của panel full màn) thì neo mép với offset cố định; không đặt theo toạ độ canvas tuyệt đối tới một mép biết di chuyển. Nền art hẹp hơn canvas rộng thì cần một lớp solid/9-slice neo stretch phía sau hoặc chế độ pillarbox của framework — đừng phóng to art. Sửa xong chạy lại STEP 5 (phone vẫn đúng pixel) và bước này.</li>
+<li><strong>Report</strong> đường dẫn 3 PNG, FAIL/WARN còn lại và vì sao chấp nhận được (ví dụ scrim dim bị che là đúng thiết kế), và tỉ lệ nào được chế độ hiển thị của project letterbox thay vì kéo giãn.</li>
+</ol>
+
+<h3>STEP 7 — Report</h3>
+<p>File đổi + ghi rõ: part cũ tắt vì art bake (mất anim gì), ref để null vì thiếu art, key localize dùng lại/cần thêm, prefab thật đã sửa nếu dev gọi nhầm, atlas tạo/bổ sung gì + <code>spriteCount</code> + WARN.</p>
+
+<h2>Cập nhật UI đã ghép (artist giao PSD bản 2)</h2>
+<ol>
+<li><strong>Diff trước.</strong> <code>03-render-prefab.cs</code> (có psd) → phân loại từng psd child: <strong>Trùng</strong> (≤ 3 px, cùng sprite) → chỉ xoá cùng psd; <strong>Lệch</strong> → set lại rect/sprite object gốc, KHÔNG tạo lại; <strong>Mới</strong> → dựng theo nguyên tắc 4–5 (instance template, tên PascalCase) rồi wire logic (tìm view CŨ làm việc đó, tắt, trỏ field của Box sang view mới); <strong>Bỏ</strong> → <code>SetActive(false)</code>/xoá plain object. Art bản 2 export vào sub-folder <code>Assets/02_Gameplay/Res/Textures/&lt;Screen&gt;/New/</code>.</li>
+<li><strong>So ảnh, không so tên.</strong> Export lần 2 đổi tên layer tuỳ ý và xuất lại cả layer không đổi. PIL <code>ImageChops.difference</code> giữa file cùng tên: giống pixel → xoá file mới (giữ GUID cũ); khác/tên mới → trỏ sang file mới, xoá file cũ nếu <code>grep GUID</code> không còn ai dùng. CSV/mapping cũ → xoá, giữ bộ mới.</li>
+<li><strong>Nested instance có override cũ</strong> (size 0, anchor lạ) → <code>GetPropertyModifications</code> xem; <code>RevertPrefabInstance</code> rồi đặt lại rect. Chỉ revert instance mình chủ đích sửa.</li>
+<li><strong>Chữ bake thành ảnh</strong>: đo bbox từng cụm bằng PIL làm mốc + màu; KHÔNG dùng làm sprite. Khung bake cả nút → đặt một <code>…Btn</code> trùng vị trí, báo artist tách layer.</li>
+<li>Verify như STEP 5–6, 6.5 trên CSV mới, 6.7 pack lại nếu project có atlas.</li>
+</ol>
+
+<h2>Dựng section MỚI từ artboard phụ</h2>
+<ol>
+<li><strong>Tìm khối có sẵn đang tắt</strong> trước khi dựng mới; không có → clone prefab item gần nhất, đổi controller (<code>AddComponent</code> type mới, copy wiring qua <code>SerializedObject</code>, xoá type cũ).</li>
+<li><strong>Vị trí trong list</strong> = vị trí trên mock (<code>SetSiblingIndex</code>); section bật dần theo loader thì giữ OFF + thêm vào list loader.</li>
+<li><strong>Icon theo id</strong> load từ Resources theo quy ước tên (Binding) → PNG đúng tên, copy <code>.meta</code> cùng loại đổi GUID. Ít icon hơn config → hỏi dev; không để gói không icon.</li>
+<li><strong>Badge có điều kiện</strong> map vào node logic sẵn có, KHÔNG tạo Image tĩnh.</li>
+<li><strong>Hàng chữ bake</strong> chỉ làm mốc y; text thật là <code>…Txt</code> của item.</li>
+<li><strong>Config count ≠ mock</strong>: đổi CSV chỉ khi dev chốt; đổi xong reimport và kiểm array size asset sinh ra.</li>
+<li>Art artboard phụ: giữ file prefab dùng, xoá trùng/background bake/text.</li>
+</ol>
+
+<h2>Pitfalls (đo thật)</h2>
+<ul>
+<li><strong>File PSD gốc cũng là asset.</strong> Để trong <code>Assets/</code> (vd folder art của màn) nó import thành Sprite và bị atlas pack vào — artboard full canvas chiếm nguyên một trang atlas. Sau STEP 6.7 so <code>spriteCount</code> với số file layer; dư 1 là do PSD gốc → đặt <code>TextureImporter.textureType = Default</code> cho nó (không dọn file của artist đi đâu) rồi pack lại.</li>
+<li><strong>Template ô (item) có thể mang <code>AspectRatioFitter</code></strong> (từng đo: root ô HeightControlsWidth, ratio 1.25). Nó chạy SAU GridLayoutGroup nên ô đáng lẽ rộng <code>cellSize</code> lại thành <code>height × ratio</code>. Sửa ratio theo ô trong PSD (<code>w/h</code>) — tắt component thì mất hành vi mà các màn khác đang dựa vào.</li>
+<li><strong>Node psd apply vào variant qua <code>ApplyPrefabInstance</code> MẤT ở lần <code>LoadPrefabContents → SaveAsPrefabAsset</code> kế</strong> dù <code>ok=true</code>. Đọc hết số đo trước; xác nhận bằng grep <code>m_Name: psd$</code>.</li>
+<li><strong><code>ApplyPrefabInstance</code> để lại override rác</strong> (rect layout, <code>m_IsActive</code>, <code>m_Color</code> đen) → luôn <code>git diff</code> prefab sau ghép; diff lạ → dựng lại file = HEAD + đúng các dòng chủ đích.</li>
+<li><strong>Art export lại trùng art cũ</strong>: so RGB CHỈ trên pixel alpha &gt; 250 (<code>getbbox()</code> chỉ nhìn alpha nên báo “giống” sai).</li>
+<li><strong>PSD canh tay không đều</strong>: giữ LayoutGroup đối xứng, lệch ≤ 20 px, ghi số vào report.</li>
+<li><strong>Template item runtime có 2 nguồn</strong> (prefab asset hay node inactive trong prefab màn) — đọc field <code>prefab</code> của logic spawn.</li>
+<li>Bar 9-slice kéo giãn theo container → <code>Simple + preserveAspect</code>; đổi cao LayoutElement thì bù <code>spacing</code>.</li>
+<li>Text tiêu đề của controller có thể là node ẨN — dump field trước khi restyle.</li>
+<li>Root screen <code>localScale = 0</code> → render trống. <code>NewPreviewScene()</code> không vẽ uGUI → render trong scene đang mở ở x=50000.</li>
+<li>Node inactive không được layout → chỉ tin số đo lúc Play.</li>
+<li><code>Image</code> sprite null + enabled vẽ <strong>quad trắng</strong> — tắt hẳn.</li>
+<li>Text <code>Wrap</code> hẹp → xuống dòng; <code>Truncate</code> thấp → mất chữ. 1 dòng = Overflow×2 (template đã đặt sẵn). <strong>Best Fit ON</strong> → tắt + size tường minh.</li>
+<li>Thay <code>Text</code>/<code>Button</code> trần bằng instance template làm gãy mọi field Box đang trỏ vào component cũ → nối lại (<code>SerializedObject</code> trên Box) ngay trong cùng <code>LoadPrefabContents</code>, rồi quét ref MISSING. Chuyển con của node cũ (icon) sang instance trước khi xoá.</li>
+<li>Template đặt bằng <code>PrefabUtility.InstantiatePrefab(tpl, parent)</code> mang tên template (<code>Text</code>, <code>Button</code>) — đổi tên theo bảng Đặt tên trước khi save (không dùng <code>Object.Instantiate</code>: mất link prefab, template không còn đổi được nó). <code>SaveAsPrefabAsset</code> có thể <code>ok=false</code> im lặng, và prefab có <strong>missing script</strong> không save được (Base có <code>Tools/Base Project/Remove Missing Scripts In All Prefabs</code>); luôn check <code>ok</code> + verify đĩa.</li>
+<li>Đổi sprite psd lên node có sẵn: <code>Image.color</code> của nó hay là tint (<code>#F7E3C2</code>…) nhân vào sprite → set <code>Color.white</code>. Ngược lại tint không ra được màu brand — recolor sprite.</li>
+<li><code>ContentSizeFitter</code> thân popup có thể DISABLED — chiều cao là <code>sizeDelta.y</code>.</li>
+<li>Đừng để nút có anim nhấn theo vị trí (DOTween punch/move) là con trực tiếp của LayoutGroup — layout ghi đè <code>anchoredPosition</code> mỗi lần rebuild, cảm giác nhấn chỉ còn co giãn.</li>
+<li>Dev có thể đang sửa chính prefab đó — đọc bản trên đĩa ngay trước khi ghi.</li>
+<li>Giữ <code>layers_mapping.json</code>: re-import chỉ update sprite/text, không đụng rect — muốn re-layout thì xoá mapping.</li>
+<li><strong>Artboard hay kèm luôn mock-up</strong> (ảnh chụp màn game full canvas + lớp tối ở đáy): ẩn trong doc ĐANG MỞ trước khi export (không save PSD), export xong bật lại — để nguyên thì ra 2 ảnh cỡ canvas bị pack vào atlas.</li>
+<li><strong>Art xoay có tâm trục ≠ tâm rect</strong> (bánh xe có vỏ dày/bóng một phía): đo tâm bằng vòng màu (PIL), đặt <code>pivot</code> node xoay vào đó, và đặt <strong>anchors</strong> (không phải pivot) của các ô spawn runtime vào cùng điểm — <code>anchoredPosition</code> tính từ anchor trong rect cha, rải quanh tâm rect thì các ô quay lệch trục vài px.</li>
+<li><strong>Item mẫu trong PSD bake giá trị runtime</strong> (icon có số "100" vẽ dưới, 8 bản quanh bánh xe): không dùng làm sprite — tách bbox icon/chữ bằng PIL cho cell template, lấy trung bình bán kính/khoảng cách các bản, xoá file. Vòng xếp tay thường là elip (bán kính 223–250): code chỉ có 1 bán kính → báo lệch ±px.</li>
+<li><strong>Không cần node psd khi prefab đã có đủ object thật</strong>: node của importer chỉ là bản sao <code>layers.csv</code>. Tính S thẳng từ CSV (<code>x + w/2 − W/2</code>, <code>H/2 − (y + h/2)</code>) rồi ghép 1 lượt <code>LoadPrefabContents</code> → né bẫy override rác của <code>ApplyPrefabInstance</code>; tự đặt texture giữ lại thành Sprite.</li>
+<li><strong>Overflow cả 2 chiều cho nhãn runtime = chữ tràn khỏi nút</strong> (đo thật: <code>Watch Ad (2/2)</code> 60pt = glyph 428px trên mặt nút 394px, đè icon quảng cáo; chữ mẫu PSD "Spin" chỉ 119px). Màn mở ở trạng thái FREE nên nút ADS không bước kiểm tra nào vẽ ra. Cho khung + Best Fit (max = size PSD) + stress mọi trạng thái (STEP 6.6).</li>
+<li><strong>Dev có thể bấm Play giữa hai lần gọi</strong> — kiểm <code>EditorApplication.isPlayingOrWillChangePlaymode</code> ngay trong script ghép, đừng chỉ tin <code>unity_editor_state</code> gọi trước đó.</li>
+</ul>
+
+<h2>Checklist trước khi báo xong</h2>
+<ul>
+<li>☐ Node psd đã xoá; <code>grep "m_Name: psd"</code> = 0.</li>
+<li>☐ Mọi field của Box còn trỏ đúng node, không <code>MISSING</code>; node bị <code>Find</code> theo tên không bị đổi tên.</li>
+<li>☐ Mọi node mới/đổi tên là PascalCase có hậu tố vai trò (<code>…Btn</code>, <code>…Txt</code>, <code>…Group</code>, <code>…Icon</code>); không còn <code>(Clone)</code>, không còn tên layer psd làm tên node.</li>
+<li>☐ Mọi <code>Text</code> và <code>Button</code> trong màn thuộc một instance template (<code>PrefabUtility.IsPartOfPrefabInstance</code> = true trên từng component); thanh coin là instance <code>CurrencyBar</code>.</li>
+<li>☐ Bảng after vs psd: lệch ≤ 3 px, không dòng nào thiếu.</li>
+<li>☐ Text: không xuống dòng ngoài ý muốn, key <code>UILocalize</code> đúng, FredokaOne (không phải Arial builtin), Best Fit off với nhãn tĩnh.</li>
+<li>☐ Text runtime trong mặt nút cố định: có khung + Best Fit (max = size PSD), <code>12-text-fit-stress.cs</code> OK với mọi ngôn ngữ ở mọi trạng thái bật/tắt, đã chụp trạng thái ẩn (STEP 6.6).</li>
+<li>☐ Animator đúng state lúc Play; part tắt/ref null đã ghi report.</li>
+<li>☐ Đã rà art dùng chung: mọi file export so với folder UI chung, khớp thì thay (Sliced / tô màu), file thay rồi đã xoá, bảng thay có trong report (STEP 6.3).</li>
+<li>☐ File ảnh layer <code>text</code> đã dọn (STEP 6.5).</li>
+<li>☐ Atlas: pack theo chuẩn project, hoặc — khi project chưa có atlas — đã báo và hỏi dev (STEP 6.7).</li>
+<li>☐ Đã soi đa tỉ lệ trong Play ở size tablet 3:4 và Z Fold mở (và màn ngoài): không nút nào văng/bị che/quá nhỏ, không chữ nào bị cắt/quá nhỏ, đã nhìn từng PNG (STEP 6.8).</li>
+<li>☐ Editor đã <code>stop</code>; không Refresh giữa Play; scene không dirty.</li>
+</ul>
+
+<h2>Binding — cấu hình theo project</h2>
+<p>Phần thân ở trên giữ generic. Bảng này đã điền cho SpongeArt (Project-Base, Base UI trong <code>Assets/01_Base</code>), kiểm 2026-12-02; giá trị đo được khác thì ghi lại đây qua <code>sync-skills-after-fix</code>.</p>
+<table>
+<tr><th>Khái niệm generic</th><th>Trong project này (SpongeArt)</th></tr>
+<tr><td>Nửa “dựng” UI</td><td><strong>Base UI — skill <code>use-base-ui</code>.</strong> Màn = <code>&lt;Name&gt;Box : BaseBox</code>, mở bằng <code>&lt;Name&gt;Box.Setup()</code> (→ <code>BoxFactory.Get&lt;T&gt;(PATH_RESOURCE)</code>) rồi <code>.Show(...)</code>; stack/nút Back qua <code>BoxController</code>. Không sửa popup Base cho riêng một game — subclass / box phía game (<code>SpongeWinBox</code>). (Layout cũ <code>use-ui-templates</code> / <code>Features/_Top/Common</code> / UIKit KHÔNG tồn tại ở đây.)</td></tr>
+<tr><td><strong>Template UI</strong></td><td><code>Assets/01_Base/Res/Templates/</code>: <strong><code>Text</code></strong> (FredokaOne 60, trắng, Outline navy <code>#1A246B</code> 3px, Overflow×2, không raycast), <strong><code>Button</code></strong> (mặt xanh lá <code>Sprites/ButtonGreen</code>, 435×193, <code>Image</code> + <code>Button</code> + <code>UIButtonSound</code>, con <code>Label</code> = instance <code>Text</code> 66pt viền <code>#1F6E12</code>), variant <strong><code>ButtonBlue</code></strong> (viền <code>#163C8C</code>) và <strong><code>ButtonYellow</code></strong> (420×186, viền <code>#A0560A</code>), <strong><code>CurrencyBar</code></strong> (265×110: <code>Bg</code>, <code>CoinIcon</code>, <code>PlusIcon</code>, <code>ValueTxt</code>; <code>CoinTopUI</code> đã nối <code>valueText</code>/<code>plusImage</code>/<code>plusButton</code>). Sprite trong <code>Templates/Sprites/</code> (PascalCase). Đổi giao diện một lần ở template; màn chỉ ghi đè nội dung/cỡ/màu/sprite.</td></tr>
+<tr><td>Đặt tên node</td><td><strong>PascalCase + hậu tố vai trò</strong>, không gạch dưới (mục Đặt tên): <code>…Btn</code>, <code>…Txt</code> (<code>Label</code> cho nhãn cố định), <code>…Group</code>, <code>…Icon</code>, danh từ trơn cho decor, <code>Content</code> cho <code>mainPanel</code>. Tham chiếu: <code>Assets/Resources/UI/Popups/SpongeWinBox.prefab</code>.</td></tr>
+<tr><td>Prefab / script popup</td><td>Prefab <code>Assets/Resources/UI/Popups/&lt;Name&gt;Box.prefab</code> (<code>PATH_RESOURCE = "UI/Popups/&lt;Name&gt;Box"</code>). Script: box game <code>Assets/02_Gameplay/Deploy/View/&lt;Name&gt;Box.cs</code>, box Base <code>Assets/01_Base/Deploy/View/Popups/&lt;Name&gt;Box/&lt;Name&gt;Box.cs</code>. Root = Canvas + CanvasScaler + GraphicRaycaster + Box; <code>BaseBox.mainPanel</code> chạy anim (<code>animType</code> Scale/Fade/SlideUp), <code>buttonDim</code> + <code>isCloseOnClickDim</code> = chạm ngoài để đóng.</td></tr>
+<tr><td>Nguồn chuẩn của popup</td><td><code>WinBox</code>, <code>LoseBox</code>, <code>ReviveBox</code> (box của game) <strong>không có editor builder</strong> — prefab là nguồn chuẩn. Prefab có thể đang có chỉnh tay chưa commit (<code>git diff</code> nó) — nếu chỉ thay node thì sửa tại chỗ.</td></tr>
+<tr><td>PSD-layer importer</td><td><strong>Chưa cài.</strong> Cài <code>tools/unity/PsdLayerImporter.cs</code> vào <code>Assets/02_Gameplay/Deploy/Editor/</code>; <code>UIShadow</code> = UIEffect v3 vendored ở <code>Assets/03_ThirdParty/UIEffect</code> → <code>using Coffee.UIExtensions;</code>. Menu <code>Assets/PSD Layers/Import</code>; batch <code>PsdLayerImporter.ImportCsvBatch(csvPath, replaceExisting)</code>. Output bọc trong node <code>psd</code>.</td></tr>
+<tr><td><strong>Exporter + importer của team (CSV 5 cột)</strong></td><td>Team chạy <code>D:\Tools\UI\Export-Layer-To-Psd-UnityFast.jsx</code> (Photoshop 2021, File → Scripts → Browse; resource progress bar đã nhúng). Nó ghi mỗi layer một PSD tên <strong>snake_case</strong> và <code>&lt;TênDocument&gt;.csv</code> <strong>5 cột</strong>: <code>root[0]/&lt;group&gt;[i]/&lt;layer&gt;[i], centerX, centerY, width, height</code> (tâm theo pixel PSD từ góc trên-trái; không canvas size, không layer_type, không style chữ). <strong>Import bằng <code>Assets/02_Gameplay/Res/Editor/PsdToUnity.cs</code></strong> (chuột phải CSV → <code>Assets/PsdToUnity/Save As Layout Prefab</code> hoặc <code>Build In Open Scene Or Prefab</code>; API <code>SpongeArt.EditorTools.PsdToUnity.BuildPrefab(csv[, prefabPath])</code>): node <code>&lt;Group&gt;Layout</code> 1080×1920, con neo tâm tại <code>(cx − 540, 960 − cy)</code>, tên PascalCase (<code>btn_x</code> → <code>XBtn</code>, <code>icon_x</code> → <code>XIcon</code>, <code>x</code>/<code>close</code> → <code>CloseBtn</code>), <code>btn_</code>/close = instance template <code>Button</code> mang sprite của layer (Label trống / tắt với nút đóng), <code>txt_</code> = instance <code>Text</code>, còn lại = <code>Image</code> trơn; ra <code>Assets/02_Gameplay/Res/Prefabs/UI/</code>. Sau đó đổi tên theo vai trò, thêm label/chữ, thay thanh coin bằng <code>CurrencyBar</code>. <code>PsdLayerImporter</code> (16 cột) không đọc được CSV này.</td></tr>
+<tr><td><strong>Không phải pipeline này</strong></td><td><code>Tools/Base Project/Image Layout Scanner</code> (<code>Assets/01_Base/Deploy/Editor/Utility/ImageLayoutScanner/</code>) dựng popup MỚI từ ảnh mockup phẳng bằng template matching (keyword <code>btn_…</code> tự nối nút) — dùng nó (hoặc skill <code>mockup-to-ui</code>) khi không có PSD layer; xong thì đổi tên node output sang PascalCase.</td></tr>
+<tr><td>Cleanup file text (6.5)</td><td>Menu <code>Assets/PSD Layers/Clean Up PSD Text Files</code> khi đã cài importer (có dialog → chạy bản headless; cột 0 = filename, 2 = layer_type). CSV 5 cột của team không có layer_type → xác định layer chữ bằng ảnh tham chiếu.</td></tr>
+<tr><td>SpriteAtlas (6.7)</td><td><strong>Project không có atlas; <code>EditorSettings.m_SpritePackerMode = 0</code> (Disabled).</strong> Chỉ báo cáo; hỏi trước khi tạo. Dev đồng ý: mỗi folder art màn một atlas, <code>PACK_FOLDERS = {"&lt;Screen&gt;"}</code>, ASTC 6x6, max 2048 — chốt số với dev trước.</td></tr>
+<tr><td>Export CSV từ Photoshop</td><td>Photoshop <strong>2021</strong>, <code>C:\Program Files\Adobe\Adobe Photoshop 2021\Photoshop.exe</code>; <code>.jsx</code> chưa gán app trong Windows (double-click không chạy — chạy qua File → Scripts → Browse hoặc COM). JSX của skill canonical trong <code>tools/photoshop/</code> (cần file <code>-progress_bar.json</code> đi kèm), hợp đồng 16 cột ở trên; <code>scripts/07-export-psd-headless.ps1</code> với <code>DOC_MATCH = "SpongeArt"</code>. Kẹt dialog: CPU Photoshop = 0 → liệt kê cửa sổ <code>#32770</code>/<code>PSDialogBox</code>, PostMessage <code>BM_CLICK</code>.</td></tr>
+<tr><td>Import CSV vào prefab</td><td><code>08-import-csv-to-prefab.cs</code>, <code>BOOT_SCENE = "Assets/01_Base/Res/Scenes/0_Loading/LoadingScene_Main.unity"</code>. Importer đặt Sprite/Single, không 9-slice; border 9-slice set tay qua <code>TextureImporter.spriteBorder</code>.</td></tr>
+<tr><td>Folder art mỗi màn</td><td><code>Assets/02_Gameplay/Res/Textures/&lt;Screen&gt;/</code> (đang có: <code>GameplayUI</code>, <code>Win</code>, <code>Lose</code>, <code>Revive</code>, <code>Maps</code>, <code>Sponges</code>, <code>VFX</code>). File export là PNG snake_case (<code>tia_sang.png</code>); không để file <code>.psd</code> trong project — không đổi tên file art; chỉ GameObject theo bảng Đặt tên. Art dùng chung nhiều màn nằm ở <code>Textures/Common/</code> (<code>btn_*</code>, <code>thanh_coins_1/2/3</code> = nền / xu / dấu cộng của template CurrencyBar); bản sao theo màn (<code>*_copy</code>) thì xoá, không giữ trùng.</td></tr>
+<tr><td>Canvas reference</td><td><strong>1080 × 1920</strong>, <code>CanvasScaler</code> Scale With Screen Size trên <strong>root từng popup</strong>; match mode mỗi popup một kiểu: <code>LoseBox</code>/<code>ReviveBox</code>/<code>SettingBox</code> = Expand, <code>WinBox</code> = MatchWidthOrHeight 0.5 → đọc root popup cần ghép trước khi tính S. Root popup lưu <code>localScale = 1</code>. Artboard khác kích thước → nhân S với 1080 / bề rộng artboard trước khi đặt (ghi vào report).</td></tr>
+<tr><td>Thân popup / số đo layout</td><td>Thân = <code>BaseBox.mainPanel</code> (box game đặt tên <code>Content</code>); con đặt theo rect, LayoutGroup chỉ nằm trong group (<code>CoinGroup</code>, hàng reward). Đo <code>Content</code> một lần mỗi popup bằng <code>03-render-prefab.cs</code> rồi ghi C = S − tâm(Content).</td></tr>
+<tr><td>Text (node Txt)</td><td>Instance template <code>Text</code> (UGUI <code>UnityEngine.UI.Text</code>, popup không dùng TMP; font FredokaOne <code>Assets/01_Base/Res/Fonts/TrippleBirdFont/FredokaOne-Regular.ttf</code>). Nhãn tĩnh thêm <code>UILocalize</code> (field <code>key</code>) hoặc <code>UILocalizeFirstUpper</code> (key VIẾT HOA → “Continue”); biến thể <code>UILocalizeToUpper</code>, <code>UILocalizeWithNumber</code>. Best Fit off + Overflow×2.</td></tr>
+<tr><td>Nút (node Btn)</td><td>Instance <code>Button</code> / <code>ButtonBlue</code> / <code>ButtonYellow</code> (<code>Image</code> + <code>Button</code> + <code>UIButtonSound</code> + <code>Label</code>); mặt riêng của popup → ghi đè <code>Image.sprite</code>/<code>type</code>, <code>Shadow</code>/icon thêm trên instance. Listener nối trong <code>OnAwake</code> của Box qua <code>[SerializeField] Button</code> — không để <code>m_OnClick</code> persistent trong prefab.</td></tr>
+<tr><td>Art UI dùng chung (STEP 6.3)</td><td>Game: <code>Assets/02_Gameplay/Res/Textures/</code> (<code>GameplayUI</code>, <code>Win</code>, <code>Lose</code>, <code>Revive</code>). Art popup Base: <code>Assets/01_Base/Res/Textures/TrippleMatchs/UI/</code> (+ <code>02_Base2</code>, <code>IconHome</code>). Art placeholder (ripped) thay tại chỗ, giữ <code>.meta</code> (xem <code>use-base-ui</code> §6). <code>scripts/10-shared-art-sheet.py</code> mặc định trỏ folder game.</td></tr>
+<tr><td>Localize</td><td><code>Localization.Get("s_key")</code>; file <code>Assets/Resources/Localization.txt</code> (tiếng Anh) + <code>Localization-&lt;Language&gt;.txt</code>, mỗi dòng <code>key,value</code>; key <code>s_…</code> / <code>btn_…</code>. Thiếu key thì hiện <strong>chính key</strong> + <code>LogWarning("Localization key not found…")</code>. (Skill <code>use-localize</code> mô tả project khác — theo <code>use-base-ui</code> §5.)</td></tr>
+<tr><td>Hiệu ứng text</td><td><code>Outline</code> / <code>Shadow</code> builtin; UIEffect v3 (<code>Coffee.UIExtensions</code>: <code>UIShadow</code>, <code>UIGradient</code>…) có sẵn nhưng box game không dùng.</td></tr>
+<tr><td>Mở màn lúc Play (STEP 6)</td><td>Play từ <code>LoadingScene_Main</code> → chờ scene <code>GamePlay</code> active → <code>scripts/06-runtime-show.cs</code> với <code>BOX_TYPE = "&lt;Name&gt;Box"</code>, <code>SHOW_ARGS</code> = tham số của <code>Show</code> (vd <code>SpongeWinBox.Show(level, coin, chestFrom, chestTo, chestMax)</code>). Scene boot = build index 0 (<code>LoadingScene_Main</code>), dựng <code>GameController</code> trước khi vào <code>GamePlay</code>.</td></tr>
+<tr><td>Stress text (STEP 6.6)</td><td><code>scripts/12-text-fit-stress.cs</code> với <code>LOC_DIR = "Assets/Resources"</code>, <code>LOC_SEP = ','</code> (đọc <code>Localization*.txt</code>); path text tính từ root box, vd <code>Content/X2Btn/Label</code>.</td></tr>
+<tr><td>Soi đa tỉ lệ (STEP 6.8)</td><td><code>scripts/11-multi-res-check.cs</code> với <code>RESOLUTIONS</code> = phone 20:9 1080×2400, tablet 3:4 1536×2048, fold mở 1812×2176, màn ngoài fold 904×2316; khung thiết kế 1080×1920; không có công tắc pillarbox — <code>Crystal.SafeArea</code> trên panel root.</td></tr>
+<tr><td>Icon theo id (artboard phụ)</td><td>Load từ <code>Resources</code> qua hằng <code>const</code> kiểu <code>PATH_RESOURCE</code> trên class sở hữu (như path của <code>BoxFactory</code>) — không inline chuỗi ở chỗ gọi. (Skill <code>use-path-resource</code> / <code>PathResourceUtils</code> mô tả project khác.)</td></tr>
+<tr><td>Scratch</td><td>Scratchpad của phiên, sub-folder <code>{psd,render}</code> — không ghi vào <code>Assets/</code>.</td></tr>
+<tr><td>Cổng compile / sau fix</td><td>Skill <code>compile-check</code> trước khi Play; skill <code>sync-skills-after-fix</code> sau khi ghép — ghi số đo khác bảng này vào Binding, gotcha vào memory của project.</td></tr>
+<tr><td>Missing script</td><td><code>Tools/Base Project/Remove Missing Scripts In All Prefabs</code> — có missing script thì <code>SaveAsPrefabAsset</code> fail im lặng.</td></tr>
+<tr><td>Ví dụ thật</td><td>Popup của game trong <code>Assets/Resources/UI/Popups/</code> — tên prefab <strong>không có tiền tố <code>Sponge</code></strong>, tên class thì có: <code>WinBox</code> (<code>SpongeWinBox</code>), <code>LoseBox</code> (<code>SpongeLoseBox</code>), <code>ReviveBox</code> (<code>SpongeReviveBox</code>). Cả ba dựng một lần từ layout <code>PsdToUnity</code> (layout đã xoá; <strong>prefab là nguồn chuẩn</strong>, không còn builder): root Canvas (Expand) + Box, <code>Dim</code> phủ màn (đen, alpha 0.9 — project dùng Linear color space, 0.8 nhìn chỉ tối một nửa) nằm ngoài <code>Content</code> (mainPanel), <code>CurrencyBar</code> ghim góc trên phải trên root, chữ tĩnh gắn <code>UILocalize</code>/<code>UILocalizeFirstUpper</code> (<code>s_level_complete</code>, <code>s_level_fail</code>, <code>s_revive</code>, <code>s_level_progress</code>, <code>s_home</code>, <code>s_try_again</code>, <code>s_continue</code>, <code>s_free</code>, <code>s_x2_coins</code>). <code>WinBox</code> có thêm rect <code>Fireworks</code> nằm giữa <code>Dim</code> và <code>Content</code> (Content có Canvas riêng để vẽ trên pháo hoa). <code>SettingBox</code>, <code>PasueBox</code> = box Base (scaler Expand, Text trần).</td></tr>
+</table>
+</body>
+</html>

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skill: use-tutorial — Viết chuỗi hướng dẫn bằng CSV + TutorialTarget</title>
+<style>
+  body { font-family: 'Segoe UI', system-ui, sans-serif; max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; color: #2d3142; background: #fafbfc; line-height: 1.65; }
+  h1 { font-size: 1.6em; border-bottom: 3px solid #34a866; padding-bottom: 8px; }
+  h2 { font-size: 1.25em; margin-top: 1.8em; color: #14502c; }
+  code { background: #eef1f8; padding: 2px 6px; border-radius: 4px; font-size: 0.92em; }
+  pre { background: #1e2433; color: #e8ecf5; padding: 14px 16px; border-radius: 8px; overflow-x: auto; font-size: 0.9em; line-height: 1.5; }
+  pre code { background: none; padding: 0; color: inherit; }
+  .badge { display: inline-block; background: #34a866; color: #fff; border-radius: 12px; padding: 2px 12px; font-size: 0.8em; margin-bottom: 4px; }
+  .rule { background: #e8f6ee; border-left: 4px solid #34a866; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  .warn { background: #fdf2e3; border-left: 4px solid #e08a2b; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  .good { color: #2e8b57; font-weight: 600; }
+  .bad { color: #c0392b; font-weight: 600; }
+  ol li, ul li { margin: 5px 0; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+  th, td { border: 1px solid #d4dae6; padding: 8px 10px; text-align: left; font-size: 0.94em; }
+  th { background: #e8f6ee; }
+</style>
+</head>
+<body>
+<span class="badge">Skill: use-tutorial</span>
+<h1>Viết chuỗi hướng dẫn bằng CSV + TutorialTarget</h1>
+<p><strong>Dùng khi nào:</strong> thêm/sửa một bước hướng dẫn, trỏ bước đó vào một nút hay vật thể trong thế giới, cho phép miễn phí / chặn tính năng trong lúc tutorial chạy, hoặc gỡ lỗi tutorial resume sai bước.</p>
+
+<div class="rule">Tutorial là <strong>dữ liệu, không phải code</strong>: một chuỗi = một nhóm dòng trong <code>Assets/_Project/Features/Tutorial/Csv/TutorialConfig.csv</code>. Chỉ viết code khi bước đó phải <em>thay đổi thế giới</em> (mở màn hình, spawn khách) — phần đó nằm trong một <code>TutorialFlow</code>.</div>
+
+<h2>Cấu trúc CSV</h2>
+<p>Dòng đầu của chuỗi mang các cột cấp chuỗi; các dòng sau để trống phần đó, chỉ điền cột của bước.</p>
+<table>
+  <tr><th>Nhóm</th><th>Cột</th></tr>
+  <tr><td>Cấp chuỗi</td><td><code>tutorial_id</code>, <code>trigger_screen</code>, <code>min_level</code>, <code>char_interval</code>, <code>hide_ui</code>, <code>hide_groups</code></td></tr>
+  <tr><td>Cấp bước</td><td><code>step_id</code>, <code>focus_target</code>, <code>dialog_key</code>, <code>npc_id</code>, <code>advance_on</code>, <code>advance_param</code>, <code>dialog_pos</code>, <code>camera_slot</code>, <code>show_hand</code>, <code>break_point</code>, <code>no_dim</code>, <code>show_ui</code>, <code>show_groups</code>, <code>resume_step</code></td></tr>
+</table>
+<ul>
+  <li><code>trigger_screen</code> — chuỗi tự chạy khi màn đó hiện (UILoader bắn <code>EventName.ScreenShown</code>, <code>TutorialTracker</code> nghe). Chặn thêm bằng <code>min_level</code>, hoặc <code>TutorialService.SetConditionOverride(id, () =&gt; …)</code> gọi trong <code>OnGameInitialized</code> của flow (cách <code>create_intro</code> đợi <code>build_intro</code> xong).</li>
+  <li><code>advance_on</code> — <code>AnyTap</code> (chạm đâu cũng qua), <code>TargetClick</code> (phải bấm đúng target đang focus), hoặc <code>GameEvent</code> kèm <code>advance_param</code> = tên event TigerForge cần chờ.</li>
+  <li><code>camera_slot</code> — dạng <code>"x:y"</code>, chỉ có tác dụng trong BattleScene.</li>
+  <li><code>no_dim</code>, <code>show_hand</code>, <code>hide_ui</code>/<code>show_ui</code>, <code>hide_groups</code>/<code>show_groups</code> (id của <code>TutorialUiGroup</code>, cách nhau bằng <code>;</code>) là phần trình bày.</li>
+</ul>
+
+<h2>Điểm focus</h2>
+<p><code>focus_target</code> <strong>không</strong> lưu đường dẫn transform — nó khớp với <code>TutorialTarget.id</code>, một component tự đăng ký ở <code>OnEnable</code> và gỡ ở <code>OnDisable</code>. Nhờ vậy tutorial chỉ focus được thứ đang thật sự hiển thị; target không có thì bước chờ ~4 giây rồi tự skip.</p>
+<ul>
+  <li>UI/vật thể cố định → gắn <code>TutorialTarget</code> vào prefab, gõ id trong Inspector, thêm hằng vào <code>TutorialFocus</code> nếu code cần nhắc tới.</li>
+  <li><strong>Cell scroller tái dùng</strong> → phải trỏ lại marker theo từng cell lúc runtime bằng <code>marker.SetId(...)</code> (chuỗi rỗng = ngủ). Xem <code>AreaRowCellView</code>: id <code>build_plus_{Screen}_{Type}_{variant}</code> chỉ gắn lên nút build của row khi row đó đang build được.</li>
+  <li><strong>Chổi dọn dẹp (<code>area_cleanup_{Screen}</code>) là indicator ngoài thế giới, spawn tại TRỌNG TÂM (centroid) của toàn bộ đồ bẩn</strong> trong screen (+1 đơn vị lên trên) — nên lỗ focus có thể nằm đè lên một area chẳng liên quan (ở Lobby nó rơi đúng decal sàn thu ngân). Đó là toán vị trí chứ không phải marker sai: chạm vào vẫn ăn (bán kính chạm 1.5). Khi "tutorial nháy nhầm chỗ" với target thế giới, kiểm tra vị trí spawn của indicator trước khi nghi id marker.</li>
+  <li><code>TutorialTarget</code> có <code>[DisallowMultipleComponent]</code>; id phải là duy nhất toàn game, trùng thì cái sau đè cái trước kèm warning.</li>
+</ul>
+
+<div class="warn"><strong class="bad">Marker tĩnh MỤC ÂM THẦM khi prefab bị dựng lại.</strong> Step vẫn nằm nguyên trong CSV và trong asset, nhưng lúc chạy target không đăng ký được → step chờ 4 giây rồi skip. Nhìn thì như "mất step" trong khi dữ liệu trông hoàn hảo. Đã xảy ra một lần: <code>bill_close</code> biến mất khi <code>screen_bill_popup</code> được dựng lại. Khi một step tự nhiên bị bỏ qua, đừng đoán — hãy soát: liệt kê mọi <code>focus_target</code> trong CSV, quét toàn bộ prefab tìm id <code>TutorialTarget</code>, rồi grep các chỗ gọi <code>BindUi</code>/<code>Bind*</code>/<code>SetId</code>; id nào không nằm ở cả hai danh sách chính là marker đã mục.</div>
+
+<h2>Step có focus luôn tốn HAI cú chạm</h2>
+<div class="rule">Lỗ chỉ cho raycast xuyên qua khi thoại đã đánh hết chữ (<code>ScreenTutorial.RefreshHoleInteractable</code> điều khiển <code>raycastFilter.enabled</code>). Nên cú chạm <strong>thứ nhất</strong> luôn rơi vào overlay → hiện full thoại; cú <strong>thứ hai</strong> mới chạm được nút thật bên dưới → chạy action thật rồi qua step. World target cũng vậy (<code>_tapHoleToAdvance</code> kiểm tra <code>TypingDone</code>).</div>
+<p>Trước khi sửa, nút ăn ngay cú chạm đầu tiên — người chơi bấm xong mới kịp đọc, thoại thành ra trang trí. Riêng step <code>AnyTap</code> thì <strong>không bao giờ</strong> mở lỗ: ở đó lỗ chỉ để chỉ trỏ, tap đâu cũng qua step, cho ray xuyên chỉ tổ bấm nhầm nút thật.</p>
+
+<h2>Tác động gameplay — TutorialFlow</h2>
+<p>Viết subclass <code>TutorialFlow</code> rồi thêm vào mảng <code>Flows</code> trong <code>TutorialFlowHooks</code>.</p>
+<table>
+  <tr><th>Hook</th><th>Dùng để</th></tr>
+  <tr><td><code>OnGameInitialized()</code></td><td>Chạy 1 lần sau GameInitialized — chỗ an toàn để đọc save / set condition override.</td></tr>
+  <tr><td><code>OnStepStarted("tutorialId:stepId")</code></td><td>Làm việc thật: mở/đóng window, spawn unit, bật tắt gate.</td></tr>
+  <tr><td><code>OnResumed(tutorialId, resumeStepId)</code></td><td><strong>Dựng lại trạng thái thế giới KHÔNG persist</strong> khi người chơi vào lại giữa chuỗi. So vị trí bằng <code>TutorialService.StepOrder</code>.</td></tr>
+  <tr><td><code>OnFinished(tutorialId)</code></td><td>Lưới an toàn — luôn gỡ mọi gate đã bật (BuildIntroFlow thả khách đang giữ ở đây, kể cả khi bị nhảy cóc step).</td></tr>
+</table>
+
+<h2>Checkpoint &amp; resume</h2>
+<p><code>break_point = 1</code> lưu điểm dừng khi bước đó hoàn thành. Vào lại game, chuỗi chạy tiếp từ <code>resume_step</code> của bước checkpoint; để trống thì vào <strong>bước kế tiếp</strong>.</p>
+<p>Trỏ <code>resume_step</code> vượt qua những bước chờ event <em>đã trôi qua ở phiên trước</em>, hoặc tua ngược về đầu một đoạn cần dạy lại. Ví dụ <code>build_table</code> resume vào <code>kitchen_intro</code>; cả đoạn phục vụ resume về <code>welcome_guests</code> vì khách của phiên trước không còn.</p>
+
+<div class="warn">
+<p><strong class="bad">Bẫy đắt nhất:</strong> sửa <code>TutorialConfig.csv</code> xong phải <strong>kiểm tra file .asset sinh ra có đổi thật không</strong> (<code>Resources/Collection/Tutorial/TutorialConfig.asset</code>). Nguy hiểm nhất là khi <strong>thêm CỘT mới</strong>: nếu post-processor không chạy lại, asset giữ nguyên schema cũ và cột mới đọc ra rỗng — <em>không có lỗi nào báo cả</em>.</p>
+<p>Đúng ca đã xảy ra: <code>resume_step</code> rỗng ở mọi bước dù CSV ghi đầy đủ → mọi lần resume rơi về "bước kế tiếp" → chuỗi vào đúng bước chờ event không bao giờ bắn nữa, kèm log đỏ <code>Could not hide Screen ID screen_build as it is not registered to this layer!</code>.</p>
+<pre><code>UnityEditor.AssetDatabase.ImportAsset(csvPath, UnityEditor.ImportAssetOptions.ForceUpdate);
+// rồi grep field mới trong .asset trước khi tin</code></pre>
+</div>
+
+<h2>Các con số nhịp/cảm giác nằm trong ScriptableObject</h2>
+<p>Không còn serialize trên prefab nữa — tất cả nằm ở <code>TutorialFeelConfig</code> (<code>Features/Tutorial/Scripts/Data/</code>), asset tại <code>Features/Tutorial/Resources/Collection/Tutorial/TutorialFeelConfig</code> (tạo qua <em>Assets &gt; Create &gt; Tutorial &gt; Tutorial Feel Config</em>). Đọc qua <code>TutorialFeelConfig.Instance</code>; thiếu asset thì tự dựng bản mặc định trong bộ nhớ nên không bao giờ vỡ.</p>
+<table>
+  <tr><th>Field</th><th>Ý nghĩa</th></tr>
+  <tr><td><code>charInterval</code></td><td>Giây giữa 2 ký tự khi đánh chữ.</td></tr>
+  <tr><td><code>holeMoveSpeed</code></td><td>Tốc độ lỗ trượt sang target mới giữa 2 step.</td></tr>
+  <tr><td><code>pendingFocusTimeout</code></td><td>Chờ target đến trễ bao lâu rồi mới skip step.</td></tr>
+  <tr><td><code>dimFadeSpeed</code></td><td>Tốc độ fade nền đen (alpha/giây).</td></tr>
+  <tr><td><code>handOffset</code>, <code>handBobAmplitude</code>, <code>handSwipeCycle</code></td><td>Lệch, biên độ nhấp nhô và chu kỳ lướt của bàn tay.</td></tr>
+</table>
+<p>Cột <code>char_interval</code> khai trên dòng chuỗi trong CSV vẫn <strong>đè</strong> được <code>charInterval</code> — SO chỉ là mặc định cho chuỗi để trống cột đó.</p>
+
+<h2>Miễn phí / chặn khi tutorial đang chạy</h2>
+<p><code>TutorialService.IsRunning</code> là cờ chung mà mọi hệ thống rẽ nhánh theo: xây area miễn phí (<code>AreaService.TryUpgradeArea(..., free: TutorialService.IsRunning)</code>), Create chỉ roll món chưa có, các popup (OfflineEarning, MyShop, PiggyBank) tự hoãn, nút back bị nuốt. Theo đúng idiom này, đừng đẻ thêm cờ mới.</p>
+
+<h2>Bẫy khác</h2>
+<ul>
+  <li><strong>Chuỗi chỉ có 1 record trong CSV sẽ sinh ra asset RỖNG, im lặng.</strong> Luôn giữ tối thiểu 2 chuỗi trong file.</li>
+  <li>Hộp thoại và bàn tay phải nằm <strong>NGOÀI</strong> root Mask của <code>screen_tutorial</code>, không thì bị lỗ Unmask cắt mất.</li>
+  <li>Localize mọi <code>dialog_key</code> (category <code>Tutorial</code>); thiếu key sẽ hiện <code>#Tutorial: key</code>.</li>
+  <li>Bước cần một màn hình đang mở thì phải đứng sau bước mở màn đó — resume có thể thả người chơi về Home trắng trơn, bước focus sẽ chờ hết giờ rồi skip.</li>
+</ul>
+
+</body>
+</html>

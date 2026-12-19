@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skill: use-progress-thread — Hẹn giờ / lặp / thanh tiến độ bằng ProgressThread</title>
+<style>
+  body { font-family: 'Segoe UI', system-ui, sans-serif; max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; color: #2d3142; background: #fafbfc; line-height: 1.65; }
+  h1 { font-size: 1.6em; border-bottom: 3px solid #34a866; padding-bottom: 8px; }
+  h2 { font-size: 1.25em; margin-top: 1.8em; color: #14502c; }
+  code { background: #eef1f8; padding: 2px 6px; border-radius: 4px; font-size: 0.92em; }
+  pre { background: #1e2433; color: #e8ecf5; padding: 14px 16px; border-radius: 8px; overflow-x: auto; font-size: 0.9em; line-height: 1.5; }
+  pre code { background: none; padding: 0; color: inherit; }
+  .badge { display: inline-block; background: #34a866; color: #fff; border-radius: 12px; padding: 2px 12px; font-size: 0.8em; margin-bottom: 4px; }
+  .rule { background: #e8f6ee; border-left: 4px solid #34a866; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  .warn { background: #fdf2e3; border-left: 4px solid #e08a2b; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  .good { color: #2e8b57; font-weight: 600; }
+  .bad { color: #c0392b; font-weight: 600; }
+  ol li, ul li { margin: 5px 0; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+  th, td { border: 1px solid #d4dae6; padding: 8px 10px; text-align: left; font-size: 0.94em; }
+  th { background: #e8f6ee; }
+</style>
+</head>
+<body>
+<span class="badge">Skill: use-progress-thread</span>
+<h1>Hẹn giờ / lặp / thanh tiến độ bằng ProgressThread</h1>
+<p><strong>Dùng khi nào:</strong> mọi logic theo thời gian — đếm ngược, cooldown, tick định kỳ, hay thanh progress/slider chạy theo thời gian. Dùng <code>ProgressThread</code> (<code>Assets/_Project/Game/Core/Modules/Threads/ProgressThread/</code>) thay vì tự cộng <code>Time.deltaTime</code> trong <code>Update</code> hay coroutine.</p>
+
+<div class="rule">Các hàm fluent là extension trong <strong><code>ThreadService</code></strong> (namespace <code>Game.Runtime</code>) — phải thêm <code>using Game.Runtime;</code>, nếu không <code>Timer</code>/<code>Interval</code>/<code>Subscribe</code>/<code>Start</code>/<code>Stop</code>/<code>Dispose</code> sẽ không tìm thấy.</div>
+
+<h2>Timer vs Interval — chọn đúng loại</h2>
+<table>
+  <tr><th>Hàm</th><th>Ý nghĩa</th><th>Dùng cho</th></tr>
+  <tr><td><code>Timer(seconds)</code></td><td><strong>Hẹn giờ MỘT lần</strong>: đến <code>seconds</code> thì gọi callback trong <code>Subscribe</code> đúng 1 lần rồi tự dừng.</td><td>"Sau N giây thì làm X".</td></tr>
+  <tr><td><code>Interval(seconds)</code></td><td><strong>Lặp lại</strong>: cứ mỗi <code>seconds</code> gọi callback rồi tự restart — loop mãi đến khi <code>Stop()</code>/<code>Dispose()</code>.</td><td>"Cứ mỗi N giây làm X", chạy thanh progress theo từng nấc.</td></tr>
+</table>
+<p>Có bản <code>TimerInBattle</code> / <code>IntervalInBattle</code> chạy theo <strong>lifecycle gameplay</strong> (tự clear khi đổi scene) — ưu tiên dùng cho logic chỉ sống trong battle scene.</p>
+
+<h2>Quy tắc cốt lõi</h2>
+<ol>
+  <li><strong>Luôn gán lại kết quả.</strong> Các extension dispose thread cũ và trả về thread mới — <code>_thread = _thread.Interval(...)...</code>. Không gọi mà không gán lại.</li>
+  <li><strong>Luôn Dispose khi object tắt/destroy.</strong> Giữ thread trong field, dispose ở <code>OnDisable</code> <em>và</em> <code>OnDestroy</code>. Thêm <code>.AddTo(this)</code> để tự dispose khi MonoBehaviour inactive. Quên dispose = thread vẫn tick sau khi object đã chết.</li>
+  <li><code>ThreadType.ChangeTimeScale</code> (mặc định) theo <code>Time.timeScale</code> (pause cùng game); <code>IgnoreTimeScale</code> vẫn chạy khi pause.</li>
+</ol>
+
+<h2>API fluent</h2>
+<pre><code>using Game.Runtime;
+
+// Một lần: sau 5s gọi OnDone đúng 1 lần (tự dừng). Có thể tick UI mỗi frame.
+_thread = _thread.Timer(5f, "countdown")
+    .AddTo(this)
+    .SubscribePerFrame(UpdateTimeText)   // mỗi frame khi đang chạy
+    .Subscribe(OnDone)                   // 1 lần, khi đạt 5s
+    .Start();
+
+// Lặp: cứ 1s gọi OnTick, loop đến khi dừng.
+_thread = _thread.Interval(1f, "spawn")
+    .AddTo(this)
+    .Subscribe(OnTick)
+    .Start();</code></pre>
+<p>Thành viên hay dùng: <code>CooldownCurrent.Value</code> / <code>CooldownMax.Value</code> (đã trôi / tổng, <code>ObservableFloat</code>), <code>GetTimeRemaining()</code>, <code>IsRunning()</code>, <code>Restart()</code>, <code>Stop()</code>, <code>Dispose()</code>.</p>
+
+<h2>Thanh progress chạy theo thời gian — dùng Timer + SubscribePerFrame (mượt)</h2>
+<p>Thanh fill liên tục suốt 1 khoảng thời gian thực ra là <strong>đếm ngược 1 lần</strong> mà ta đọc tiến độ mỗi frame → dùng <strong><code>Timer(duration)</code> + <code>SubscribePerFrame</code></strong>, <span class="bad">KHÔNG</span> dùng <code>Interval</code>. <code>Interval</code> chỉ fire tối đa 1 lần/frame và reset mỗi tick → thanh nhảy bậc, giật. Đọc tỉ lệ <code>CooldownCurrent / CooldownMax</code> mỗi frame để fill mượt theo framerate:</p>
+<pre><code>public void PlayProgress(float duration, int tickCount)
+{
+    _tickCount = tickCount;            // &lt;= 0: mượt liên tục; &gt; 0: lượng tử hoá N nấc
+    DisposeThread();
+    slider.minValue = 0f; slider.maxValue = 1f; slider.value = 0f;
+
+    _thread = _thread.Timer(duration, "progress")
+        .AddTo(this)
+        .SubscribePerFrame(OnFrame)   // mỗi frame -> mượt
+        .Subscribe(OnDone)            // 1 lần, tại 100%
+        .Start();
+}
+
+private void OnFrame()
+{
+    if (_thread == null) return;
+    float max = _thread.CooldownMax.Value;
+    float p = max &gt; 0f ? Mathf.Clamp01(_thread.CooldownCurrent.Value / max) : 0f;
+    slider.value = _tickCount &gt; 0 ? Mathf.Round(p * _tickCount) / _tickCount : p;
+}
+
+private void OnDone()     =&gt; slider.value = 1f;   // radial: image.fillAmount = 1f;
+private void OnDisable()  =&gt; DisposeThread();
+private void OnDestroy()  =&gt; DisposeThread();
+private void DisposeThread()
+{
+    if (_thread != null) { _thread.Dispose(); _thread = null; }
+}</code></pre>
+<div class="warn">Chỉ dùng <code>Interval</code> cho sự kiện lặp rời rạc thật sự ("spawn mỗi 2s"), không dùng cho thanh fill mượt — <code>Interval</code> bị giới hạn 1 fire/frame nên không thể mượt hơn per-frame.</div>
+
+<h2>Bẫy dispose / loop</h2>
+<ul>
+  <li><strong>Dispose từ trong callback:</strong> <code>Subscribe</code> bọc callback thành <code>Stop()</code> rồi code của bạn; <code>Interval</code> sau đó <code>Restart()</code>. Để kết thúc loop <code>Interval</code> từ trong tick: set <code>CallBackForLoop = null</code> (huỷ restart) và <code>Stop()</code> — <span class="bad">đừng</span> <code>Dispose()</code> giữa callback, vì <code>Restart()</code> đang chờ sẽ chạy trên thread đã dispose.</li>
+  <li><code>Timer</code> một lần tự dừng khi hết giờ nên không cần xử lý huỷ loop.</li>
+</ul>
+
+<h2>Tham chiếu thực tế</h2>
+<ul>
+  <li>Một lần: <code>Assets/_Project/Game/Core/Launcher/Loading/PopupPolicy.cs</code> — <code>Timer(5).SubscribePerFrame(...).Subscribe(...).Start()</code>.</li>
+  <li>Progress VÒNG TRÒN, chạy lại mỗi món: <code>Assets/_Project/Game/Gameplay/Utils&amp;Manager/Restaurant/KitchenCookWidget.cs</code> — <code>Timer(dishDuration)</code> + <code>SubscribePerFrame</code> lái <code>Image.fillAmount</code> của ring Radial360; bên gọi (<code>KitchenCookingDisplay</code>) khởi động lại cho từng món trong order.</li>
+</ul>
+</body>
+</html>

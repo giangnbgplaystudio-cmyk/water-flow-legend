@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skill: unity-to-figma — Đẩy màn UI Unity lên Figma</title>
+<style>
+  body { font-family: 'Segoe UI', system-ui, sans-serif; max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; color: #2d3142; background: #fafbfc; line-height: 1.65; }
+  h1 { font-size: 1.6em; border-bottom: 3px solid #34a866; padding-bottom: 8px; }
+  h2 { font-size: 1.25em; margin-top: 1.8em; color: #14502c; }
+  code { background: #eef1f8; padding: 2px 6px; border-radius: 4px; font-size: 0.92em; }
+  pre { background: #1e2433; color: #e8ecf5; padding: 14px 16px; border-radius: 8px; overflow-x: auto; font-size: 0.9em; line-height: 1.5; }
+  pre code { background: none; padding: 0; color: inherit; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 0.93em; }
+  th, td { border: 1px solid #d8dde8; padding: 6px 9px; text-align: left; vertical-align: top; }
+  th { background: #eef1f8; }
+  .badge { display: inline-block; background: #34a866; color: #fff; border-radius: 12px; padding: 2px 12px; font-size: 0.8em; margin-bottom: 4px; }
+  .rule { background: #e8f6ee; border-left: 4px solid #34a866; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  .warn { background: #fdf0ee; border-left: 4px solid #c0392b; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  ol li, ul li { margin: 5px 0; }
+</style>
+</head>
+<body>
+<span class="badge">Skill: unity-to-figma (u2f)</span>
+<h1>Đẩy màn UI Unity lên Figma thành layer sửa được</h1>
+<p><strong>Dùng khi nào:</strong> "import / đẩy / chụp màn Unity lên Figma", "cập nhật frame Figma theo Unity", "dựng lại màn X trên Figma", "gắn component cho màn", "so Figma với Unity", chụp live Play mode, đẩy cả loạt màn bằng <code>use_figma</code>.</p>
+<p>Mỗi màn Unity thành 1 frame: ảnh từ sprite gốc (cắt atlas, tô màu, 9-slice thật), chữ là TEXT thật, effect gốc Figma, cụm lặp thành instance component. Mọi bước là script có sẵn — <strong>gọi script, đừng viết lại</strong>. Gặp lệch / lỗi mới thì đọc <code>references/traps.md</code> trước.</p>
+
+<div class="warn"><strong>Live Play mode là đường chính, prefab là dự phòng.</strong> Export prefab ở Edit mode thường trống dữ liệu, layout vỡ → user thường từ chối. Dựng từ bản ĐANG CHẠY (props thật) mới đạt. Chỉ dùng prefab cho màn không mở được bằng code, và báo user rõ màn nào là bản prefab.</div>
+
+<h2>Thư mục</h2>
+<ul>
+  <li><strong>Skill:</strong> <code>scripts/</code> (u2f.mjs + code dùng chung), <code>scripts/unity/</code> (C# chạy trong Editor, exporter <code>unity_export.cs</code>), <code>scripts/batch/</code> (lô live → <code>use_figma</code>: <code>live_specs.py</code>, <code>builder.js</code>, <code>post_live.py</code>), <code>references/</code>, <code>templates/</code> (mẫu cấu hình + driver mở màn mẫu: <code>open_capture.sample.cs</code>, <code>open_driver.sample.cs</code>).</li>
+  <li><strong>Data project</strong> (ngoài repo game, cwd của mọi lệnh): <code>u2f.config.json</code>, <code>layout.json</code>, <code>specs/</code>, <code>adapter/</code>, <code>out/</code>. Vd <code>&lt;data-dir&gt;</code> = <code>&lt;project&gt;-figma-export</code>.</li>
+</ul>
+
+<h2>Trước khi chạy (mỗi phiên)</h2>
+<ol>
+  <li><code>U2F doctor</code> — node, python+PIL+numpy, bridge, đúng file Figma. Bridge lỗi → người dùng mở plugin <strong>Figma bridge</strong> trong Figma desktop, tab MCP, bấm kết nối.</li>
+  <li>Unity: <code>unity_list_instances</code> + <code>unity_editor_state</code> (đang Play không, scene nào).</li>
+  <li>File Figma mới: <code>U2F pages</code> → <code>U2F make --base</code> → <code>U2F make --for &lt;key…&gt;</code>.</li>
+</ol>
+
+<h2>Quy trình 1 màn (key = <code>&lt;tên prefab&gt;@&lt;id&gt;</code>)</h2>
+<ol>
+  <li><strong>Chỗ đặt:</strong> <code>U2F place &lt;key&gt; [cờ]</code> ghi <code>layout.json</code> (page, section, ô lưới, cách lấy dữ liệu).</li>
+  <li><strong>Lấy dữ liệu Unity:</strong> <code>U2F unity &lt;việc&gt;</code> in đoạn C# → dán nguyên vào <code>unity_execute_code</code>. Vào Play = domain reload → nạp exporter rồi driver <em>sau</em> khi Play bắt đầu.
+    <table>
+      <tr><th>Việc</th><th>Khi nào</th><th>Play</th></tr>
+      <tr><td><code>open</code></td><td><strong>Mặc định</strong>: driver adapter mở màn bằng code với props thật (mẫu <code>templates/open_driver.sample.cs</code>). Bất đồng bộ, xong khi <code>out/u2f/open_log.txt</code> có <code>DONE</code>.</td><td>có</td></tr>
+      <tr><td><code>harness</code></td><td>cần dữ liệu không có trong save (dữ liệu mẫu)</td><td>có</td></tr>
+      <tr><td><code>watch</code></td><td>trạng thái khó dựng (trận, boss) — người dùng chơi tới đó, watcher tự chụp</td><td>có</td></tr>
+      <tr><td><code>export</code></td><td><strong>Dự phòng</strong>: màn không mở được bằng code</td><td>không</td></tr>
+      <tr><td><code>rm2d</code></td><td>gom softness RectMask2D (1 lần / khi prefab đổi)</td><td>không</td></tr>
+    </table>
+  </li>
+  <li><strong>Dựng + component + so + nghiệm thu:</strong> <code>U2F run &lt;key…&gt;</code> — dựng lại tại chỗ khi dữ liệu đổi (giữ id frame), gắn component, khớp chữ, đặt tên layer, so ảnh, nghiệm thu. Frame bị sửa ngoài u2f → giữ nguyên, chỉ dựng đè khi <code>--force</code> (hỏi user trước).</li>
+  <li><strong>Báo cáo:</strong> <code>U2F report</code> → <code>out/u2f/report.md</code>.</li>
+</ol>
+<div class="rule"><strong>Bắt buộc:</strong> cụm lặp ≥ 2 lần (hàng list, thẻ, ô) phải thành component (<code>U2F discover</code> → <code>--spec</code> → <code>make</code>). Tên layer / component PascalCase nối <code>-</code>, không <code>_</code>. Sau mỗi lô ghi, kiểm đồng bộ server bằng <code>get_metadata</code> node vừa tạo — không thấy thì DỪNG ghi.</div>
+
+<h2>Đẩy cả loạt không qua bridge (lô <code>use_figma</code>)</h2>
+<ol>
+  <li><strong>Chụp live:</strong> vào Play, chờ Home; nạp exporter rồi driver. Driver có bảng <code>tên prefab → lambda</code> mở màn bằng <code>UILoader.ShowWindow/ShowScreen</code> + props dựng từ service; <code>FindLive</code> tìm <code>name</code> / <code>name(Clone)</code> có cha <code>*_layer</code> hoặc có Canvas; mỗi màn: mở → chờ 3 s → ghi <code>open_one.txt</code> <code>&lt;prefab&gt;|id=live|live=&lt;đường dẫn&gt;</code> → export → log → <code>CloseAll</code> → chờ 1 s. Danh sách: <code>out/u2f/open_req.txt</code>.</li>
+  <li><strong>JSON → lô:</strong> <code>py -3 &lt;skill&gt;/scripts/batch/live_specs.py</code> → <code>batches/bN.json</code> (≤ 23k ký tự/lô vì <code>use_figma</code> giới hạn 50k), <code>need_sz.json</code> (ảnh còn phải upload).</li>
+  <li><strong>Upload ảnh:</strong> <code>upload_assets</code> lấy token → <code>post_live.py &lt;offset&gt; &lt;tok…&gt;</code> → đưa ảnh vào frame giữ ảnh <code>Tmp-ScreenImages</code> (tên node = tên ảnh), ghi <code>uploaded.json</code>.</li>
+  <li><strong>Dựng:</strong> mỗi lô gọi <code>use_figma</code> với code = <code>const D=&lt;bN.json&gt;;</code> + <code>scripts/batch/builder.js</code> (sửa <code>PAGE</code>, <code>HOLDER</code>, <code>GRID</code>, font ở đầu file). <code>miss</code> phải rỗng. Chạy lại an toàn — frame trùng tên bị xoá trước. <strong>Giữ</strong> <code>Tmp-ScreenImages</code>: dựng lại cần imageHash của nó.</li>
+</ol>
+<p>Khoá spec gọn: <code>t</code> chữ · <code>s9</code> 9-slice · <code>t9</code> tiled có viền · <code>ti</code> tiled · <code>cp</code> instance component · <code>i</code> ảnh · <code>fl</code> màu đặc · <code>io</code> opacity ảnh · <code>a</code> alpha CanvasGroup · <code>r</code> xoay · <code>k</code> clip. Chi tiết: <code>references/live_batch.md</code>.</p>
+
+<h2>Luật dựng đã trả giá</h2>
+<ul>
+  <li><strong>9-slice phải là 9-slice thật</strong>, không bake PNG: 9 rect cùng 1 imageHash, <code>scaleMode:'CROP'</code> + imageTransform = vùng con, constraints MIN/STRETCH/MAX; <code>fillCenter</code> tắt thì bỏ ô giữa.</li>
+  <li><strong>Tiled</strong> = fill <code>TILE</code>, <code>scalingFactor = tile_w / img_w</code>. Tiled có viền sprite → 9 mảnh: góc CROP, cạnh + giữa TILE (không thì nền popup viền vỏ sò ra hoạ tiết hình thoi; user yêu cầu tile).</li>
+  <li><strong>Màu u2f không có <code>#</code></strong> → chuẩn hoá bằng <code>hx()</code>, nếu không alpha đọc sai (opacity 0.059).</li>
+  <li><strong>Viền chữ</strong>: OUTSIDE <code>strokeWeight = 1.2*w</code> (đo render Unity 2026-10-09: Outline8 d=3 ≈ viền đều 3,7 px; bản cũ <code>2*w</code> dày ~60 %, chữ bít nét); viền bán trong suốt tăng opacity <code>1-(1-a)^3</code>.</li><li><strong>Màn Figma quản lý</strong>: mapping <code>AI/FigmaUI/figma_mapping.json</code> — <code>owner: figma</code> thì builder bỏ qua và báo xung đột; màn unity được dựng lại đúng frame cũ (theo id).</li>
+  <li><strong>Chữ 1 dòng</strong> (<code>lc == 1</code>): auto-width <code>WIDTH_AND_HEIGHT</code> rồi căn lại trong hộp — không thì Figma bẻ dòng ("Phần thưởng").</li>
+  <li><strong>Instance comp_map</strong> nhỏ hơn tổng viền component: <code>resize(target/s)</code> rồi <code>rescale(s)</code>.</li>
+  <li><strong>Chụp sau fade-in</strong>: DesignRating từng chụp ở alpha 0.09 → chờ lâu hơn hoặc bỏ <code>a</code> gốc.</li>
+  <li><strong>9-slice ô giữa rộng 0</strong> (viền trái + phải = cả ảnh): cắt dải 1 px tại đường viền rồi kéo, không bỏ ô — nếu bỏ chỉ còn 4 góc.</li>
+  <li><strong>Mask <code>showMaskGraphic=false</code></strong> (u2f <code>mask: 0</code>): không vẽ ảnh của node đó — nếu vẽ thanh tiến độ luôn đầy.</li>
+  <li><strong>Sprite clone từ SpriteAtlas lúc chạy</strong> không có asset path: exporter tìm sprite gốc theo tên, trùng tên thì cắt <code>textureRect</code> — nếu cắt <code>rect</code> mọi icon thành 1 ảnh. Sprite trong file <code>.psd</code> (PSD Importer): texture là sub-asset, phải quét <code>LoadAllAssetsAtPath</code>. Soát: nhiều tên sprite chung 1 <code>sha</code> = lỗi.</li>
+  <li><strong>Màu ColorTint của Button/Toggle</strong> nằm ở <code>CanvasRenderer</code>: exporter nhân <code>GetColor()</code> vào màu graphic.</li>
+</ul>
+
+<h2>Bẫy Unity khi chụp live</h2>
+<ul>
+  <li><strong>Nhiều trạng thái 1 màn</strong> (tab Shop…): dòng yêu cầu <code>&lt;prefab&gt;#&lt;id&gt;</code> + <code>after[...]</code> trong driver chọn tab → key <code>&lt;prefab&gt;@&lt;id&gt;</code>; <code>screens.txt</code> ghi <code>&lt;prefab path&gt;#&lt;id&gt;</code> → frame <code>Screen-&lt;Name&gt;-&lt;Id&gt;</code>.</li>
+  <li><code>.Forget()</code> của UniTask không compile trong execute_code → <code>Cysharp.Threading.Tasks.UniTaskExtensions.Forget(task)</code>.</li>
+  <li>Màn mà <code>ShowWindow</code> từ driver không sinh instance → open_log ghi <code>PREFAB</code>, dùng bản prefab. Màn không có controller → chỉ prefab.</li>
+  <li>Exporter: nhánh Coffee <code>UIShadow</code> (Outline → viền chữ, Shadow → bóng); tiled có viền ghi <code>b</code> + <code>bi</code>; bỏ <code>camera.targetTexture</code> trước khi release RT (hết lỗi console "Releasing render texture…").</li>
+</ul>
+
+<h2>Xử lý lỗi nhanh</h2>
+<table>
+  <tr><th>Thấy</th><th>Làm</th></tr>
+  <tr><td><code>doctor</code>: bridge lỗi</td><td>người dùng kết nối plugin Figma bridge đúng file</td></tr>
+  <tr><td><code>exporter chưa nạp</code></td><td>vừa vào / thoát Play → nạp lại exporter rồi driver</td></tr>
+  <tr><td>open_log chưa <code>DONE</code> sau 60 s</td><td>xem <code>open_log.txt</code> (ERR / FAIL)</td></tr>
+  <tr><td>lô <code>use_figma</code>: <code>miss</code> không rỗng / ảnh hồng</td><td>ảnh chưa vào <code>Tmp-ScreenImages</code> hoặc id component sai → sửa rồi chạy lại lô</td></tr>
+  <tr><td>lệch % cao</td><td>mở <code>out/cmp/&lt;key&gt;.jpg</code>, tra <code>references/traps.md</code></td></tr>
+</table>
+
+<h2>Luật</h2>
+<ul>
+  <li>Không sửa repo game, không Save asset / save người chơi. C# của skill chỉ đọc.</li>
+  <li>Ghi Figma chỉ qua script: bridge (<code>U2F</code>) hoặc <code>builder.js</code> qua <code>use_figma</code> — không viết code <code>use_figma</code> tay để ghi hàng loạt. Export và mọi bước Unity tuần tự.</li>
+  <li>Dữ liệu mẫu, bản prefab và phần chưa hỗ trợ phải báo rõ cho user. Kiểm theo màn (ảnh + %).</li>
+</ul>
+<p>Chi tiết: <code>references/workflow.md</code> · <code>references/components.md</code> · <code>references/traps.md</code> · <code>references/adapter.md</code> · <code>references/live_batch.md</code>.</p>
+</body>
+</html>

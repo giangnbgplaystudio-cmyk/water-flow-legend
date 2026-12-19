@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skill: discord-build-bot — Gõ /build trên Discord, máy build tự chạy</title>
+<style>
+  body { font-family: 'Segoe UI', system-ui, sans-serif; max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; color: #2d3142; background: #fafbfc; line-height: 1.65; }
+  h1 { font-size: 1.6em; border-bottom: 3px solid #34a866; padding-bottom: 8px; }
+  h2 { font-size: 1.25em; margin-top: 1.8em; color: #14502c; }
+  code { background: #eef1f8; padding: 2px 6px; border-radius: 4px; font-size: 0.92em; }
+  pre { background: #1e2433; color: #e8ecf5; padding: 14px 16px; border-radius: 8px; overflow-x: auto; font-size: 0.9em; line-height: 1.5; }
+  pre code { background: none; padding: 0; color: inherit; }
+  .badge { display: inline-block; background: #34a866; color: #fff; border-radius: 12px; padding: 2px 12px; font-size: 0.8em; margin-bottom: 4px; }
+  .rule { background: #e8f6ee; border-left: 4px solid #34a866; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  .warn { background: #fdf2e3; border-left: 4px solid #e08a2b; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  ol li, ul li { margin: 5px 0; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+  th, td { border: 1px solid #d4dae6; padding: 8px 10px; text-align: left; font-size: 0.94em; }
+  th { background: #e8f6ee; }
+</style>
+</head>
+<body>
+<span class="badge">Skill: discord-build-bot</span>
+<h1>Gõ <code>/build</code> trên Discord — máy build tự chạy fastlane</h1>
+<p><strong>Dùng khi nào:</strong> "build từ Discord", slash command build, bot không phản hồi. <strong>KHÔNG</strong> cover pipeline build (→ <code>setup-auto-build</code>) hay webhook báo kết quả (→ <code>DISCORD_WEBHOOK_URL</code> trong setup-auto-build).</p>
+
+<div class="rule">Bot Node.js (discord.js) chạy <strong>trên máy build</strong>, nghe lệnh qua Discord gateway (không cần mở port). <code>/build</code> spawn lane fastlane; build xong báo bằng <code>channel.send</code> vì token của interaction <strong>hết hạn sau 15 phút</strong> mà build Unity mất 30–60+.</div>
+
+<h2>Lệnh</h2>
+<table>
+  <tr><th>Lệnh</th><th>Tác dụng</th></tr>
+  <tr><td><code>/build platform:(android|ios) target:(firebase|store) [version] [version_code] [notes] [force]</code></td><td><code>firebase</code> → lane <code>beta</code> (APK → App Distribution); <code>store</code> → lane <code>release</code> (AAB → Play). iOS trả lời "cần Mac" tới khi có iOS runner.</td></tr>
+  <tr><td><code>/build-status</code></td><td>Build đang chạy (gì, từ lúc nào, log ở đâu) hoặc "rảnh".</td></tr>
+</table>
+<p>Guard: mỗi lúc 1 build (lock trong RAM); từ chối khi Unity Editor đang mở trên máy (batchmode sẽ fail) trừ khi <code>force:True</code>.</p>
+
+<h2>Setup 1 lần</h2>
+<ol>
+  <li><strong>Developer Portal</strong> (discord.com/developers) → New Application → copy <strong>Application ID</strong>; tab Bot → Reset Token → copy <strong>token</strong>. Không cần privileged intent.</li>
+  <li><strong>Mời bot vào server:</strong> OAuth2 → URL Generator → scope <code>bot</code> + <code>applications.commands</code>, quyền "Send Messages" → mở URL.</li>
+  <li>Điền vào <code>AutoBuild/fastlane/.env</code>: <code>DISCORD_APP_ID</code>, <code>DISCORD_BOT_TOKEN</code>, <code>DISCORD_GUILD_ID</code> (bật Developer Mode → chuột phải server → Copy ID), tuỳ chọn <code>DISCORD_BUILD_CHANNEL_ID</code> để giới hạn 1 channel.</li>
+  <li><code>cd AutoBuild/DiscordBot &amp;&amp; npm install &amp;&amp; npm run register</code> (lệnh guild hiện ngay) → chạy <code>bot.cmd</code>.</li>
+  <li>Chạy thường trực: bỏ shortcut <code>bot.cmd</code> vào <code>shell:startup</code>.</li>
+</ol>
+
+<h2>Bẫy (gotchas)</h2>
+<div class="warn"><strong>Đừng bao giờ reply interaction quá 15 phút tuổi</strong> — token chết; dùng <code>channel.send</code> (bot đã làm đúng, sửa bot thì giữ nguyên rule này).</div>
+<ul>
+  <li>Bot spawn <code>bundle exec fastlane</code> theo PATH của máy — Ruby cài theo user thì <code>bot.cmd</code> tự prepend thư mục bin của Ruby khi thiếu <code>bundle</code>.</li>
+  <li>Slash command không hiện → đăng ký sai guild id hoặc lỡ đăng ký global (delay tới 1h); chạy lại <code>npm run register</code>.</li>
+  <li>Token bot = toàn quyền bot — chỉ nằm trong <code>.env</code> (git-ignore); lộ thì Reset Token trong portal.</li>
+  <li>Chi tiết ✅/❌ do webhook của pipeline báo; message của bot chỉ là "bắt đầu/xong". Cấu hình CẢ HAI.</li>
+  <li><code>/build target:store</code> vẫn cần credential store sống (xem <code>upload-google-play</code>) — bot không lách được account Play chết.</li>
+</ul>
+
+<h2>Cấu hình theo project</h2>
+<p>Điền cho project hiện tại (lấy từ <code>.env</code> / <code>fastlane/.env.default</code> / tài liệu project) hoặc hỏi user. Không ghi secret (mật khẩu, nội dung key) vào skill.</p>
+<ul>
+  <li><strong>Bot folder</strong>: <code>&lt;project&gt;/AutoBuild/DiscordBot/</code> (<code>start-bot.cmd</code> / <code>stop-bot.cmd</code>)</li>
+  <li><strong>Bot identity</strong>: <code>&lt;bot-name&gt;</code> (app id <code>&lt;app-id&gt;</code>), guild <code>&lt;guild-id&gt;</code>, admin role <code>&lt;role-id&gt;</code></li>
+  <li><strong>Projects registered</strong>: <code>&lt;PROJECT_KEY&gt;</code> → <code>&lt;project-path&gt;</code></li>
+  <li><strong>Ruby bin fallback</strong>: <code>&lt;ruby-bin-path&gt;</code></li>
+  <li><strong>Claude CLI</strong>: <code>&lt;claude-cli-path&gt;</code>; verify <code>claude -p</code> runs headless (exit 0)</li>
+  <li><strong>Intent</strong>: MESSAGE CONTENT <code>&lt;enabled | disabled&gt;</code> — without it <code>/ask</code> works but @mention does not</li>
+  <li><strong>Admins</strong>: <code>&lt;admin-user-ids&gt;</code> — permission mode <code>&lt;mode&gt;</code></li>
+  <li><strong>Team doc</strong>: <code>&lt;path to team build guide&gt;</code></li>
+</ul>
+</body>
+</html>

@@ -1,0 +1,166 @@
+{
+ "slope": 0.55,
+ "slope_max": 0.45,
+ "height_blur": 1.0,
+ "old_grow": 1.2,
+ "old_dark": 0.86,
+ "zones": [
+  {
+   "name": "petal",
+   "match_lo": [
+    230,
+    100,
+    140
+   ],
+   "match_hi": [
+    255,
+    170,
+    210
+   ],
+   "target": [
+    255,
+    132,
+    171
+   ],
+   "flatten": 60,
+   "flatten_keep": 0.25,
+   "old_grow": 2.5,
+   "old_dark": 0.9,
+   "pore_sat": 1.25,
+   "pore_dark": 0.86,
+   "pores": [
+    {
+     "r": [
+      0.09,
+      0.12
+     ],
+     "density": 2.2,
+     "depth": 0.5,
+     "profile": 2,
+     "tint": 1,
+     "tint_gamma": 0.05,
+     "blue": true,
+     "min_gap": 0.3,
+     "margin": 1.05,
+     "irregular": 0,
+     "aspect": 1.05
+    },
+    {
+     "r": [
+      0.04,
+      0.06
+     ],
+     "density": 4.4,
+     "depth": 0.5,
+     "profile": 2,
+     "tint": 1,
+     "tint_gamma": 0.05,
+     "blue": true,
+     "min_gap": 0.15,
+     "margin": 1.1,
+     "irregular": 0,
+     "aspect": 1.05
+    },
+    {
+     "r": [
+      0.012,
+      0.022
+     ],
+     "density": 6.5,
+     "depth": 0.5,
+     "profile": 2,
+     "tint": 1,
+     "tint_gamma": 0.05,
+     "blue": true,
+     "min_gap": 0.08,
+     "margin": 1.2,
+     "irregular": 0,
+     "aspect": 1.0
+    }
+   ]
+  },
+  {
+   "name": "centre",
+   "match_lo": [
+    220,
+    160,
+    0
+   ],
+   "match_hi": [
+    255,
+    240,
+    110
+   ],
+   "target": [
+    255,
+    200,
+    30
+   ],
+   "flatten": 60,
+   "flatten_keep": 0.25,
+   "old_grow": 2.5,
+   "old_dark": 0.9,
+   "pore_sat": 1.3,
+   "pore_dark": 0.85,
+   "pores": [
+    {
+     "r": [
+      0.04,
+      0.06
+     ],
+     "density": 4.4,
+     "depth": 0.5,
+     "profile": 2,
+     "tint": 1,
+     "tint_gamma": 0.05,
+     "blue": true,
+     "min_gap": 0.15,
+     "margin": 1.1,
+     "irregular": 0,
+     "aspect": 1.05
+    },
+    {
+     "r": [
+      0.012,
+      0.022
+     ],
+     "density": 6.5,
+     "depth": 0.5,
+     "profile": 2,
+     "tint": 1,
+     "tint_gamma": 0.05,
+     "blue": true,
+     "min_gap": 0.08,
+     "margin": 1.2,
+     "irregular": 0,
+     "aspect": 1.0
+    }
+   ]
+  },
+  {
+   "name": "side",
+   "match_lo": [
+    200,
+    50,
+    90
+   ],
+   "match_hi": [
+    255,
+    110,
+    160
+   ],
+   "target": [
+    247,
+    85,
+    129
+   ],
+   "flatten": 20,
+   "flatten_keep": 0.25,
+   "old_grow": 2.5,
+   "old_dark": 0.9,
+   "pore_sat": 1,
+   "pore_dark": 1
+  }
+ ],
+ "lum_recolor": true
+}

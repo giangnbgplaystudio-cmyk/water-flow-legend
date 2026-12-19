@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skill: tripo-gen — Gen model 3D bằng Tripo từ ảnh ref</title>
+<style>
+  body { font-family: 'Segoe UI', system-ui, sans-serif; max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; color: #2d3142; background: #fafbfc; line-height: 1.65; }
+  h1 { font-size: 1.6em; border-bottom: 3px solid #e8a317; padding-bottom: 8px; }
+  h2 { font-size: 1.25em; margin-top: 1.8em; color: #7a5200; }
+  code { background: #eef1f8; padding: 2px 6px; border-radius: 4px; font-size: 0.92em; }
+  pre { background: #1e2433; color: #e8ecf5; padding: 14px 16px; border-radius: 8px; overflow-x: auto; font-size: 0.9em; line-height: 1.5; }
+  pre code { background: none; padding: 0; color: inherit; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+  th, td { border: 1px solid #d9dde6; padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: #fff4dc; }
+  .warn { background: #fdf0ee; border-left: 4px solid #c0392b; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  ol li, ul li { margin: 5px 0; }
+</style>
+</head>
+<body>
+<h1>tripo-gen — Gen model 3D bằng Tripo từ ảnh ref, đúng quy trình</h1>
+
+<p>Kết quả: <code>.claude/skills/fruit-models/views/&lt;item&gt;/tripo.glb</code>, cùng thư mục với <code>ref.png</code>, sheet turnaround và các view đã cắt. Skill <a href="../fruit-models/SKILL.vi.html">fruit-models</a> đọc thư mục này từ bước 3 trở đi.</p>
+
+<div class="warn"><b>Luật duy nhất: không bao giờ gen Tripo thẳng từ ảnh ref sponge.</b> Ảnh ref đầy lỗ sponge, Tripo (Ultra Mesh) nặn luôn lỗ thành vết lõm, sần trên mesh, và chỉ thấy một mặt nên tự bịa mặt sau. Luôn đi: ref → turnaround đất sét trơn trên ChatGPT → user duyệt → Tripo multi-view. (User, 2026-12-09: 2 lần gen thẳng dứa và thanh long đã bị huỷ vì lỗi này.)</div>
+
+<h2>Các bước</h2>
+<ol>
+  <li><b>Đưa ref vào thư mục views.</b> Chép ảnh vào <code>views/&lt;item&gt;/ref.png</code>. Ảnh phải là RGBA, nền trong suốt. Đo khung thân và khung lá theo alpha và hue (xanh lá: hue OpenCV 30–75) để lấy số cho phần shape lock: tỉ lệ rộng/cao của thân, chiều cao lá so với thân.</li>
+  <li><b>Gen turnaround trơn trên ChatGPT</b> qua Claude in Chrome, prompt mẫu ở <a href="../fruit-models/turnaround_prompt.md">turnaround_prompt.md</a>.
+    <ul>
+      <li>Mỗi quả một chat mới. Nhiều quả thì mỗi quả một tab, chạy song song.</li>
+      <li>Đính kèm ảnh ref GỐC bằng <code>file_upload</code> vào input ẩn <b>"Đính kèm ảnh"</b>. Không bấm nút đính kèm, nó mở hộp thoại hệ thống.</li>
+      <li>Gõ prompt thành MỘT đoạn (xuống dòng là gửi luôn), rồi Enter.</li>
+      <li>Prompt phải có: shape lock với số đo thật; "giữ đúng độ nghiêng của ref" nếu ref nghiêng; các chi tiết làm đổi viền (chùm lá, vảy thanh long) ghi rõ là <b>hình khối phải giữ</b>; hoa văn lặp trên vỏ (mắt dứa chéo) thì <b>bỏ ra: "vỏ thân hoàn toàn trơn, không múi, không rãnh"</b>, để sau vẽ bằng normal map + texture (user 2026-12-09: dứa Tripo nặn múi ra 48k tam giác lởm chởm); và dòng <code>Surface: completely SMOOTH matte clay, NO holes, NO pores, NO sponge texture</code>.</li>
+      <li>Chờ ảnh (1–3 phút).</li>
+    </ul></li>
+  <li><b>Recheck shape so với ref, trước khi đưa user xem.</b> Ô FRONT phải đúng shape của ref (user 2026-12-09: "shape phải giống ảnh ref"; dứa lần 1 nhìn qua tưởng ổn nhưng IoU chỉ 0.86: thân bè đáy phẳng, mắt dứa to, lá hẹp nhọn).
+    <ul>
+      <li>Tải sheet về scratchpad (<code>fetch(img.src)</code> → blob → thẻ <code>&lt;a download&gt;</code>, file về <code>~/Downloads</code>, chuyển vào thư mục riêng), cắt bằng <code>turnaround_cut.py</code>, rồi chạy <code>tripo-gen/scripts/shape_check.py &lt;ref.png&gt; &lt;front.png&gt; &lt;shape.png&gt;</code>.</li>
+      <li>Script đưa front về cùng chiều cao với ref, in <b>IoU viền (đạt khi ≥ 0.90)</b>, tỉ lệ khung, tỉ lệ thân, chiều cao/rộng phần lá, đánh dấu giá trị lệch quá ~6%. Xem thêm <code>shape.png</code> (ref | front | chồng viền: ref xanh, front đỏ) và so bằng mắt: số lá, bản lá và đầu lá tròn hay nhọn, cỡ múi, đường cong đáy, độ nghiêng.</li>
+      <li>IoU dưới 0.90 hoặc thấy khác → chat MỚI, shape lock chặt hơn, ghi số đo từ ref và gọi tên từng chỗ khác ("đáy TRÒN thu hẹp, KHÔNG bè phẳng", "khoảng 7 hàng múi NHỎ", "khoảng 10 lá BẢN RỘNG hình thìa, đầu TRÒN, KHÔNG hẹp, KHÔNG nhọn"), rồi đo lại.</li>
+      <li>Tối đa 3 lần mỗi quả; không lần nào đạt thì dừng, đưa lần tốt nhất kèm số đo và chỗ còn khác (dứa 2026-12-09: v1 0.862, v2 0.856 có số đo, v3 0.872 với "FRONT = chính ảnh ref, xoá lỗ": ChatGPT cứ vẽ lại chùm lá theo kiểu chung). Giữ lại chat của mỗi lần.</li>
+      <li>Đạt thì đưa user xem sheet + <code>shape.png</code> + số đo và <b>dừng: user duyệt hoặc bảo gen lại</b>. Chưa gen Tripo trước khi user duyệt.</li>
+    </ul></li>
+  <li><b>Cắt sheet đã duyệt.</b> Chuyển sheet vào <code>views/&lt;item&gt;/&lt;item&gt;_turnaround.png</code>, chạy <code>turnaround_cut.py</code>, xem <code>cut_check.png</code>: các view trên nền đen, <b>không có viền trắng</b> (viền trắng làm Tripo dựng thêm một lớp vỏ sai).</li>
+  <li><b>Gen multi-view trên Tripo Studio</b> (tốn credit). Model › HD Model, chọn icon <b>multi-view</b>: 4 ô cố định Front / Left / Right / Back (không có top, không có 3/4). Upload <code>front/left/right/back.png</code> bằng <code>file_upload</code>. Không dùng "Batch Images to 3D", nó tạo mỗi ảnh một model.
+    <ul>
+      <li>Cài đặt: Ultra Mesh bật, Texture 4K, Remove Lighting bật, PBR bật, model <b>H3.5</b>; Generate in Parts tắt, 8K tắt.</li>
+      <li>70 credit một model. User đã bảo gen thì gen đúng các model user nêu; gen thêm hay gen lại thì hỏi trước.</li>
+      <li>Nhiều quả: bấm Generate xong thì thay input và bấm tiếp, các job chạy song song (mỗi job là một thẻ có đồng hồ ở cột Assets, khoảng 2–4 phút).</li>
+      <li>Gen nhầm thì dừng được: rê chuột lên thẻ › <b>Cancel</b> › Confirm. Tripo hoàn lại credit.</li>
+    </ul></li>
+  <li><b>Lưu GLB.</b> Mặc định qua Tripo Bridge (addon Blender, cổng 60600, nút "DCC Bridge" trên thanh trên của Studio): gửi model sang Blender rồi chạy <code>tripo_save.py</code> với <code>OUT</code> = đường dẫn <code>tripo.glb</code>. Dự phòng: Download / Export › GLB trên Studio rồi chuyển file vào <code>views/&lt;item&gt;/tripo.glb</code>.</li>
+  <li><b>Dừng và báo cáo.</b> Mỗi quả: sheet đã dùng, tên thẻ trên Tripo, đường dẫn đầy đủ của <code>tripo.glb</code>, số tam giác, ảnh nhìn model trước / cạnh / sau (thân tròn, không vết lõm lỗ, lá dày, viền mặt trước đo lại bằng <code>shape_check.py</code> so với ref), số credit đã tiêu. Rồi dừng cho user kiểm. Dựng sponge từ model này là việc của fruit-models bước 3.</li>
+</ol>
+
+<h2>Lỗi hay gặp</h2>
+<table>
+<tr><th>Triệu chứng</th><th>Nguyên nhân</th><th>Cách sửa</th></tr>
+<tr><td>Mesh Tripo lõm sần khắp nơi</td><td>gen từ ảnh ref có lỗ</td><td>gen turnaround <code>NO pores</code> trước (luật duy nhất)</td></tr>
+<tr><td>Sheet vẽ quả cao, gầy, như thật</td><td>thiếu shape lock</td><td>shape lock có số đo, "NOT a tall realistic &lt;fruit&gt;"</td></tr>
+<tr><td>Sheet nhìn "giống" ref mà IoU dưới 0.90</td><td>ChatGPT vẽ lại chi tiết theo kiểu chung (lá nhọn, múi to, đáy phẳng)</td><td><code>shape_check.py</code>, gọi tên từng chỗ khác trong prompt sau</td></tr>
+<tr><td>Model có lớp vỏ, váy thừa</td><td>view cắt còn viền trắng</td><td>cắt lại, kiểm <code>cut_check.png</code> trên nền đen</td></tr>
+<tr><td>Mặt trước model không trùng ref</td><td>ChatGPT vẽ front đứng thẳng</td><td>bình thường với ref nghiêng; fruit-models sửa bằng <code>source.tilt</code> / <code>yaw</code> + <code>silhouette_fit</code></td></tr>
+<tr><td>Bridge báo cổng đang dùng</td><td>Blender thứ hai giữ cổng 60600</td><td>đóng nó, hoặc Export GLB</td></tr>
+<tr><td>Huỷ xong credit chưa thấy hoàn</td><td>số dư cập nhật chậm</td><td>tải lại Studio trước khi báo</td></tr>
+</table>
+</body>
+</html>

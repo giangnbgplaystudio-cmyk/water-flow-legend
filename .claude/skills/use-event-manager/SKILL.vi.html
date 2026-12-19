@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skill: use-event-manager — Event TigerForge</title>
+<style>
+  body { font-family: 'Segoe UI', system-ui, sans-serif; max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; color: #2d3142; background: #fafbfc; line-height: 1.65; }
+  h1 { font-size: 1.6em; border-bottom: 3px solid #34a866; padding-bottom: 8px; }
+  h2 { font-size: 1.25em; margin-top: 1.8em; color: #14502c; }
+  code { background: #eef1f8; padding: 2px 6px; border-radius: 4px; font-size: 0.92em; }
+  pre { background: #1e2433; color: #e8ecf5; padding: 14px 16px; border-radius: 8px; overflow-x: auto; font-size: 0.9em; line-height: 1.5; }
+  pre code { background: none; padding: 0; color: inherit; }
+  .badge { display: inline-block; background: #34a866; color: #fff; border-radius: 12px; padding: 2px 12px; font-size: 0.8em; margin-bottom: 4px; }
+  .rule { background: #e8f6ee; border-left: 4px solid #34a866; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  .warn { background: #fdf0ee; border-left: 4px solid #c0392b; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  .good { color: #2e8b57; font-weight: 600; }
+  .bad { color: #c0392b; font-weight: 600; }
+  ol li, ul li { margin: 5px 0; }
+</style>
+</head>
+<body>
+<span class="badge">Skill: use-event-manager</span>
+<h1>Event TigerForge — emit, listen, truyền payload</h1>
+<p><strong>Dùng khi nào:</strong> mỗi khi nối event giữa các hệ thống/màn hình/feature (emit, listen, truyền dữ liệu), thêm hằng số tên event mới, chọn chỗ đặt hằng số, hoặc debug event không nổ / listener nhận <code>null</code>.</p>
+
+<p>Giao tiếp giữa các hệ thống đi qua <code>TigerForge.EventManager</code> (<code>Assets/_Project/3rdParty/TigerForge/EasyEventManager/</code>). Event nhận diện bằng <strong>hằng số string</strong> — không bao giờ viết string literal tại chỗ gọi.</p>
+
+<h2>Hằng số tên event đặt ở đâu (quy ước repo này)</h2>
+<p>Hai kiểu, file đều đặt tên <code>{Khu}EventName.cs</code>:</p>
+<ul>
+  <li><strong>Event hệ thống / core / gameplay</strong> → mở rộng partial class chung:
+<pre><code>// vd Game/Systems/SystemEventName.cs, Game/Area/AreaEventName.cs
+public partial class EventName
+{
+    public const string LoadScene = "LoadScene";
+}</code></pre>
+  Gọi bằng <code>EventName.LoadScene</code>. Các phần đang có: System, Screen, Resource, Ads, Localize, Area, Gameplay, Splash.</li>
+  <li><strong>Event riêng của feature</strong> → static class độc lập trong feature:
+<pre><code>// vd Features/Quest/Scripts/Controller/QuestEventName.cs
+public static class QuestEventName
+{
+    public const string QuestUpdated = "QuestUpdated";
+}</code></pre>
+  Chọn kiểu này khi chỉ feature đó và listener của nó quan tâm.</li>
+</ul>
+<div class="rule">Class DTO payload (vd <code>MergeItemMergedData</code>) đặt trong <code>Scripts/Data/</code> của feature theo quy ước dự án — không viết cạnh chỗ khai báo event name.</div>
+
+<h2>Listen / stop — luôn đi theo cặp</h2>
+<pre><code>private void OnEnable()  => EventManager.StartListening(QuestEventName.QuestUpdated, Refresh);
+private void OnDisable() => EventManager.StopListening(QuestEventName.QuestUpdated, Refresh);</code></pre>
+<p>Trong screen controller dùng <code>WillShow</code>/<code>WillHide</code> cũng được — quy tắc: đăng ký ở đâu thì phải hủy đối xứng ở đó, không thì leak listener trên object đã destroy.</p>
+
+<h2>Emit</h2>
+<pre><code>EventManager.EmitEvent(EventName.LoadScene);        // trigger đơn thuần
+EventManager.EmitEvent(EventName.LoadScene, 0.5f);  // delay (giây)</code></pre>
+
+<div class="warn"><strong>⚠️ BẪY SỐ 1 — truyền payload:</strong> <code>EmitEvent</code> có overload <code>(string eventName, object sender)</code>. Truyền payload vào tham số thứ 2 vẫn compile, event vẫn nổ, nhưng <code>GetData</code> ở listener trả về <strong>null</strong> — object đó rơi vào <em>sender</em> chứ không phải <em>data</em>. <strong>Bẫy này từng giết 3 feature trong repo trước khi bị phát hiện.</strong></div>
+<pre><code>EventManager.EmitEvent(QuestEventName.QuestUpdated, payload);     // <span class="bad">❌ payload MẤT (thành sender)</span>
+EventManager.EmitEventData(QuestEventName.QuestUpdated, payload); // <span class="good">✅ payload tới nơi</span></code></pre>
+<div class="rule">Quy tắc: event mang dữ liệu thì chữ tại chỗ gọi phải là <code>EmitEventData</code> (hoặc <code>EmitEventDataGroup</code>). <code>EmitEvent</code> chỉ dành cho trigger không tham số.</div>
+
+<h2>Đọc payload ở listener</h2>
+<pre><code>int category   = EventManager.GetInt(QuestEventName.QuestUpdated);          // default 0
+MyData payload = EventManager.GetData&lt;MyData&gt;(QuestEventName.QuestUpdated); // default null</code></pre>
+<p>Có sẵn: <code>GetData</code>, <code>GetData&lt;T&gt;</code>, <code>GetInt</code>, <code>GetFloat</code>, <code>GetBool</code>, <code>GetString</code>, <code>GetVector2</code>, <code>GetGameObject</code>, <code>GetSender</code> — đều trả default an toàn khi chưa set.</p>
+
+<h2>Nhiều giá trị — DataGroup</h2>
+<pre><code>EventManager.EmitEventDataGroup("MyEvent", value1, value2, value3);
+
+var data = EventManager.GetDataGroup("MyEvent");
+int a     = data[0].ToInt();
+string b  = data[1].ToString();
+MyClass c = data[2].ToData&lt;MyClass&gt;();</code></pre>
+<p>Nếu các giá trị luôn đi cùng nhau → ưu tiên DTO nhỏ + <code>EmitEventData</code>: có type, grep được, DTO nằm trong <code>Scripts/Data/</code>.</p>
+
+<h2>Nghe hàng loạt — EventsGroup</h2>
+<pre><code>private readonly EventsGroup _events = new EventsGroup();
+
+private void OnEnable()
+{
+    _events.Add(QuestEventName.QuestUpdated, OnQuestUpdated);
+    _events.Add(EventName.AreaUnlocked, OnAreaUnlocked);
+    _events.StartListening();
+}
+private void OnDisable() => _events.StopListening();</code></pre>
+
+<h2>Tiện ích</h2>
+<pre><code>EventManager.EventExists("MyEvent");     // có listener nào chưa?
+EventManager.PauseListening("MyEvent");  // tắt tiếng, không hủy đăng ký
+EventManager.RestartListening("MyEvent");
+EventManager.Dispose("MyEvent");         // xoá data đã lưu (listener giữ nguyên)</code></pre>
+
+<h2>Checklist bẫy</h2>
+<ul>
+  <li>⚠️ <code>EmitEvent(name, payload)</code> = mất payload — dùng <code>EmitEventData</code>.</li>
+  <li><strong>Emit trước khi listener đăng ký</strong> = mất luôn (không có queue). Feature "không phản ứng gì" → kiểm tra thứ tự đăng ký trước (vd listener nằm trong scene chưa load).</li>
+  <li><strong>Hằng số không ai emit</strong> = listener câm lặng không báo lỗi (repo từng dính: <code>AreaUnlocked</code> có listener mà không ai bắn → 27 quest đứng im). Thêm listener cho hằng số có sẵn thì grep xem có ít nhất 1 chỗ <code>Emit</code> nó chưa.</li>
+  <li><strong>Cấm vòng lặp event</strong> — handler của A emit B, handler của B lại emit A là treo game.</li>
+  <li>Hằng số mới đặt đúng nhà (partial <code>EventName</code> vs <code>{Feature}EventName</code>) — không inline string.</li>
+</ul>
+</body>
+</html>

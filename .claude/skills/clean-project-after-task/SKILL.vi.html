@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skill: clean-project-after-task — Dọn project sau mỗi task</title>
+<style>
+  body { font-family: 'Segoe UI', system-ui, sans-serif; max-width: 960px; margin: 0 auto; padding: 24px 20px 60px; color: #2d3142; background: #fafbfc; line-height: 1.65; }
+  h1 { font-size: 1.6em; border-bottom: 3px solid #16a085; padding-bottom: 8px; }
+  h2 { font-size: 1.25em; margin-top: 1.8em; color: #0e6655; }
+  h3 { font-size: 1.05em; margin-top: 1.4em; color: #0e6655; }
+  code { background: #eef1f8; padding: 2px 6px; border-radius: 4px; font-size: 0.92em; }
+  .badge { display: inline-block; background: #16a085; color: #fff; border-radius: 12px; padding: 2px 12px; font-size: 0.8em; margin-bottom: 4px; }
+  .rule { background: #e8f6f3; border-left: 4px solid #16a085; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  .warn { background: #fdecea; border-left: 4px solid #e74c3c; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 0.93em; }
+  th, td { border: 1px solid #d8dce6; padding: 7px 10px; text-align: left; vertical-align: top; }
+  th { background: #dff3ee; }
+  ol li, ul li { margin: 5px 0; }
+</style>
+</head>
+<body>
+<span class="badge">Skill: clean-project-after-task</span>
+<h1>Dọn project sau task — không để lại gì ngoài kết quả</h1>
+<p>Task nào mang asset hay code vào project cũng để lại rác: folder staging nơi export của artist được thả vào, asset bị thay thế, file demo đi kèm, clip nháp để test script, hàm mất caller. Để yên thì chúng vẫn compile, import, pack vào atlas và làm rối người đọc sau. Skill này là bước đóng: <strong>liệt kê → chứng minh không còn tham chiếu → xoá qua engine → kiểm chứng</strong>.</p>
+
+<h2>Dependencies</h2>
+<ul>
+<li>Unity Editor mở + Unity MCP (<code>unity_execute_code</code>, <code>unity_get_compilation_errors</code>, <code>unity_play_mode</code>) — xoá qua <code>AssetDatabase</code> để <code>.meta</code> và import database nhất quán.</li>
+<li><code>git</code> — lưới an toàn: cái gì tracked thì lấy lại được; cái untracked xoá là mất.</li>
+<li>Script trong <code>scripts/</code> của skill.</li>
+</ul>
+
+<h2>Dùng khi / KHÔNG dùng khi</h2>
+<table><tr><th>Dùng</th><th>Không</th></tr>
+<tr><td>Ngay sau import / merge / thay thế / refactor, trên các file task đó chạm hoặc làm lỗi thời</td><td>Quét "tìm mọi asset không dùng" toàn project không có ngữ cảnh task (cần chủ dự án quyết)</td></tr>
+<tr><td>Folder staging (<code>Assets/&lt;Drop&gt;/…</code>) đã copy phần hữu ích về chỗ đúng</td><td>Thứ được code tham chiếu bằng chuỗi đường dẫn (<code>Resources.Load</code>, key Addressables) mà chưa grep chuỗi</td></tr>
+<tr><td>Asset nháp/test bạn tạo trong <code>Assets/</code></td><td>File user bảo giữ (PSD nguồn, tài liệu) — chuyển ra ngoài <code>Assets/</code> thay vì xoá</td></tr>
+</table>
+
+<h2>Các loại rác (kiểm tra đủ)</h2>
+<ol>
+<li><strong>Staging drop</strong> — folder export ngoài hạ cánh, sau khi nội dung đã copy/chuyển vào layout project (clip nguồn, prefab nguồn, scene/PNG demo, contact sheet).</li>
+<li><strong>Asset bị thay thế</strong> — sprite cũ sau khi thay bằng art dùng chung, clip cũ sau khi thay rig, variant prefab cũ sau khi dựng lại, file sinh ra từ generator đã đổi.</li>
+<li><strong>Mồ côi do task tạo ra</strong> — sprite chỉ node đã xoá dùng, material chỉ renderer đã xoá dùng, clip không controller nào liệt kê, controller không Animator nào dùng.</li>
+<li><strong>Nháp trong <code>Assets/</code></strong> — <code>_scratch_*</code>, <code>test_*</code>, ảnh preview, scene tạm, probe editor; thứ đã hứa "xoá trong cùng lần chạy".</li>
+<li><strong>Code chết</strong> — hàm/field/class mất caller cuối trong task (luật no-dead-code), tên event không ai emit hay listen, serialized field không prefab nào set.</li>
+<li><strong>Folder rỗng + <code>.meta</code> lạc</strong> — folder rỗng sau các bước trên (Unity vẫn giữ <code>.meta</code>, vẫn hiện trong Project window), <code>.meta</code> không còn file sau khi move bằng shell.</li>
+<li><strong>Rác cấp repo</strong> — folder backup bạn tạo (<code>.backup/…</code>) khi git đã có file, report sinh ra ở root, file <code>.orig</code>/<code>.bak</code>.</li>
+</ol>
+
+<h2>Quy trình</h2>
+<h3>STEP 1 — Liệt kê ứng viên từ task, không phải từ cả project</h3>
+<p>Bắt đầu từ thứ task chạm: <code>git status --short</code>, folder bạn ghi, asset bạn thay. Viết danh sách rõ (path → vì sao là rác). Thứ không nêu được lý do thì giữ.</p>
+<h3>STEP 2 — Chứng minh từng ứng viên không còn tham chiếu</h3>
+<p><code>scripts/01-find-unreferenced.cs</code>: mỗi asset ứng viên lấy GUID từ <code>.meta</code>, grep mọi asset text dưới <code>Assets/</code> (prefab, scene, asset, controller, anim, mat, spriteatlas…) TRỪ chính folder ứng viên. 0 hit = an toàn. Thêm: grep code theo tên/đường dẫn nếu asset nằm dưới <code>Resources/</code> hoặc load bằng key; grep symbol code chết cả trong <code>*.cs</code> và <code>m_MethodName</code> của UnityEvent trong prefab. In <code>REFERENCED (by …)</code> / <code>FREE</code>; chỉ xoá <code>FREE</code>.</p>
+<h3>STEP 3 — Quyết "xoá" nghĩa là gì với từng loại</h3>
+<table><tr><th>Loại</th><th>Hành động</th></tr>
+<tr><td>Tracked trong git, đã bị thay</td><td><code>AssetDatabase.DeleteAsset</code> — history giữ, không cần folder backup</td></tr>
+<tr><td>Drop / nháp untracked</td><td><code>AssetDatabase.DeleteAsset</code> — nói rõ trong report (mất hẳn)</td></tr>
+<tr><td>Nguồn gốc user có thể cần (PSD artist, export thô)</td><td>Chuyển RA ngoài <code>Assets/</code> (hoặc hỏi) — không import thứ không ai dùng</td></tr>
+<tr><td>Code chết</td><td>Sửa file, bỏ member và <code>using</code> thừa; compile</td></tr>
+<tr><td>Folder rỗng</td><td><code>AssetDatabase.DeleteAsset(folder)</code> sau khi nội dung đã đi</td></tr>
+</table>
+<h3>STEP 4 — Xoá qua engine, một lượt</h3>
+<p><code>scripts/02-delete-assets.cs</code> nhận danh sách FREE, xoá file rồi folder vừa rỗng, <code>Refresh</code>, in cái gì đã đi và cái gì fail. Không bao giờ <code>File.Delete</code> trong <code>Assets/</code>. Không xoá khi đang Play.</p>
+<h3>STEP 5 — Kiểm chứng</h3>
+<ol>
+<li><code>unity_get_compilation_errors</code> = 0.</li>
+<li><code>scripts/03-missing-refs.cs</code> quét prefab/scene task chạm: script missing, sprite/material/controller null, state không clip, binding không trỏ được.</li>
+<li>Play một lần, mở màn / spawn unit liên quan, console sạch.</li>
+<li><code>git status --short</code>: chỉ xoá và sửa có chủ đích; không <code>.meta</code> lạc.</li>
+</ol>
+<h3>STEP 6 — Report</h3>
+<p>Liệt kê đã xoá (theo loại), giữ lại và vì sao (còn tham chiếu, chờ user quyết, nguồn đã chuyển), kết quả kiểm chứng. Thứ untracked thì nói rõ là mất hẳn.</p>
+
+<h2>Pitfalls</h2>
+<ul>
+<li><strong>Grep GUID mà tính cả folder ứng viên</strong> luôn thấy "tham chiếu" (controller của drop trỏ clip của drop) — loại tập ứng viên khỏi vùng tìm.</li>
+<li><strong>Xoá texture có Sprite con nằm trong SpriteAtlas</strong> làm atlas nhỏ đi âm thầm — pack lại và kiểm số lượng.</li>
+<li><strong>Object pool/instantiate lúc runtime</strong> cũng tham chiếu prefab bằng GUID — scene tính là tham chiếu.</li>
+<li><strong>Shell <code>rm</code>/<code>mv</code> trong <code>Assets/</code></strong> để lại <code>.meta</code> mồ côi và Library cũ; dùng asset database.</li>
+<li><strong>Code "không dùng" theo grep</strong> vẫn có thể gọi bằng reflection/UnityEvent/chuỗi (<code>Invoke("Name")</code>, <code>SendMessage</code>, Animation Event) — grep tên trần trong prefab/clip nữa.</li>
+<li><strong>Folder backup trong repo</strong> cho file git đã track là nhiễu; xoá sau khi task đã kiểm chứng.</li>
+<li><strong>Folder rỗng git không thấy</strong> nhưng Unity thấy — quét riêng.</li>
+</ul>
+
+<h2>Cấu hình theo project</h2>
+<p>Điền cho project hiện tại (khảo sát repo hoặc hỏi user) trước khi dọn.</p>
+<table><tr><th>Khái niệm generic</th><th>Trong project này</th></tr>
+<tr><td>Folder staging drop</td><td><code>&lt;vd. Assets/Asset/&gt;</code> — nơi art/animator/PSD export thô đổ vào trước khi chuyển đổi</td></tr>
+<tr><td>Art đã chuyển đổi nằm ở</td><td><code>&lt;vd. Assets/_Project/Visuals/ArtAsset/...&gt;</code>, <code>&lt;Features/&lt;Feature&gt;/Visuals/&gt;</code></td></tr>
+<tr><td>Load bằng chuỗi cần grep</td><td><code>&lt;class hằng path, folder Resources/, path CSV collection, pattern path prefab&gt;</code></td></tr>
+<tr><td>Atlas</td><td><code>&lt;bố cục SpriteAtlas; spritePackerMode&gt;</code> — pack lại (<code>SpriteAtlasUtility.PackAtlases</code>) và kiểm <code>spriteCount</code> sau khi xoá sprite</td></tr>
+<tr><td>Luật code chết</td><td><code>&lt;luật của project, vd. CLAUDE.md "No dead code"&gt;</code>; nơi chứa event constant (kiểm cả phía emit lẫn listen)</td></tr>
+<tr><td>Rác repo</td><td><code>&lt;folder backup/scratch cần xoá sau khi kiểm chứng&gt;</code></td></tr>
+<tr><td>Kiểm chứng</td><td>Skill <code>compile-check</code>; Play từ <code>&lt;scene khởi đầu&gt;</code>; kiểm lỗi console</td></tr>
+<tr><td>Skill liên quan</td><td><code>merge-psd-ui</code>, <code>sync-skills-after-fix</code></td></tr>
+</table>
+</body>
+</html>

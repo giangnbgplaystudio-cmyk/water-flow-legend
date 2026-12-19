@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skill: parallel-fanout — chia việc chạy song song nhiều sub agent</title>
+<style>
+  body { font-family: 'Segoe UI', system-ui, sans-serif; max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; color: #2d3142; background: #fafbfc; line-height: 1.65; }
+  h1 { font-size: 1.6em; border-bottom: 3px solid #34a866; padding-bottom: 8px; }
+  h2 { font-size: 1.25em; margin-top: 1.8em; color: #14502c; }
+  code { background: #eef1f8; padding: 2px 6px; border-radius: 4px; font-size: 0.92em; }
+  pre { background: #1e2433; color: #e8ecf5; padding: 14px 16px; border-radius: 8px; overflow-x: auto; font-size: 0.9em; line-height: 1.5; }
+  pre code { background: none; padding: 0; color: inherit; }
+  table { border-collapse: collapse; width: 100%; margin: 14px 0; font-size: 0.94em; }
+  th, td { border: 1px solid #d9e0ea; padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: #eef4f0; }
+  .badge { display: inline-block; background: #34a866; color: #fff; border-radius: 12px; padding: 2px 12px; font-size: 0.8em; margin-bottom: 4px; }
+  .rule { background: #e8f6ee; border-left: 4px solid #34a866; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  .warn { background: #fdf0ee; border-left: 4px solid #c0392b; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  .bad { color: #c0392b; font-weight: 600; }
+  ol li, ul li { margin: 5px 0; }
+</style>
+</head>
+<body>
+<span class="badge">Skill: parallel-fanout</span>
+<h1>Chia lát việc độc lập → spawn nhiều sub agent chạy song song</h1>
+<p><strong>Dùng khi nào:</strong> yêu cầu có <strong>≥3 đơn vị việc độc lập</strong> (nhiều feature khác nhau, nhiều module, nhiều câu khảo sát), hoặc user nói "làm song song", "fan out", "tăng tốc", "nhiều việc một lúc".</p>
+<p><strong>KHÔNG dùng khi:</strong> việc chỉ 1–2 bước nhỏ (spawn agent đắt hơn tự làm); việc cần context liên tục (debug lần dấu, refactor theo call-graph); việc đi qua <strong>Unity MCP</strong> (chỉ 1 Editor — xem mục 3).</p>
+
+<div class="rule">Skill này chỉ trả lời đúng một câu hỏi: <strong>lát nào được chạy cùng lúc mà không đạp lên nhau, lát nào buộc phải tuần tự.</strong> Trả lời sai thì song song không nhanh hơn — nó làm file bị ghi đè và hai agent sửa một chỗ theo hai hướng.</div>
+
+<h2>1. Fan-out có lãi khi đủ cả 3 điều kiện</h2>
+<ol>
+  <li>≥3 đơn vị việc, mỗi đơn vị đủ lớn để bù chi phí khởi tạo agent.</li>
+  <li><strong>Write-set</strong> (danh sách file sẽ GHI) của các đơn vị <strong>rời nhau</strong>.</li>
+  <li>Không đơn vị nào cần <em>kết quả</em> của đơn vị khác để bắt đầu.</li>
+</ol>
+
+<h2>2. Lập bảng write-set TRƯỚC khi spawn</h2>
+<p>Chỉ <strong>write-set</strong> gây conflict — nhiều agent cùng ĐỌC một file là an toàn.</p>
+<pre><code>Đơn vị            read-set                          write-set
+A: feature Quest  Features/Quest/**, Game/Core/**    Features/Quest/**
+B: feature Shop   Features/Shop/**,  Game/Core/**    Features/Shop/**
+C: khảo sát       Assets/_Project/**                 (không ghi)</code></pre>
+<p>Các dạng conflict phải soi, không chỉ "trùng đường dẫn":</p>
+<ul>
+  <li><strong>Trùng file đích</strong> — kể cả sửa hai hàm khác nhau: edit sau đọc snapshot cũ ⇒ mất edit trước.</li>
+  <li><strong>File tổng / index / registry</strong> — <code>ScreenIds.cs</code>, các <code>partial class EventName</code>, <code>PathResourceUtils</code>, <code>LocalizePendingKeys.json</code>, <code>.claude/memory/MEMORY.md</code>. <strong>Rút phần ghi các file này ra khỏi mọi lát, tự làm tuần tự SAU khi fan-out xong.</strong></li>
+  <li><strong>File sinh tự động</strong> — sửa CSV nguồn ⇒ <code>BasePostProcessor</code> sinh lại <code>CsvAssetDir.cs</code> và <code>.asset</code> trong <code>Resources/Collection/</code>. Ai chạm CSV thì sở hữu luôn toàn bộ output đó.</li>
+  <li><strong>Tool 1-instance</strong> — Unity MCP (mục 3).</li>
+  <li><strong>Git index</strong> — <code>git add</code>/<code>stash</code>/đổi branch là trạng thái TOÀN REPO. <span class="bad">Không agent con nào được stage/commit.</span></li>
+  <li><strong>Đồ thị asset</strong> — sửa prefab template ở <code>Features/_Top/Common/Resources/Templates/</code> lan sang mọi screen dùng nó. Cụm character (<code>prefab + controller + N clip</code>) là MỘT lát, không chia theo clip.</li>
+</ul>
+<div class="warn">Nghi ngờ thì <strong>giả định là conflict</strong> và cho tuần tự. Tuần tự oan chỉ chậm; hai lát ghi đè nhau thì mất việc và rất khó phát hiện.</div>
+
+<h2>3. Luật tool 1-instance — Unity MCP luôn tuần tự</h2>
+<p>Project này chỉ mở <strong>một Unity Editor</strong>. Mọi lát đi qua <code>mcp__unity-anklebreaker__*</code> (sửa scene/prefab/component/anim, <code>unity_execute_code</code>, screenshot, compile-check) phải chạy tuần tự, kể cả khi file đích rời nhau — vì chúng dùng chung scene đang mở, selection, play mode, import queue, undo stack.</p>
+<pre><code>Fan-out song song:  các lát THUẦN FILE (viết .cs, khảo sát, viết tài liệu)
+      ↓ chờ gộp xong
+Tuần tự một mình:   mọi lát đi qua Unity MCP</code></pre>
+
+<h2>4. Chia lát</h2>
+<ul>
+  <li>Chia theo <strong>ranh giới write-set</strong>, không theo "bước công việc". "Viết module A" + "viết module B" = 2 lát tốt. "Viết code" + "viết test cho code đó" = 1 lát.</li>
+  <li>Lát khảo sát read-only <strong>luôn</strong> song song được — loại fan-out an toàn và lãi nhất.</li>
+  <li>Mỗi lát phải <strong>tự đủ context</strong>: agent con không thấy hội thoại của bạn.</li>
+  <li>Hợp lý: 3–8 lát.</li>
+</ul>
+<pre><code>Mục tiêu: &lt;một việc, một kết quả&gt;
+Được phép GHI: &lt;danh sách path hẹp&gt;
+KHÔNG được chạm: &lt;file tổng/index/registry, git, Unity MCP&gt;
+Phải theo: &lt;convention / file mẫu để mirror&gt;
+Trả về: &lt;file đã đổi + 1 dòng mô tả mỗi file&gt;</code></pre>
+
+<h2>5. Spawn</h2>
+<p>Dùng tool <code>Agent</code> của Claude Code (nhiều lệnh gọi trong cùng một tin nhắn) để giao các lát độc lập trước khi chờ kết quả. Các tool call riêng vẫn có thể chạy đồng thời. Tôn trọng số slot và schema hiện có; dùng <code>wait_agent</code> để chờ. Không có công cụ subagent thì làm tuần tự. Không tự làm trùng việc đã giao.</p>
+
+<h2>6. Gộp kết quả</h2>
+<ol>
+  <li>Đọc kết quả từng lát, <strong>không tin mặc định</strong>.</li>
+  <li>Làm phần tuần tự đã rút ra ở mục 2: ghi file tổng/registry, chạy generator, thao tác Unity MCP.</li>
+  <li>Đối chiếu chéo — hai lát kết luận trái nhau về cùng một API là dấu hiệu một lát đã sai.</li>
+  <li>Verify một lần cho toàn bộ: có sửa <code>.cs</code> → skill <code>compile-check</code>.</li>
+  <li>Báo cáo trung thực: lát nào chưa xong phải nói rõ.</li>
+</ol>
+
+<h2>Bảng tra nhanh cho project này</h2>
+<p>Điền cho project hiện tại (khảo sát repo hoặc hỏi user).</p>
+<table>
+  <tr><th>Khái niệm</th><th>Trong project hiện tại</th></tr>
+  <tr><td>Spawn sub agent</td><td><code>&lt;tool spawn agent của phiên&gt;</code> — vd. agent khảo sát, lập kế hoạch, ghi file</td></tr>
+  <tr><td><strong>Bắt buộc tuần tự</strong></td><td><strong>Unity MCP</strong> <code>&lt;mcp__unity-...__*&gt;</code></td></tr>
+  <tr><td>File tổng / registry</td><td><code>&lt;file hằng screen id, partial class EventName, class hằng path, file key localize, index memory&gt;</code></td></tr>
+  <tr><td>File sinh tự động</td><td><code>&lt;file/asset sinh bởi importer CSV&gt;</code></td></tr>
+  <tr><td>Asset lan rộng</td><td><code>&lt;prefab template dùng chung, cụm prefab + controller + clip&gt;</code></td></tr>
+  <tr><td>Khảo sát</td><td>agent con dùng code-graph tool nếu repo có, thay vì grep</td></tr>
+  <tr><td>Git</td><td>agent con KHÔNG stage/commit — bạn commit một lần theo quy ước của repo</td></tr>
+</table>
+
+<h2>Checklist bẫy</h2>
+<ul>
+  <li>Không rút file tổng/index ra khỏi các lát → agent cuối ghi đè phần thêm của agent trước.</li>
+  <li>Cho agent con <code>git add</code>/commit → commit lẫn việc chưa xong của lát khác.</li>
+  <li>Fan-out việc đi qua Unity MCP → trạng thái Editor hỏng, lỗi khó tái hiện.</li>
+  <li>Prompt thiếu dòng "KHÔNG được chạm" → agent tự ý "sửa cho gọn" file của lát khác.</li>
+  <li>Chia lát theo bước thay vì theo write-set → lát sau chờ lát trước, song song vô nghĩa.</li>
+  <li>Tin kết quả agent con mà không verify → báo xong trong khi code không compile.</li>
+  <li>Fan-out việc nhỏ → chậm hơn tự làm, tốn token vô ích.</li>
+</ul>
+</body>
+</html>

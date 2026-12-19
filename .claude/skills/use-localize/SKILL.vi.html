@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skill: use-localize — Localize text</title>
+<style>
+  body { font-family: 'Segoe UI', system-ui, sans-serif; max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; color: #2d3142; background: #fafbfc; line-height: 1.65; }
+  h1 { font-size: 1.6em; border-bottom: 3px solid #4f6df5; padding-bottom: 8px; }
+  h2 { font-size: 1.25em; margin-top: 1.8em; color: #1f2a56; }
+  code { background: #eef1f8; padding: 2px 6px; border-radius: 4px; font-size: 0.92em; }
+  pre { background: #1e2433; color: #e8ecf5; padding: 14px 16px; border-radius: 8px; overflow-x: auto; font-size: 0.9em; line-height: 1.5; }
+  pre code { background: none; padding: 0; color: inherit; }
+  .badge { display: inline-block; background: #4f6df5; color: #fff; border-radius: 12px; padding: 2px 12px; font-size: 0.8em; margin-bottom: 4px; }
+  .note { background: #fff7e0; border-left: 4px solid #f5b942; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  .rule { background: #e8f6ee; border-left: 4px solid #34a866; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  ol li, ul li { margin: 5px 0; }
+</style>
+</head>
+<body>
+<span class="badge">Skill: use-localize</span>
+<h1>Localize text</h1>
+<p><strong>Dùng khi nào:</strong> mỗi khi gắn text vào screen/controller, thay chuỗi hardcode bằng chuỗi localize, format chuỗi có giá trị động, hoặc thêm key localize mới. Mọi chuỗi hiển thị cho user đều phải đi qua <code>GameSystems.Localize</code>, backed bởi Google Sheet — <strong>không bao giờ hardcode chuỗi hiển thị</strong>.</p>
+
+<h2>API</h2>
+<pre><code>// GameSystems nằm ở namespace GLOBAL — gọi từ đâu cũng được, không cần using.
+public static string Localize(string key, LocalizeCategory category = LocalizeCategory.Common)</code></pre>
+<ul>
+  <li><code>key</code> — key của row trong sheet localize (snake_case, vd <code>order_title</code>).</li>
+  <li><code>category</code> — enum <code>LocalizeCategory</code>, mặc định <code>Common</code>. Mỗi giá trị enum map sang 1 tab sheet / file CSV viết thường: <code>Common</code> → <code>common</code>, <code>Menu</code> → <code>menu</code>.</li>
+  <li>Key không tồn tại → trả về fallback <code>"#{Category}: {key}"</code> (dấu <code>#</code> đầu chuỗi = <code>GameSystems.MissingKeyPrefix</code>, để nhìn phát ra ngay chỗ thiếu key) — hiện rõ ràng trong game để dễ phát hiện thiếu key.</li>
+</ul>
+
+<div class="rule"><strong>Không tạo lớp fallback riêng.</strong> TUYỆT ĐỐI không viết wrapper fallback theo feature (vd class <code>StaffLoc.T(key)</code> giữ <code>Dictionary</code> tiếng Anh để dùng khi thiếu key). Nguồn duy nhất là Google Sheet; fallback <code>"{Category}: {key}"</code> sẵn có là fallback <em>duy nhất</em> — và nó cố tình hiện rõ để key thiếu bị phát hiện và queue lên sheet. Gọi thẳng <code>GameSystems.Localize(key)</code> tại chỗ; key chưa có thì <strong>queue vào <code>LocalizePendingKeys.json</code></strong> rồi xử lý, đừng che bằng default tiếng Anh local. Thấy <code>"Common: staff_title"</code> trên màn hình là tín hiệu cần push/tải lại key — không phải bug để giấu sau fallback.</div>
+
+<h2>Chuỗi tĩnh (không tham số)</h2>
+<pre><code>label.text = GameSystems.Localize("staff");                       // Common
+label.text = GameSystems.Localize("some_menu_key", LocalizeCategory.Menu);</code></pre>
+
+<h2>Chuỗi động (có giá trị) — dùng string.Format</h2>
+<p>Giá trị localize chính là format string, chứa placeholder <code>{0}</code>, <code>{1}</code>… Sheet lưu vd <code>order_title = "Order: {0}"</code>:</p>
+<pre><code>orderText.text = string.Format(GameSystems.Localize("order_title"), bill.orderNumber);</code></pre>
+<p>Nếu 1 class set nhiều label có format, nên viết helper nhỏ (xem <code>ScreenBillPopup.SetLocalizedText</code>):</p>
+<pre><code>private static void SetLocalizedText(Text label, string key, params object[] args)
+{
+    if (label == null) return;
+    label.text = string.Format(GameSystems.Localize(key), args);
+}</code></pre>
+<div class="rule"><strong>Quy tắc placeholder:</strong> token <code>{0}</code>, <code>{1}</code> phải GIỐNG HỆT nhau ở mọi cột ngôn ngữ trong sheet. Khi thêm/dịch key có giá trị động, giữ nguyên token — không dịch, không đổi thứ tự trừ khi bản dịch thật sự cần đảo (khi đó dùng <code>{1} {0}</code>, giữ nguyên index).</div>
+
+<h2>Thêm key MỚI</h2>
+<p>Hai đường, đều kết thúc ở Google Sheet (nguồn dữ liệu duy nhất):</p>
+<ol>
+  <li><strong>Từ Unity (designer):</strong> gắn <code>LocalizeHelper</code> lên object Text/TMP, set <code>Key</code> + <code>Category</code>, bấm nút inspector <strong>"Queue Key → Localize Sheet"</strong>. Nó append <code>{category, key, english}</code> vào <code>LocalizePendingKeys.json</code> ở root repo.</li>
+  <li><strong>Dự án dùng package UI Kit (<code>&lt;company&gt;.uikit</code>):</strong> <code>LocalizeHelper.Category</code> là <code>int</code> (0 = Common…), cả tra cứu lẫn nút queue đi qua <code>UiKitBridge.Localize</code> / <code>UiKitBridge.QueueLocalizeKey</code> — chưa nối thì nút chỉ log warning.</li>
+  <li><strong>Từ code (developer):</strong> nếu code có <code>GameSystems.Localize("new_key")</code> thì key phải tồn tại trên sheet. Thêm thủ công, hoặc append vào <code>LocalizePendingKeys.json</code>:
+<pre><code>{ "entries": [ { "category": "Common", "key": "new_key", "english": "New Key" } ] }</code></pre></li>
+</ol>
+<p>Sau đó nhờ Claude <strong>"xử lý file localize"</strong> — Claude dịch đủ 17 ngôn ngữ, đẩy row lên sheet qua Sheets API (MCP <code>google-sheets</code> nếu có, không thì gọi REST trực tiếp bằng service account key <code>Keys/careful-engine-282714-10340db3d62a.json</code> — ghi <code>valueInputOption=RAW</code>, điền cột A + C:S, không đụng cột B), lọc trùng và dọn queue.</p>
+
+<h2>Sau khi sửa sheet</h2>
+<div class="note">Chạy <strong>LocalizeDownloader</strong> (<code>LocalizeDownloader.asset</code> → "Download Data Language") để tải lại CSV từng ngôn ngữ mà game load lúc runtime. Key mới sẽ <strong>không</strong> hiện trong game cho tới khi tải lại CSV.</div>
+
+<h2>Checklist khi localize 1 screen</h2>
+<ol>
+  <li>Thay từng chuỗi hiển thị hardcode bằng <code>GameSystems.Localize(key[, category])</code>.</li>
+  <li>Chuỗi có giá trị runtime → bọc <code>string.Format(...)</code>, sheet phải có placeholder <code>{0}</code> khớp.</li>
+  <li>Mọi key dùng trong code phải tồn tại trên sheet (queue + xử lý key mới).</li>
+  <li>Chuỗi không hiển thị (id, tên asset, debug log) giữ nguyên.</li>
+  <li>Tải lại CSV localize để key resolve trong game.</li>
+</ol>
+<h2>Kiểm tra dấu tiếng Việt trong font</h2>
+<p>Nếu dữ liệu dịch đúng nhưng hình chữ mất dấu, kiểm glyph font trước khi sửa localize. Fredoka trong project đã sửa móc ơ/ư, chữ đ và dấu hỏi; cần bảo toàn các nét này. Font cũ dùng cùng <code>quoteright</code> cho móc nhỏ và dấu hỏi lớn: phân biệt bằng transform và vai trò, không chỉ tên component. Render <code>Cửa hàng · Bỏ qua · ỏ ủ ở ử Ỏ Ủ Ở Ử</code> bằng Unity UGUI trên Regular/SemiBold/Bold; giữ cmap, độ rộng và GUID. Tool <code>Tools/Fonts/repair_fredoka_hook_tones.py</code> mặc định chỉ kiểm tra.</p>
+</body>
+</html>

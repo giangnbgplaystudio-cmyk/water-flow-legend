@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skill: setup-auto-build — Auto build Unity Android bằng fastlane (chỉ phần BUILD)</title>
+<style>
+  body { font-family: 'Segoe UI', system-ui, sans-serif; max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; color: #2d3142; background: #fafbfc; line-height: 1.65; }
+  h1 { font-size: 1.6em; border-bottom: 3px solid #34a866; padding-bottom: 8px; }
+  h2 { font-size: 1.25em; margin-top: 1.8em; color: #14502c; }
+  code { background: #eef1f8; padding: 2px 6px; border-radius: 4px; font-size: 0.92em; }
+  pre { background: #1e2433; color: #e8ecf5; padding: 14px 16px; border-radius: 8px; overflow-x: auto; font-size: 0.9em; line-height: 1.5; }
+  pre code { background: none; padding: 0; color: inherit; }
+  .badge { display: inline-block; background: #34a866; color: #fff; border-radius: 12px; padding: 2px 12px; font-size: 0.8em; margin-bottom: 4px; }
+  .rule { background: #e8f6ee; border-left: 4px solid #34a866; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  .warn { background: #fdf2e3; border-left: 4px solid #e08a2b; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  ol li, ul li { margin: 5px 0; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+  th, td { border: 1px solid #d4dae6; padding: 8px 10px; text-align: left; font-size: 0.94em; }
+  th { background: #e8f6ee; }
+</style>
+</head>
+<body>
+<span class="badge">Skill: setup-auto-build</span>
+<h1>Auto build Unity Android bằng fastlane — chỉ phần BUILD</h1>
+<p><strong>Dùng khi nào:</strong> "auto build", build AAB/APK batchmode, setup fastlane, debug build fail. <strong>KHÔNG</strong> cover phần ship — dùng skill riêng: <code>upload-google-play</code>, <code>upload-app-store-connect</code>, <code>upload-firebase-distribution</code>.</p>
+
+<div class="rule">Một lệnh build ra <code>.aab</code>/<code>.apk</code> có ký, <strong>không hardcode bất kỳ thông tin project nào</strong> — package/version/versionCode/Unity path đều tự phát hiện. Thân skill là generic; mọi thứ riêng của project nằm ở section <strong>Cấu hình theo project</strong> cuối SKILL.md.</p></div>
+
+<h2>3 thành phần</h2>
+<table>
+  <tr><th>Thành phần</th><th>Đường dẫn (generic)</th><th>Vai trò</th></tr>
+  <tr><td>Editor build entry</td><td><code>Assets/&lt;folder Editor bất kỳ&gt;/AutoBuild.cs</code></td><td><code>-executeMethod AutoBuild.PerformBuild</code> — set version/versionCode/keystore, build scene đang bật, exit 0/1</td></tr>
+  <tr><td>Pipeline fastlane</td><td><code>&lt;ProjectRoot&gt;/AutoBuild/</code></td><td>lanes <code>build</code>, <code>build_unity</code>, <code>restore_library</code>/<code>backup_library</code>; lane upload thuộc các skill upload-*</td></tr>
+  <tr><td>Secrets (git-ignore)</td><td><code>AutoBuild/fastlane/.env</code>, keystore</td><td>mật khẩu keystore qua env; credential store thuộc skill upload</td></tr>
+</table>
+
+<h2>Tự phát hiện — ĐỪNG hardcode</h2>
+<ul>
+  <li><strong>Package:</strong> dòng <code>Android:</code> NẰM TRONG block <code>applicationIdentifier:</code> của <code>ProjectSettings.asset</code> — không phải dòng <code>Android:</code> đầu tiên của file (project mới có block <code>{}</code>, dòng đầu tiên là <code>Android: 1</code> của block khác → build ra package "1"). Chưa đặt thì lane dừng với "Android package name is not set".</li>
+  <li><strong>Version:</strong> <code>bundleVersion</code>; <strong>versionCode:</strong> <code>AndroidBundleVersionCode</code> <strong>+1</strong> (Unity tự lưu lại — nhớ commit sau khi ship).</li>
+  <li><strong>Unity.exe:</strong> registry <code>HKLM|HKCU\...\Unity {version}\Location x64</code>; version từ <code>ProjectVersion.txt</code>.</li>
+  <li><strong>Scenes:</strong> từ Build Settings (scene bật) — KHÔNG hardcode danh sách.</li>
+</ul>
+
+<h2>Checklist port sang project mới</h2>
+<p><strong>Nếu dự án đã cài sẵn một package AutoBuild</strong> (package UPM của công ty có chứa class <code>AutoBuild</code> — <code>-executeMethod AutoBuild.PerformBuild</code> vẫn gọi được) thì <strong>bỏ qua bước 1–3</strong> và import content của nó (vd nút <strong>Import content</strong> trong cửa sổ package manager của công ty). Nút này merge pipeline fastlane vào <code>&lt;project&gt;/AutoBuild</code> mà không đụng <code>.env</code>, file key, keystore hay <code>Build/</code>, và tạo <code>fastlane/.env.default</code> một lần. Config riêng của dự án nằm ở <code>fastlane/.env.default</code> (commit vào git), KHÔNG ở đầu <code>Fastfile</code> — <code>Fastfile</code> thuộc package và bị ghi đè khi re-import. Discord bot không nằm trong package (mỗi máy build một bot). Sau đó làm tiếp bước 4–7. Các bước tay bên dưới dành cho dự án chưa dùng package.</p>
+<ol>
+  <li>Copy folder <code>AutoBuild/</code> từ project chuẩn (xem Cấu hình theo project) sang root project đích — bỏ <code>*key*.json</code>/<code>.env</code>.</li>
+  <li>Copy <code>AutoBuild.cs</code> vào một folder Editor; giữ class <code>AutoBuild</code> ở global namespace.</li>
+  <li>Soát config đầu Fastfile: <code>BUILD_AAB</code>, <code>BUILD_ASSET_BUNDLES</code>, <code>USE_LIBRARY_BACKUP</code>.</li>
+  <li>Thêm block AutoBuild vào <code>.gitignore</code>.</li>
+  <li>Keystore đặt đúng chỗ <code>AndroidKeystoreName</code> trong ProjectSettings trỏ tới; <code>.env</code> điền 2 mật khẩu.</li>
+  <li>Check Build Settings bật đúng scene.</li>
+  <li>Cài máy 1 lần: <code>winget install --id RubyInstallerTeam.RubyWithDevKit.3.4 --silent</code> → shell MỚI → <code>gem install bundler --no-document</code> → <code>bundle install</code>.</li>
+</ol>
+
+<h2>Cách dùng</h2>
+<pre><code>cd AutoBuild
+bundle exec fastlane android build                    &#35; chỉ build, version tự động
+bundle exec fastlane android build version:2.0.1 version_code:99</code></pre>
+<h2>Báo Discord (tuỳ chọn)</h2>
+<ul>
+  <li><strong>Post release:</strong> upload xong, lane <code>announce_release</code> tạo <strong>1 forum post cho mỗi bản build</strong> (title ghi platform + đích: Play Console hay Firebase), nội dung = mention role + link cài + changelog gom từ commit theo rule (<code>#</code> fix / <code>+</code> add / <code>*</code> edit). Config trong <code>.env</code>: <code>DISCORD_FORUM_ANDROID_ID</code>/<code>DISCORD_FORUM_IOS_ID</code>, <code>DISCORD_RELEASE_ROLE_ID</code>, <code>FIREBASE_INSTALL_URL</code>. Xem trước không đăng: <code>fastlane android announce_release channel:firebase dry_run:true</code>.</li>
+  <li><strong>Báo lỗi:</strong> block <code>error</code> bắn <code>DISCORD_WEBHOOK_URL</code> khi bất kỳ lane nào fail. Không cấu hình thì tự skip; POST lỗi không làm hỏng build.</li>
+</ul>
+<p>Khoảng changelog: từ commit của bản release trước (sha lưu ở <code>AutoBuild/Build/.last-release-commit</code>, chỉ ghi khi post thành công), không có thì lấy 1 ngày gần nhất. Nếu khoảng đó không có commit nào theo rule thì nới ra 100 commit gần nhất + thêm ghi chú "không có thay đổi mới" — post không bao giờ rỗng.</p>
+<div class="warn">Changelog chỉ tốt bằng commit message: <strong>chỉ commit có prefix</strong> (<code>#</code>/<code>+</code>/<code>*</code>) mới hiện trong post. Rule ghi trong <code>CLAUDE.md</code> của repo.</div>
+
+<h2>Bẫy (gotchas)</h2>
+<div class="warn"><strong>Đóng Unity Editor trước khi build</strong> — batchmode không mở được project đang bị khoá.</div>
+<ul>
+  <li>Thiếu <code>ANDROID_KEYSTORE_PASS</code> → rơi về debug keystore: build xong nhưng store từ chối.</li>
+  <li>Build đầu sau switch platform / mất Library = full reimport (30–60+ phút).</li>
+  <li><code>USE_LIBRARY_BACKUP</code> move Library qua ổ khác = copy hàng chục GB; máy dev để <code>false</code>.</li>
+  <li><code>-logfile -</code> stream log Unity ra console — giữ nguyên để debug.</li>
+  <li>Winget cài silent bỏ qua <code>ridk install</code> → gem cần lib hệ thống (fiddle/libffi) build fail; fastlane không cần — đừng thêm vào Gemfile.</li>
+  <li>Smoke test không cần build: <code>bundle exec fastlane lanes</code>; chạy lane upload khi chưa có artifact phải fail "file not found: ...{version tự resolve}...".</li>
+</ul>
+
+<h2>Cấu hình theo project</h2>
+<p>Điền cho project hiện tại (lấy từ <code>.env</code> / <code>fastlane/.env.default</code> / tài liệu project) hoặc hỏi user. Không ghi secret (mật khẩu, nội dung key) vào skill.</p>
+<ul>
+  <li><strong>Canonical implementation</strong>: <code>&lt;canonical-project-path&gt;</code> — a working project with <code>AutoBuild/</code> + editor build script (or the AutoBuild package)</li>
+  <li><strong>Editor build entry</strong>: <code>&lt;editor-folder&gt;/AutoBuild.cs</code></li>
+  <li><strong>Keystore</strong>: <code>&lt;keystore-path&gt;</code> — alias <code>&lt;keystore-alias&gt;</code>; passwords in git-ignored <code>.env</code></li>
+  <li><strong>Package</strong>: <code>&lt;package-id&gt;</code></li>
+  <li><strong>Unity</strong>: <code>&lt;unity-version&gt;</code> at <code>&lt;unity-install-path&gt;</code></li>
+  <li><strong>Machine state</strong>: <code>&lt;ruby / bundler / fastlane / node versions&gt;</code></li>
+  <li><strong>Runner cmds</strong>: <code>release.cmd</code> (Play, see upload-google-play), <code>beta.cmd</code> (Firebase, see upload-firebase-distribution)</li>
+  <li><strong>Discord release forums</strong>: <code>build-android</code> <code>&lt;forum-channel-id&gt;</code>, <code>build-ios</code> <code>&lt;forum-channel-id&gt;</code>; role <code>&lt;project-role-id&gt;</code>; guild <code>&lt;guild-id&gt;</code></li>
+  <li><strong>Commit rule</strong>: <code>&lt;where the prefix rule is documented&gt;</code> — e.g. <code>#</code> fix / <code>+</code> add / <code>*</code> edit</li>
+  <li><strong>ProjectSettings.asset</strong>: <code>&lt;committed | gitignored&gt;</code> — if gitignored, version/versionCode are per-machine state</li>
+</ul>
+</body>
+</html>

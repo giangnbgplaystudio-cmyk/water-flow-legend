@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skill: use-coinfly — Hiệu ứng coin bay lên money bar</title>
+<style>
+  body { font-family: 'Segoe UI', system-ui, sans-serif; max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; color: #2d3142; background: #fafbfc; line-height: 1.65; }
+  h1 { font-size: 1.6em; border-bottom: 3px solid #d9a441; padding-bottom: 8px; }
+  h2 { font-size: 1.25em; margin-top: 1.8em; color: #8a5a00; }
+  code { background: #eef1f8; padding: 2px 6px; border-radius: 4px; font-size: 0.92em; }
+  pre { background: #1e2433; color: #e8ecf5; padding: 14px 16px; border-radius: 8px; overflow-x: auto; font-size: 0.9em; line-height: 1.5; }
+  pre code { background: none; padding: 0; color: inherit; }
+  .badge { display: inline-block; background: #d9a441; color: #fff; border-radius: 12px; padding: 2px 12px; font-size: 0.8em; margin-bottom: 4px; }
+  .rule { background: #fbf3df; border-left: 4px solid #d9a441; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  .warn { background: #fdf2e3; border-left: 4px solid #e08a2b; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  .good { color: #2e8b57; font-weight: 600; }
+  .bad { color: #c0392b; font-weight: 600; }
+  ol li, ul li { margin: 5px 0; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+  th, td { border: 1px solid #d4dae6; padding: 8px 10px; text-align: left; font-size: 0.94em; }
+  th { background: #fbf3df; }
+</style>
+</head>
+<body>
+<span class="badge">Skill: use-coinfly</span>
+<h1>Hiệu ứng coin bay lên money bar (CoinFly)</h1>
+<p><strong>Dùng khi nào:</strong> mọi lúc 1 khoản tiền/thưởng cần <strong>bay vào money bar</strong> và số nhảy dần lên — thu hoá đơn, cashier thanh toán, thưởng quest, nạp energy, shop grant, nhặt-về-HUD. Dùng facade tĩnh <code>&lt;RootNamespace&gt;.CoinFly</code> (<code>Assets/_Project/Game/Core/CoinFly/</code>), KHÔNG tự làm coin bằng DOTween hay tự cộng số.</p>
+<p>Thêm <code>using &lt;RootNamespace&gt;.CoinFly;</code> vào file. <code>&lt;RootNamespace&gt;</code> là namespace gốc của project — kiểm namespace thật trước (grep <code>class CoinFly</code> rồi đọc dòng <code>namespace</code>).</p>
+
+<div class="rule"><strong>Quy tắc DUY NHẤT: cộng tiền THẬT trước, CoinFly chỉ là visual.</strong> CoinFly đọc <code>MoneyBarView.Resource.number</code> làm giá trị cuối, tính <code>before = final − amount</code>, reset bar về <code>before</code> rồi reveal lên <code>final</code> (mỗi coin đáp 1 nấc). Gọi CoinFly mà chưa cộng tiền → <code>before = 0 − amount</code> → reveal sai.</div>
+
+<pre><code>MoneyService.Add(MoneyTypes.Gem, amount);            // 1) cộng tiền thật (emit UpdateResource → bar = final)
+CoinFly.PlayToWalletFromCenter((int)MoneyTypes.Gem, amount);  // 2) visual: reset về before, đếm lên final</code></pre>
+
+<h2>Chọn entry point</h2>
+<pre><code>// Hay dùng nhất — coin sinh ở GIỮA màn hình, bay lên money bar của currency đó.
+CoinFly.PlayToWalletFromCenter((int)MoneyTypes.Cash, total);
+
+// Từ 1 vị trí world / UI (vd ô hoặc unit vừa sinh thưởng).
+CoinFly.PlayToWallet(worldPos,        (int)MoneyTypes.Coin, amount);   // Vector3
+CoinFly.PlayToWallet(originTransform, (int)MoneyTypes.Coin, amount);   // Transform
+
+// Tất cả đều có tham số Action onComplete (fire khi coin cuối đáp).
+CoinFly.PlayToWalletFromCenter((int)MoneyTypes.Gem, amount, onComplete: () => DoNext());</code></pre>
+<p><code>currencyId</code> luôn là <code>(int)MoneyTypes.X</code>. Bar đích tìm bằng <code>FindObjectsByType&lt;MoneyBarView&gt;</code> khớp <code>currencyId</code> — <strong>bar inactive bị bỏ qua</strong>, nên chỉ bar đang hiện của currency đó nhận hiệu ứng (an toàn khi 1 currency có nhiều bar prefab, chỉ 1 cái active).</p>
+
+<h2>Bay tới đích KHÔNG phải money bar (CoinFlyTarget đặt tên)</h2>
+<p>Đích không phải tiền tệ (nút HUD, ô slot…): gắn component <code>CoinFlyTarget</code> lên đích ngay trong prefab màn hình, đặt <code>id</code>, rồi dùng <code>CoinFly.Play</code> generic với <code>countOverride = 1</code> và sprite tự chọn. Bài mẫu: <code>MergeDropPickup.TryFlyToMergeButton</code> — nguyên liệu rơi bay về nút Merge của Home (<code>CoinFlyTarget</code> id <code>merge_button</code> trên <code>button_merge</code> trong screen_home).</p>
+<pre><code>if (!CoinFlyTarget.TryGet("merge_button", out var target)) return false;   // fallback về anim tại chỗ
+var cfg = (CoinFlySettings.Instance.Config ?? new CoinFlyConfig()).Clone();
+cfg.spawnScatter = 0f; cfg.burstOutDuration = 0f;                          // 1 icon → bỏ pha bung tỏa
+CoinFly.Play(new CoinFlyRequest {
+    from = Camera.main.WorldToScreenPoint(worldPos),   // gốc WORLD phải đổi sang screen point
+    to = target.position,                              // chốt đích 1 lần — đừng dùng toTransform (bar có thể trượt)
+    prefab = CoinFlySettings.Instance.CoinPrefab,
+    parent = target.GetComponentInParent&lt;Canvas&gt;().transform,
+    spriteOverride = mySprite, countOverride = 1, config = cfg,
+});</code></pre>
+<div class="warn">Luôn giữ một fallback nhìn thấy được khi thiếu đích — cú nhặt mà không hiện gì thì người chơi hiểu là "tap không ăn".</div>
+
+<h2>Bar làm gì trong lúc bay</h2>
+<p>Reveal chạy <code>BeginReveal / SetDisplayed / EndReveal</code>, mỗi bước gọi <code>UpdateNumber()</code> → <code>FormatValue(shown)</code>. Coin bay vào <strong>icon</strong> của bar (<code>bar.icon</code>), không phải tâm cả thanh. Không cần wire gì thêm — chỉ cần 1 <code>MoneyBarView</code> đúng <code>currencyId</code> đang active trong scene.</p>
+
+<h2>Tuỳ biến cách bar hiện số (FormatValue)</h2>
+<p><code>MoneyBarView.FormatValue(long shown)</code> là <code>protected virtual</code> (mặc định <code>Utils.FormatNumber</code>). Subclass để đổi cách hiện mà không đụng logic reveal — vẫn đúng khi CoinFly chạy. Ví dụ energy bar merge hiện <code>cur/max</code>:</p>
+<pre><code>// EnergyMoneyBarView.cs  (namespace Game.Runtime)
+public class EnergyMoneyBarView : MoneyBarView
+{
+    protected override string FormatValue(long shown) => shown + "/" + MergeService.EnergyMax;
+}</code></pre>
+<div class="warn">Đổi component trên prefab từ <code>MoneyBarView</code> sang subclass: <strong>capture field → DestroyImmediate cái cũ → AddComponent subclass → gán lại</strong> icon/value/currencyId/frame/isEnableFrame. Đổi <code>m_Script</code> qua SerializedObject trên prefab asset <span class="bad">KHÔNG persist</span> ở project này (đã kiểm chứng).</div>
+
+<h2>Setup / gotcha</h2>
+<ul>
+  <li>Cần asset <code>CoinFlySettings</code> (có coin prefab) trong 1 folder <code>Resources</code> + singleton <code>CoinFlyRunner</code> (tự tạo). Thiếu settings → CoinFly log warning, gọi <code>onComplete</code>, no-op (an toàn).</li>
+  <li><strong>Icon bay tự khớp currency.</strong> <code>PlayToWallet*</code> gán <code>CoinFlyRequest.spriteOverride</code> = <code>icon.sprite</code> của bar đích → energy bay energy, gem bay gem... không cần caller làm gì. (1 coin prefab dùng chung; sprite được đắp mỗi burst, reset về mặc định của prefab khi không override.) Với <code>CoinFly.Play(...)</code> generic thì tự truyền <code>spriteOverride</code> nếu muốn sprite riêng.</li>
+  <li>Trả về <code>CoinFlyHandle</code> (<code>Total</code>/<code>Arrived</code>/<code>IsDone</code>/event <code>Completed</code>) nếu cần theo dõi; thường bỏ qua hoặc dùng <code>onComplete</code>.</li>
+  <li>Nâng cao: <code>CoinFly.Play(from, to, prefab, parent, config, onComplete)</code> và <code>CoinFly.PlayTo("wallet", ...)</code> (target đặt tên qua <code>CoinFlyTarget</code>) cho đích không phải money bar. Nhóm <code>PlayToWallet*</code> là lớp tiện ích game-specific bọc các hàm này.</li>
+</ul>
+
+<h2>Tham chiếu thật</h2>
+<ul>
+  <li>Center burst: <code>ScreenBillPopup.cs</code>, <code>CashierCollectPaymentState.cs</code> — <code>PlayToWalletFromCenter((int)MoneyTypes.Cash, total)</code>.</li>
+  <li>Từ world pos: <code>CurrencyRewardMechanic.cs</code> — <code>PlayToWallet(GetCellWorldPos(i), (int)type, amount)</code>.</li>
+  <li>Mua nạp + bar tuỳ biến: <code>ScreenMergeEnergy.cs</code> (cộng energy rồi <code>PlayToWalletFromCenter((int)MoneyTypes.Energy, amount)</code>) + <code>EnergyMoneyBarView.cs</code>.</li>
+  <li>Facade/impl: <code>CoinFly.cs</code>, <code>CoinFlyWallet.cs</code>.</li>
+</ul>
+</body>
+</html>

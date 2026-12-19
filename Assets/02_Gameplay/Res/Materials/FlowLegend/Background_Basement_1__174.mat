@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Background_Basement_1__174
+  m_Shader: {fileID: 4800000, guid: e096994aaa96e564ba983cab77ab886c, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords:
+  - F_ANIM_AXIS_X
+  - F_RIM
+  - _FALLOFFBLEND_ADDITIVE
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _Gradient_texture:
+        m_Texture: {fileID: 2800000, guid: 18e126ad0711188479f2a3daf64f21f7, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0.06}
+    - _MainTex:
+        m_Texture: {fileID: 2800000, guid: c03396e12ad8b78488fa92bd81439b77, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0.08}
+    m_Ints: []
+    m_Floats:
+    - _ColorLerp: 1
+    - _ColorLerp_t: 0.922
+    - _MaskValue: 0.984
+    m_Colors:
+    - _Color_1: {r: 0.25882, g: 0.28627, b: 0.49804, a: 1}
+    - _Color_1_t: {r: 0.28235, g: 0.32549, b: 0.5451, a: 1}
+    - _Color_2: {r: 0.37255, g: 0.42745, b: 0.61961, a: 1}
+    - _Color_2_t: {r: 0.45098, g: 0.52157, b: 0.71765, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

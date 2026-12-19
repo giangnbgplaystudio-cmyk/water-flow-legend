@@ -1,0 +1,136 @@
+{
+ "project": "<tên project>",
+ "figma": {
+  "fileKey": "<key file Figma — mở trong Figma desktop + plugin Figma bridge kết nối>",
+  "pages": {
+   "screens": "0:1",
+   "components": null,
+   "icons": null
+  },
+  "pageNames": {
+   "screens": "Screens",
+   "components": "UI Components",
+   "icons": "Icons"
+  },
+  "defaultSection": "Screens"
+ },
+ "layoutFile": "layout.json",
+ "python": "py -3",
+ "localization": {
+  "dir": "<thư mục bảng dịch, tuỳ chọn>",
+  "sep": "~",
+  "ext": ".csv",
+  "skipHeader": true,
+  "keyPattern": "Key=([^;]+)"
+ },
+ "post": [],
+ "check": {
+  "pctPass": 2
+ },
+ "grid": {
+  "fw": 1080,
+  "fh": 2400,
+  "gap": 160,
+  "rowGap": 240,
+  "pad": 160,
+  "padTop": 200,
+  "cols": 6
+ },
+ "components": {
+  "order": [],
+  "occHooks": [],
+  "patches": {},
+  "base": {
+   "text": {
+    "name": "Text",
+    "prop": "Style",
+    "section": "Text",
+    "defaultText": "New Text",
+    "description": "Chữ dùng chung (prefab Text_Template). Đổi chữ ở property Text, kiểu ở Style.",
+    "variants": {
+     "Plain": "text_template",
+     "Stroke": "text_template_stroke",
+     "Body": "text_body",
+     "Title": "text_title",
+     "Head": "text_head",
+     "CTA": "text_button_CTA"
+    }
+   },
+   "plate": {
+    "name": "Btn-Plate",
+    "prop": "Color",
+    "section": "Button",
+    "description": "Nền nút (prefab button_template_*): shadow + nền 9-slice + glow. Nền 9-slice co giãn được nhưng không nhỏ hơn tổng viền (~84 px mỗi chiều).",
+    "variants": {
+     "Default": "button_template",
+     "Gray": "button_template_gray",
+     "Green": "button_template_green",
+     "Blue": "button_template_blue",
+     "Yellow": "button_template_yellow",
+     "Red": "button_template_red"
+    }
+   },
+   "button": {
+    "name": "Button",
+    "section": "Button",
+    "plateVariant": "Color=Green",
+    "textVariant": "Style=Stroke",
+    "defaultLabel": "Button",
+    "description": "Nút chữ: plate (đổi màu ở Color) + label (đổi chữ ở Text, kiểu ở Style). Dựng từ prefab button_template_* + label text_template_stroke."
+   }
+  }
+ },
+ "rules": {
+  "swapRules": [],
+  "textStyleByPrefab": {
+   "text_template": "Plain",
+   "text_template_stroke": "Stroke",
+   "text_body": "Body",
+   "text_title": "Title",
+   "text_head": "Head",
+   "text_button_CTA": "CTA"
+  },
+  "button": {
+   "templateOccurrence": {
+    "screen": "screen_resume",
+    "path": "popup_template/content/actions/give_up"
+   },
+   "plateLayers": [
+    "btn_shadow",
+    "btn",
+    "container",
+    "glow_press",
+    "glow_hover"
+   ],
+   "colorByPrefab": {
+    "button_template": "Default",
+    "button_template_gray": "Gray",
+    "button_template_green": "Green",
+    "button_template_blue": "Blue",
+    "button_template_yellow": "Yellow",
+    "button_template_red": "Red"
+   },
+   "colorBySha": {
+    "f3c9a10ac8": "Default",
+    "c6535837a2": "Green",
+    "b56c566250": "Blue",
+    "d9bd26e923": "Red",
+    "b05af956e8": "Yellow",
+    "3a72c8a172": "Gray"
+   }
+  }
+ },
+ "unity": {
+  "harness": {
+   "main": {
+    "file": "adapter/unity/harness.cs",
+    "jobsFile": "out/u2f/harness_jobs.txt"
+   }
+  },
+  "driver": {
+   "file": "adapter/unity/open_capture.cs",
+   "reqFile": "out/u2f/open_req.txt"
+  }
+ },
+ "hooks": {}
+}

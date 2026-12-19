@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skill: use-data-csv — CSV config theo từng tính năng</title>
+<style>
+  body { font-family: 'Segoe UI', system-ui, sans-serif; max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; color: #2d3142; background: #fafbfc; line-height: 1.65; }
+  h1 { font-size: 1.6em; border-bottom: 3px solid #34a866; padding-bottom: 8px; }
+  h2 { font-size: 1.25em; margin-top: 1.8em; color: #14502c; }
+  code { background: #eef1f8; padding: 2px 6px; border-radius: 4px; font-size: 0.92em; }
+  pre { background: #1e2433; color: #e8ecf5; padding: 14px 16px; border-radius: 8px; overflow-x: auto; font-size: 0.9em; line-height: 1.5; }
+  pre code { background: none; padding: 0; color: inherit; }
+  .badge { display: inline-block; background: #34a866; color: #fff; border-radius: 12px; padding: 2px 12px; font-size: 0.8em; margin-bottom: 4px; }
+  .rule { background: #e8f6ee; border-left: 4px solid #34a866; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  .warn { background: #fdf0e6; border-left: 4px solid #e08a3c; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  .good { color: #2e8b57; font-weight: 600; }
+  .bad { color: #c0392b; font-weight: 600; }
+  ol li, ul li { margin: 5px 0; }
+</style>
+</head>
+<body>
+<span class="badge">Skill: use-data-csv</span>
+<h1>CSV config — mỗi tính năng tự chứa data của mình</h1>
+<p><strong>Dùng khi nào:</strong> mỗi khi tạo bảng config/balance, thêm 1 CSV data, định nghĩa cặp <code>*Collection</code>/<code>*Model</code>, hoặc đụng vào pipeline import CSV→ScriptableObject.</p>
+
+<p>Data config được viết bằng <strong>CSV</strong> và tự convert thành <strong>ScriptableObject</strong> khi import, do <code>BasePostProcessor</code> (<code>Assets/_Project/Game/Core/Modules/CsvReader/BasePostProcessor.cs</code>) xử lý. <strong>Không bao giờ tạo file <code>.asset</code> bằng tay</strong> — sửa CSV rồi để Unity import.</p>
+
+<h2>Quy ước folder theo từng tính năng (QUAN TRỌNG)</h2>
+<p>Mỗi feature/system tự sở hữu data. CSV nằm trong folder <strong><code>Csv/</code> cùng cấp với <code>Scripts/</code>, <code>Resources/</code>, <code>Visuals/</code></strong> trong folder chủ:</p>
+<pre><code>Features/Staff/
+├── Csv/                         # ← viết CSV ở đây
+│   ├── StaffInfo.csv
+│   └── StaffUpgrade.csv
+├── Resources/Collection/Staff/  # ← .asset tự sinh (không sửa tay)
+│   ├── StaffInfo.asset
+│   └── StaffUpgrade.asset
+├── Scripts/
+└── Visuals/</code></pre>
+<p>Chủ sở hữu có thể là Feature (<code>Features/Staff/</code>) hoặc Game system (<code>Game/Area/</code>, <code>Game/Gameplay/GeneralConfig/</code>). Quy tắc postprocessor áp dụng:</p>
+<div class="rule"><code>{Owner}/Csv/{Name}.csv</code> → <code>{Owner}/Resources/Collection/{TênFolderOwner}/{Name}.asset</code><br>→ load path runtime = <strong><code>Collection/{TênFolderOwner}/{Name}</code></strong>. <code>{TênFolderOwner}</code> là folder chứa trực tiếp <code>Csv/</code> (vd <code>Staff</code>, <code>Cashier</code>, <code>Area</code>, <code>GeneralConfig</code>).</div>
+
+<h2>Đặt tên (reflection dựa vào đây)</h2>
+<p>CSV tên <code>Foo.csv</code> bắt buộc có (ở namespace global, trong <code>Scripts/Data/</code> của feature):</p>
+<ul>
+  <li><code>public class FooCollection : ScriptableObject { public FooModel[] dataGroups; }</code></li>
+  <li><code>[Serializable] public class FooModel { ... }</code> — mỗi cột CSV là 1 public field.</li>
+</ul>
+<p>Hậu tố <code>Collection</code>/<code>Model</code> là bắt buộc — postprocessor gọi <code>Type.GetType("Foo"+"Collection")</code> / <code>"Foo"+"Model"</code>.</p>
+<div class="warn"><strong>Bắt buộc namespace GLOBAL</strong> (không bọc <code>namespace {...}</code>): vì <code>Type.GetType</code> không qualified, class trong namespace sẽ resolve fail âm thầm → <strong>không sinh <code>.asset</code></strong>. (DataManager global cũng không thấy class namespaced.)</div>
+
+<h2>Config 1 dòng → field đơn <code>dataGroup</code> (KHÔNG mảng)</h2>
+<p><code>CsvReader.CreateArray</code> trả về <strong>1 object khi đúng 1 dòng data</strong>, trả <strong>mảng khi ≥2 dòng</strong>. Nên field trong Collection phải khớp số dòng:</p>
+<ul>
+  <li><strong>Nhiều dòng</strong> (list staff, tier…) → <code>public FooModel[] dataGroups;</code></li>
+  <li><strong>1 dòng</strong> (1 bảng setting, 1 gói…) → <code>public FooModel dataGroup;</code> (số ít, không <code>[]</code>)</li>
+</ul>
+<div class="warn"><span class="bad">Gotcha #1:</span> CSV 1 dòng đổ vào field <code>dataGroups[]</code> sẽ ném lỗi ("Chỉ có một phần tử…") → rỗng. <strong>ĐỪNG</strong> chèn thêm dòng 2 trống để lách — dùng <code>dataGroup</code> số ít. Xem <code>MergeConfigCollection</code>. Truy cập: <code>DataManager.Foo.dataGroup</code>.</div>
+
+<h2>Model kế thừa</h2>
+<p><code>{Name}Model</code> CÓ THỂ kế thừa 1 base chung (vd <code>class StarterPackModel : PackTemplateModel {}</code>). <code>CsvReader</code> bind qua <code>type.GetFields(Public|Instance)</code> — <strong>bao gồm field public kế thừa</strong> — nên cột CSV map được cả field của base; subclass có thể rỗng hoặc thêm field riêng. (Base cũng phải global namespace.)</p>
+
+<h2>Truy cập lúc runtime</h2>
+<p><code>CsvAssetDir</code> (<code>Assets/_Project/Core/Modules/CsvReader/CsvAssetDir.cs</code>) được <strong>tự sinh</strong> mỗi lần import (bởi <code>AssetPathGenerate</code>) — <strong>không sửa tay</strong>. Đọc data qua <code>DataManager</code>:</p>
+<pre><code>// DataManager.cs (partial) — thêm 1 property mỗi collection
+public static FooCollection Foo =&gt; Get&lt;FooCollection&gt;();</code></pre>
+<p><code>DataManager.Get&lt;T&gt;()</code> tra <code>CsvAssetDir.{T-bỏ-Collection}</code> rồi load bằng <code>ResLoader</code>.</p>
+
+<h2>Luật format CSV (parser tự viết — đọc kỹ)</h2>
+<ul>
+  <li><strong>Dòng header</strong> = tên cột, phải <strong>lowercase snake_case</strong>; map sang field bằng cách đổi <code>snake_case → camelCase</code> (<code>upgrade_cost_number</code> → <code>upgradeCostNumber</code>). Không phụ thuộc thứ tự.</li>
+  <li><strong>Enum</strong> parse <strong>theo tên</strong> (<code>stat_type</code> = <code>MoveSpeed</code>; <code>location</code> = <code>Lobby</code>).</li>
+  <li><strong>Field mảng trong MỘT ô</strong> (<code>int[]</code>, <code>string[]</code>, mảng enum): phần tử ngăn bằng <code>,</code> hoặc <code>|</code> (<code>~</code> cũng cắt). Parser thử <code>,</code> trước; nếu ra ≤1 phần tử thì thử lại bằng <code>|</code> — nên trong ô có quote dùng kiểu nào cũng được. Mỗi phần tử convert theo type (<code>Convert.ChangeType</code> / enum theo tên).</li>
+  <li><strong>Mảng / dòng con</strong>: dòng cha mang field top-level; các dòng sau để <strong>trống cột khoá của cha</strong> sẽ thành phần tử mảng (xem <code>StaffUpgrade.csv</code>: 1 <code>id</code>, nhiều dòng <code>level</code>).</li>
+</ul>
+<div class="warn"><strong>Bẫy object lồng nhau:</strong> field kiểu object lồng (vd <code>Resource</code>) bị flatten theo <strong>tên field thô</strong> (<code>type</code>, <code>id</code>, <code>number</code>) — KHÔNG có prefix <code>cost_</code> — nên <code>Resource.id</code> đụng cột <code>id</code> của model. <span class="bad">Đừng để field <code>Resource</code> cạnh một cột <code>id</code>.</span> Thay vào đó dùng cột primitive (<code>hire_type/hire_id/hire_number</code>) + property:
+<pre><code>public Resource HirePrice =&gt; new Resource(hireType, hireId, hireNumber);</code></pre>
+Xem <code>StaffInfoModel</code>, <code>UnitLevelConfig</code>. (<code>AreaConfigModel</code> dùng được <code>type,id,number</code> thô vì nó không có cột <code>id</code> top-level.)</div>
+<ul>
+  <li>Tránh ký tự <code>/</code> trong ô — <code>ParseCsv</code> bỏ dòng có chứa <code>/</code>.</li>
+  <li>Collection kiểu <code>ICsvCustomData</code> (vd <code>LanguageData</code>) tự cài <code>ImportData(string)</code> riêng.</li>
+</ul>
+
+<h2>Mảng object phức (vd <code>Resource[]</code>) trong CSV</h2>
+<p>Dùng cơ chế dòng-con: <strong>cột 0 = khoá cha</strong> (non-empty = bản ghi mới; để trống = nối tiếp mảng của bản ghi hiện tại). Field của phần tử thành cột; parser đọc từng phần tử từ các dòng liên tiếp. 1 bản ghi cha trải nhiều dòng:</p>
+<pre><code>product_id,price,sale,type,id,number     ← cột0 (product_id)=khoá cha; type/id/number = Resource
+com.company.game.starter_pack,USD1.99,0,1,1,300000   ← cha + reward[0] (Cash 300000)
+,,,1,2,80                                            ← để trống cột cha → reward[1] (Gem 80)</code></pre>
+<p>→ <code>PackTemplateModel { Resource[] rewards; float sale; string productId; string price; }</code>, rewards 2 phần tử. 1 gói → 1 bản ghi → <code>dataGroup</code> số ít.</p>
+<div class="warn">⚠️ Model cha <strong>KHÔNG được có field trùng tên với field của phần tử</strong> (<code>Resource</code> có <code>type/id/number</code> → model không được có <code>id</code>/<code>type</code>/<code>number</code>; CsvReader map cột theo tên TOÀN CỤC nên đụng nhau). Nếu chỉ cần <strong>1</strong> Resource (không phải mảng), dùng cột primitive + property (vd <code>GrowthFund.csv</code>: <code>free_type,free_id,free_number,paid_type,paid_id,paid_number</code> → property <code>FreeReward</code>/<code>PaidReward</code>) — không đụng, mỗi bản ghi 1 dòng.</div>
+
+<h2>Các bước thêm 1 bảng data mới</h2>
+<ol>
+  <li>Chọn folder chủ (Feature/system dùng nó). Tạo <code>{Owner}/Csv/</code> nếu chưa có.</li>
+  <li>Viết <code>{Owner}/Csv/{Name}.csv</code> với header lowercase snake_case.</li>
+  <li>Thêm <code>{Name}Collection</code> + <code>{Name}Model</code> trong <code>{Owner}/Scripts/Data/</code>, <strong>global namespace</strong>. Field: <code>{Name}Model[] dataGroups</code> nếu nhiều dòng, hoặc <code>{Name}Model dataGroup</code> (số ít) nếu CSV <strong>1 dòng</strong>. Model có thể kế thừa base chung.</li>
+  <li>Thêm <code>public static {Name}Collection {Name} =&gt; Get&lt;{Name}Collection&gt;();</code> vào <code>DataManager</code>.</li>
+  <li>Để Unity import → <code>.asset</code> hiện trong <code>{Owner}/Resources/Collection/{Owner}/</code>, <code>CsvAssetDir</code> tự sinh lại. Đọc qua <code>DataManager.{Name}</code>.</li>
+</ol>
+
+<h2>Localize đi đường riêng</h2>
+<p>CSV localize KHÔNG nằm trong folder <code>Csv/</code> — chúng ở <code>Resources/LocalizationData/{lang}/</code>, xử lý bằng nhánh riêng + downloader. Dùng skill <code>use-localize</code>.</p>
+<p>Reimport thủ công toàn bộ: <code>CsvImportManager.ImportAllData()</code> quét mọi <code>*/Csv/*.csv</code> trong project.</p>
+</body>
+</html>

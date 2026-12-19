@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skill: sync-skills-after-fix — Fix bug xong thì cập nhật lại skill &amp; memory</title>
+<style>
+  body { font-family: 'Segoe UI', system-ui, sans-serif; max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; color: #2d3142; background: #fafbfc; line-height: 1.65; }
+  h1 { font-size: 1.6em; border-bottom: 3px solid #8e44ad; padding-bottom: 8px; }
+  h2 { font-size: 1.25em; margin-top: 1.8em; color: #5b2c6f; }
+  code { background: #eef1f8; padding: 2px 6px; border-radius: 4px; font-size: 0.92em; }
+  pre { background: #1e2433; color: #e8ecf5; padding: 14px 16px; border-radius: 8px; overflow-x: auto; font-size: 0.9em; line-height: 1.5; }
+  pre code { background: none; padding: 0; color: inherit; }
+  .badge { display: inline-block; background: #8e44ad; color: #fff; border-radius: 12px; padding: 2px 12px; font-size: 0.8em; margin-bottom: 4px; }
+  .rule { background: #f3e9f8; border-left: 4px solid #8e44ad; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  .warn { background: #fdf2e3; border-left: 4px solid #e08a2b; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  ol li, ul li { margin: 5px 0; }
+</style>
+</head>
+<body>
+<span class="badge">Skill: sync-skills-after-fix</span>
+<h1>Fix bug xong thì cập nhật lại skill &amp; memory</h1>
+<p><strong>Dùng khi nào:</strong> ngay SAU khi fix bug, đổi hành vi của code dùng chung, đổi tên path/API/prefab, hoặc phát hiện một cái bẫy mới. Skill mô tả hành vi mà code không còn nữa thì <em>tệ hơn là không có skill</em>: session sau làm theo và tạo lại đúng con bug đó.</p>
+
+<div class="rule">Bước này là <strong>phần của cú fix</strong>, không phải việc để lại sau. Chạy sau khi fix đã compile (và đã verify Play Mode nếu là bug runtime), trước khi báo "xong".</div>
+
+<div class="warn"><strong>Cổng root-cause:</strong> nếu không giải thích được <em>vì sao</em> fix chạy — kiểu "đổi X thì hết, không rõ tại sao" — thì KHÔNG được viết thành quy tắc (quy tắc sai độc hơn không có quy tắc). Ghi một memory note ngắn đánh dấu "chưa hiểu, cần điều tra" rồi dừng ở đó.</div>
+
+<h2>1. Ghi rõ cái gì đã đổi</h2>
+<ul>
+  <li><strong>Symbol</strong>: class, method, property, event, enum vừa chạm.</li>
+  <li><strong>Path / tên</strong>: đường dẫn file, path load <code>Resources</code>, tên prefab &amp; GameObject, cột CSV, key localize, tên scene.</li>
+  <li><strong>Quy tắc</strong>: "luôn làm X", "không bao giờ làm Y", kèm <em>lý do</em> — lý do mới là phần sống lâu.</li>
+  <li><strong>Triệu chứng → nguyên nhân</strong>: bug nhìn từ ngoài ra sao vs. thực tế sai ở đâu. Đây là thứ giúp lần sau tìm lại được.</li>
+</ul>
+<p>Rồi nén lại thành 4 dòng — đây là đơn vị sẽ ghi vào skill/memory:</p>
+<pre><code>Triệu chứng:   &lt;nhìn từ ngoài thấy gì — 1 câu&gt;
+Nguyên nhân:   &lt;nguyên nhân THẬT, không phải chỗ vá — 1 câu&gt;
+Fix:           &lt;đã đổi gì, kèm file:dòng hoặc commit&gt;
+QUY TẮC:       &lt;bất biến tái dùng được, viết dạng mệnh lệnh — phần duy nhất phải sống lâu&gt;</code></pre>
+
+<h2>2. Tìm mọi skill có nói tới nó</h2>
+<pre><code># từ gốc repo — tìm trong skill docs những tên vừa đổi
+rg -n "SymbolName|path/fragment|prefab_name" .claude/skills</code></pre>
+<p>Sau đó đọc dòng <code>description</code> ở front-matter của từng <code>.claude/skills/*/SKILL.md</code> và tự hỏi: <em>người làm theo skill này bây giờ có viết ra đúng con bug mình vừa sửa không?</em> Grep bỏ sót phần trùng chủ đề — một skill có thể dạy sai pattern mà không hề nhắc tên symbol. Soi <code>CLAUDE.md</code> y hệt.</p>
+
+<h2>3. Sửa những gì tìm được</h2>
+<ol>
+  <li>Sửa <code>SKILL.md</code>: sửa quy tắc, code mẫu, danh sách bẫy. Viết theo kiểu <strong>ra lệnh</strong> ("làm thế này, vì X"), KHÔNG viết kiểu changelog ("từ 2026-xx ta đã đổi…") — chỉ ghi sự thật hiện tại. <strong>Xoá câu sai cũ</strong> — không được để quy tắc đúng và quy tắc cũ sai tồn tại song song, agent sau sẽ chọn bừa. Nếu đã có quy tắc tương đương thì <strong>gia cố tại chỗ</strong> (thêm ví dụ/ngưỡng mới vào đúng dòng đó), đừng thêm bullet anh em.</li>
+  <li>Sửa <code>SKILL.vi.html</code> cùng folder với <em>đúng</em> thay đổi đó, bằng tiếng Việt. Không được để nó cũ — đây là bản người đọc. Code mẫu, path, tên node giữ nguyên văn.</li>
+  <li>Nới <code>description</code> ở front-matter nếu cú fix hé ra một tình huống trigger mới (một triệu chứng mà từ giờ skill nên được gọi ra). Description là thứ DUY NHẤT quyết định skill có được load hay không. <strong>Nếu bug xảy ra vì skill đúng KHÔNG hề được gọi, thì lỗi nằm chính ở <code>description</code></strong> — bổ sung trigger phrase còn thiếu (cả tiếng Việt lẫn English), đừng phình thân skill.</li>
+  <li>Bẫy mới chưa có chỗ ở:
+    <ul>
+      <li>skill gần nhất đã bao chủ đề đó → thêm một bullet vào mục bẫy của nó;</li>
+      <li>là vùng thật sự mới → tạo skill mới (<code>SKILL.md</code> + <code>SKILL.vi.html</code>) và nói rõ trong báo cáo.</li>
+    </ul>
+  </li>
+  <li>Đổi kiến trúc/convention toàn dự án thì cập nhật cả <code>CLAUDE.md</code> — file đó load MỌI session, skill thì chỉ load khi cần.</li>
+</ol>
+
+<h2>4. Ghi vào memory của dự án</h2>
+<div class="warn">Memory nằm <strong>trong repo này</strong>: <code>.claude/memory/</code> — không để ở thư mục home của máy nữa.</div>
+<ul>
+  <li>Một fact = một file: <code>.claude/memory/&lt;slug-kebab-ngắn&gt;.md</code>.</li>
+  <li>Front-matter <code>name</code> / <code>description</code> / <code>metadata.type</code> (<code>user</code> | <code>feedback</code> | <code>project</code> | <code>reference</code>).</li>
+  <li>Nội dung viết <strong>tiếng Anh</strong> (chat vẫn tiếng Việt), có <code>**Why:**</code> và <code>**How to apply:**</code> với loại <code>feedback</code>/<code>project</code>. Liên kết note khác bằng <code>[[slug]]</code>.</li>
+  <li>Thêm ĐÚNG một dòng trỏ vào <code>.claude/memory/MEMORY.md</code>: <code>- [Tiêu đề](file.md) — móc nhớ</code>. Không bao giờ nhét nội dung vào file index.</li>
+  <li><strong>Kiểm tra note đã có trước đã</strong> (<code>ls .claude/memory</code> / grep index) rồi cập nhật, đừng tạo bản gần-trùng. Note nào cú fix chứng minh là sai thì xoá.</li>
+  <li>Đừng ghi thứ repo đã nói (cấu trúc code, git history, nội dung <code>CLAUDE.md</code>). Ghi thứ không hiển nhiên: vì sao cách làm hiển nhiên lại sai, mắt xích triệu chứng→nguyên nhân, cái bẫy.</li>
+</ul>
+
+<h2>5. Báo cáo</h2>
+<p>Khi cú fix được commit, các file <code>SKILL.md</code> / <code>SKILL.vi.html</code> / memory vừa sửa phải vào <strong>cùng commit</strong> — fix + bài học đi thành một khối, revert fix là thấy luôn quy tắc đi kèm.</p>
+<p>Nói rõ: đã cập nhật skill nào, viết/sửa memory note nào, và cái gì cố ý KHÔNG đổi (ví dụ skill có nhắc symbol nhưng lời khuyên vẫn đúng). Nếu cú fix trái với một quy tắc người dùng đặt trước đó thì nói ra, đừng âm thầm viết lại quy tắc.</p>
+
+<h2>Đừng</h2>
+<ul>
+  <li>Đừng viết lại cả skill vì một dòng cũ — sửa nhỏ nhất mà đúng.</li>
+  <li>Đừng bịa quy tắc mà cú fix không chứng minh. Một cú fix ≠ convention toàn dự án, trừ khi lý do tổng quát hoá được.</li>
+  <li>Đừng thêm memory note cho thứ chỉ có ý nghĩa trong đúng cuộc hội thoại này.</li>
+</ul>
+<p><strong>Lưu trữ:</strong> note memory của project nằm ở <code>.claude/memory/</code> (index <code>MEMORY.md</code>); đọc note cũ trước rồi cập nhật thay vì tạo trùng; chỉ cập nhật skill tại <code>.claude/skills/</code>. Không tự đồng bộ ra thư mục cá nhân.</p>
+</body>
+</html>

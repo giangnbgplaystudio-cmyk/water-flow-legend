@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skill: use-ui-templates — Build UI từ template prefab</title>
+<style>
+  body { font-family: 'Segoe UI', system-ui, sans-serif; max-width: 920px; margin: 0 auto; padding: 24px 20px 60px; color: #2d3142; background: #fafbfc; line-height: 1.65; }
+  h1 { font-size: 1.6em; border-bottom: 3px solid #9b59b6; padding-bottom: 8px; }
+  h2 { font-size: 1.25em; margin-top: 1.8em; color: #4a235a; }
+  h3 { font-size: 1.05em; margin-top: 1.4em; color: #4a235a; }
+  code { background: #eef1f8; padding: 2px 6px; border-radius: 4px; font-size: 0.92em; }
+  pre { background: #1e2433; color: #e8ecf5; padding: 14px 16px; border-radius: 8px; overflow-x: auto; font-size: 0.88em; line-height: 1.5; }
+  pre code { background: none; padding: 0; color: inherit; }
+  .badge { display: inline-block; background: #9b59b6; color: #fff; border-radius: 12px; padding: 2px 12px; font-size: 0.8em; margin-bottom: 4px; }
+  .rule { background: #f4ecf7; border-left: 4px solid #9b59b6; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  .warn { background: #fdecea; border-left: 4px solid #e74c3c; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 0.93em; }
+  th, td { border: 1px solid #d8dce6; padding: 7px 10px; text-align: left; vertical-align: top; }
+  th { background: #f0ebf4; }
+  td code { white-space: nowrap; }
+  ol li, ul li { margin: 5px 0; }
+</style>
+</head>
+<body>
+<span class="badge">Skill: use-ui-templates</span>
+<h1>Build UI từ template prefab</h1>
+<p><strong>Dùng khi nào:</strong> mỗi khi tạo screen prefab, popup, button, money bar, slider, text label hay notification badge mới. Mọi UI mới đều compose từ các template prefab dùng chung tại:</p>
+<pre><code>Assets/_Project/Features/_Top/Common/Resources/Templates/</code></pre>
+<p><strong>Ràng buộc đường dẫn.</strong> Có hai layout; mọi đường dẫn trong skill viết theo layout thứ nhất, dự án dùng layout thứ hai thì tự ánh xạ:</p>
+<table><thead><tr><th>Layout</th><th>Gốc Templates</th><th>Art dùng chung (<code>UI_common</code>)</th><th>Script trên prefab</th></tr></thead><tbody>
+<tr><td>Layout A (legacy, <code>Features/_Top/Common/...</code>)</td><td><code>Assets/_Project/Features/_Top/Common/Resources/Templates/</code></td><td><code>Features/_Top/Common/Visuals/UI_common/</code></td><td><code>Features/_Top/Common/Scripts</code>, <code>Game/Core/Modules/UI</code></td></tr>
+<tr><td>Layout B (package UI Kit, <code>Assets/_Project/Visuals/ArtAsset/UIKit/...</code>)</td><td><code>Assets/_Project/Visuals/ArtAsset/UIKit/Templates/</code></td><td><code>Assets/_Project/Visuals/ArtAsset/UIKit/Visuals/UI_common/</code></td><td>package UI Kit (<code>&lt;company&gt;.uikit</code>, assembly riêng)</td></tr>
+</tbody></table>
+<p>Ở dự án UI Kit (Layout B), folder này được copy vào bằng <strong>Import content</strong> của package manager nội bộ công ty trên entry UI Kit (nằm trong <code>Samples~/UIKit</code> của package; re-import sẽ ghi đè chỉnh sửa local). Script giống hệt, chỉ khác mọi lời gọi vào game đi qua <code>Game.Runtime.UiKitBridge</code> — nối một lần lúc khởi động (tra tiền, đường dẫn icon, <code>Localize(key, categoryInt)</code>, tên event, rung, khoá scroll, <code>CloseScreen</code>); <code>LocalizeHelper.Category</code> ở đó là <code>int</code>, nút đóng deVoid <code>CloseScreenButton</code> là <code>UiKitCloseScreenButton</code>, và effect của template cần cài package UIEffect legacy (<code>&lt;company&gt;.uieffect-legacy</code>, UIEffect v3).</p>
+<div class="warn"><strong>Không bao giờ</strong> tự dựng button/popup/text từ <code>Image</code>+<code>Button</code>+<code>Text</code> thô — instantiate template tương ứng để có sẵn styling, press animation (<code>ButtonPressFeel</code>), shadow, hook localize; và khi đổi style toàn cục thì mọi screen tự cập nhật theo.</div>
+
+<h2>KHÔNG dựng UI bằng code — không có ngoại lệ</h2>
+<p><code>new GameObject(name, typeof(RectTransform), typeof(Image))</code>, <code>AddComponent&lt;Canvas&gt;()</code>, set tay <code>anchorMin</code>/<code>sizeDelta</code>/<code>sortingOrder</code> — tất cả những thứ đó không được nằm trong code runtime, <strong>kể cả mấy ca trông có vẻ được miễn</strong>:</p>
+<table>
+<tr><th>Nghe như được miễn vì…</th><th>Vẫn phải là prefab</th></tr>
+<tr><td>“Canvas rỗng thôi mà, có gì để thiết kế đâu.”</td><td>Canvas rỗng <em>chính là</em> config: render mode, sorting order, reference resolution + match mode của scaler. Để trong prefab thì chỉnh được mà không phải recompile. → <code>toast_layer</code>, <code>touch_fx_canvas</code>.</td></tr>
+<tr><td>“Đây là HUD tự sinh, đâu phải screen.”</td><td>Gắn MonoBehaviour lên chính root canvas của prefab, bootstrap <code>Instantiate</code> nó ra. → <code>kitchen_ready_indicator</code>.</td></tr>
+<tr><td>“Clone dùng một lần, tween xong là Destroy.”</td><td>Một prefab với <code>Image</code> cấu hình sẵn; code chỉ chép sprite/color/size vào bản clone. → <code>create_fly_ingredient</code>.</td></tr>
+<tr><td>“Nó mượn art từ prefab khác lúc runtime.”</td><td>Gán sprite trong inspector của prefab. Đi bới <code>SpriteRenderer</code> trong prefab khác để tìm “cái sprite box” <strong>theo tên node con</strong> là cỗ máy sinh lỗi âm thầm — ai đó đổi tên node là hỏng.</td></tr>
+</table>
+<div class="rule">Ranh giới: <strong>prefab giữ phần “trông như thế nào”, code giữ phần “khi nào hiện ra”.</strong> Sprite, size, anchor, màu, canvas/scaler, sorting order, bố cục component → prefab. Show/hide, tween, đăng ký event, <code>onClick.AddListener</code> → code, thao tác qua tham chiếu <code>[SerializeField]</code>.</div>
+
+<h3>Pattern: HUD overlay tự bootstrap</h3>
+<p>Dành cho HUD phải tồn tại mà không đặt vào scene nào — script nằm trên root canvas của prefab, nên chỉ có đúng một GameObject và không có mẩu hierarchy nào dựng bằng code:</p>
+<pre><code>[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+private static void Bootstrap()
+{
+    if (_instance != null) return;
+
+    var prefab = ResLoader.Load(PathResourceUtils.pathKitchenReadyIndicator);
+    if (prefab == null) { Debug.LogWarning("[KitchenReadyIndicator] thiếu prefab …"); return; }
+
+    var go = Instantiate(prefab);
+    go.name = "[KitchenReadyIndicator]";
+    DontDestroyOnLoad(go);
+    _instance = go.GetComponent&lt;KitchenReadyIndicator&gt;();
+}</code></pre>
+<p>Các prefab overlay đang có, đều dùng scaler chuẩn 1080×2400 / Expand, path khai báo trong <code>PathResourceUtils</code>: <code>Prefabs/UI/kitchen_ready_indicator</code> (order 9000) · <code>Prefabs/UI/touch_fx_canvas</code> (15000) · <code>Prefabs/UI/toast_layer</code> (30000, có <code>overrideSorting</code>).</p>
+
+<div class="warn"><strong>Bẫy — HUD tự bootstrap sống từ SplashScene, nên nó hiện luôn trên màn loading.</strong>
+<code>AfterSceneLoad</code> + <code>DontDestroyOnLoad</code> nghĩa là object có mặt từ trước khi người chơi vào game, mà sorting order của nó thì nằm trên cả ảnh splash. Phải làm ĐỦ hai việc, không phải một:
+<pre><code>private void Awake()
+{
+    // Prefab để content BẬT cho dễ chỉnh art — vào game là tắt ngay frame đầu.
+    // Refresh() chỉ chạy theo event nên lần refresh đầu tiên có thể còn xa lắm.
+    if (box != null) box.gameObject.SetActive(false);
+}
+
+// …và mọi quyết định hiện/ẩn đều đi qua cùng một cổng:
+bool show = hasSomethingToSay &amp;&amp; UILoader.IsHomeReady &amp;&amp; !UILoader.HasOpenWindow;</code></pre>
+<code>UILoader.IsHomeReady</code> = panel Home đã lên <em>và</em> màn loading đã hạ. Cùng luật đó cho mọi thứ tự bật lên: nghe <code>EventName.HomeReady</code>, KHÔNG nghe <code>EventName.InitComplete</code> — InitComplete bắn lúc SplashScene còn đang là scene hiện tại.</div>
+<div class="warn"><strong>Luật này dính nặng nhất ở chỗ "chỉ là cái label thôi mà".</strong> Dòng version, device id, đồng hồ đếm ngược, câu báo danh sách rỗng — nhìn quá đơn giản nên hay bị dựng tay bằng <code>new GameObject(...)</code> + <code>AddComponent&lt;Text&gt;()</code>. Hậu quả: thiếu <code>UIShadow</code> nên chữ phẳng lì trong khi mọi label khác của game đều có viền, và đổi font thì không tới được nó. Mọi label đều là instance của <code>text_body</code>; label bấm được thì chỉ cần thêm <code>Button</code> lên chính nó (<code>Text</code> đã là <code>Graphic</code> nên tự làm <code>targetGraphic</code>, không cần chèn <code>Image</code> trong suốt). Tương tự, nút "X" nhỏ là instance <code>button_close</code>, không phải ô vuông đỏ tự vẽ. Chỉ những mảng art không có template — nền hàng, ô avatar, icon cúp — mới để <code>Image</code> trần.</div>
+
+<div class="warn"><strong>Bẫy — không tint ra được màu chính xác.</strong> <code>Image.color</code> là phép NHÂN đè lên sprite, mà mọi sprite nút ở đây đều là tông trung tính ám vàng (<code>button_normal_gray</code> sáng nhất chỉ luminance 187) — nên không có giá trị tint nào cho ra nút trắng hay đúng màu brand. Bảng màu không có nút màu cần thì SINH một biến thể recolour từ PSD nút có sẵn (map luminance từng pixel lên ramp quanh màu đích, <code>out = target * (L / faceLuminance)</code>), rồi import với ĐÚNG <code>spriteBorder</code> của sprite gốc. Làm cả state <code>press</code>, không thì SpriteSwap gãy. Đừng thay nút bằng hình chữ nhật bo góc phẳng tự vẽ — đó là thứ làm một màn hình hết giống game.</div>
+
+<div class="warn"><strong>Bẫy — <code>overrideSorting</code> không lưu được qua Canvas API.</strong> <code>canvas.overrideSorting = true</code> là no-op khi canvas đang là canvas <em>gốc</em>, mà lúc author prefab thì nó luôn là gốc. Cờ này âm thầm nằm ở <code>false</code> và layer sắp lớp sai ngay khi bị lồng dưới một canvas khác. Phải ghi thẳng serialized field:
+<pre><code>var so = new UnityEditor.SerializedObject(prefabRoot.GetComponent&lt;Canvas&gt;());
+so.FindProperty("m_OverrideSorting").boolValue = true;
+so.ApplyModifiedPropertiesWithoutUndo();</code></pre>
+Kiểm lại bằng cách đọc <code>m_OverrideSorting</code> từ asset load lại, đừng đọc <code>canvas.overrideSorting</code>.</div>
+
+<h2>Layout đến từ PSD → đi cặp với skill <code>merge-psd-ui</code></h2>
+<p>Skill này quyết định <strong>dựng từ cái gì</strong> (template nào, sprite khung nào, không bao giờ GameObject thô); skill <code>merge-psd-ui</code> quyết định <strong>đặt ở đâu và style thế nào</strong> khi artist giao PSD. Ranh giới rất rõ: <code>merge-psd-ui</code> import PSD thành một node <code>psd</code> tạm trong prefab màn, đo tâm/size từng layer theo hệ canvas, rồi đặt/style <strong>các instance template từ catalog này</strong> đúng toạ độ đó và xoá node <code>psd</code>. Không bao giờ dùng con của node psd làm UI — nó chỉ là bản vẽ toạ độ.</p>
+<div class="rule">Gặp yêu cầu “làm UI theo psd”, “xếp UI theo PSD”, “ghép psd vào prefab” → chạy <code>merge-psd-ui</code>; mọi text/button/badge mới nó cần vẫn lấy từ đây (<code>text_body</code>, <code>button_template_*</code>, khung popup từ <code>UI_common/popup/</code>). Số đo layout thật của <code>window_template</code> / <code>popup_template</code> / <code>text_body</code> / <code>button_template</code> nằm ở bảng Binding của skill đó.</div>
+
+<h2>Workflow chính: tạo screen prefab mới</h2>
+<p>Một screen là <strong>prefab variant</strong> của screen template, compose từ các template <strong>prefab instance</strong> (giữ nguyên link, KHÔNG unpack). Ví dụ thực tế: <code>screen_dish_details.prefab</code> là variant của <code>window_template.prefab</code>, chứa instance của <code>popup_template</code>, <code>text_body</code>, <code>button_purchase_currency</code>, <code>button_template_icon</code>.</p>
+<ol>
+  <li>Tạo root screen là <strong>variant</strong> của:
+    <ul>
+      <li><code>ScreenTemplates/window_template.prefab</code> — cho <strong>Window</strong> (modal/overlay; có sẵn <code>background_popup</code> + container <code>SafeArea</code> + tap-to-close)</li>
+      <li><code>ScreenTemplates/screen_template.prefab</code> — cho <strong>Panel</strong> (Canvas + CanvasScaler + CanvasGroup trần)</li>
+    </ul>
+  </li>
+  <li>Compose nội dung bằng cách kéo/instantiate template prefab làm con (giữ là prefab instance; override sprite/text/size theo từng chỗ dùng).</li>
+  <li>Thêm screen controller (<code>AWindowController&lt;TProps&gt;</code> / <code>APanelController&lt;TProps&gt;</code>) vào root.</li>
+  <li>Lưu vào <code>Resources/Screen/{screenId}.prefab</code> của feature (xem cấu trúc feature trong CLAUDE.md + <code>ScreenIds</code>).</li>
+</ol>
+
+<p>Tự động hoá bằng editor code (Unity MCP <code>unity_execute_code</code>):</p>
+<pre><code>// Variant của window_template
+var tpl = UnityEditor.AssetDatabase.LoadAssetAtPath&lt;GameObject&gt;(
+    "Assets/_Project/Features/_Top/Common/Resources/Templates/ScreenTemplates/window_template.prefab");
+var inst = (GameObject)UnityEditor.PrefabUtility.InstantiatePrefab(tpl);
+inst.name = "screen_my_feature";
+// ... thêm các template instance con cùng cách (InstantiatePrefab + SetParent, false) ...
+UnityEditor.PrefabUtility.SaveAsPrefabAsset(inst, "Assets/_Project/Features/MyFeature/Resources/Screen/screen_my_feature.prefab");
+UnityEngine.Object.DestroyImmediate(inst);</code></pre>
+<div class="rule"><code>InstantiatePrefab</code> (không phải <code>Object.Instantiate</code>) mới giữ được link template — <code>SaveAsPrefabAsset</code> trên root còn link sẽ tạo ra variant; các con còn link trở thành nested prefab instance.</div>
+
+<h2>Catalog template</h2>
+
+<h3>ScreenTemplates/</h3>
+<table>
+  <tr><th>Prefab</th><th>Công dụng</th></tr>
+  <tr><td><code>window_template</code></td><td>Base cho mọi Window. Root: Canvas/CanvasScaler/GraphicRaycaster/CanvasGroup. Con: <code>background_popup</code> (nền tối + tap đóng, <code>BackgroundPopup</code>), <code>container</code> (<code>SafeArea</code>) — đặt nội dung vào trong <code>container</code>.</td></tr>
+  <tr><td><code>screen_template</code></td><td>Base cho mọi Panel (root canvas trần).</td></tr>
+</table>
+
+<h3>PopupTemplates/</h3>
+<table>
+  <tr><th>Prefab</th><th>Công dụng</th></tr>
+  <tr><td><code>popup_template</code></td><td>Khung popup chuẩn: <code>popup_container</code> (bg + header <code>top_container_popup</code> gồm title text (<code>LocalizeHelper</code>), icon title, nút đóng <code>button_back</code>).</td></tr>
+  <tr><td><code>popup_template_notice</code></td><td>Variant của <code>popup_template</code> + body <code>txt_desc</code> + <code>button_container</code> với <code>btn_NO</code>/<code>btn_YES</code>.</td></tr>
+  <tr><td><code>popup_notice_positive</code> / <code>_negative</code></td><td>Variant theo theme của notice (xác nhận / cảnh báo).</td></tr>
+  <tr><td><code>top_container_popup</code></td><td>Riêng dải header (title + đóng) khi cần mà không lấy cả khung.</td></tr>
+  <tr><td><code>top_container</code></td><td>Header kiểu screen (nút back + icon + title).</td></tr>
+  <tr><td><code>background_popup</code></td><td>Nền tối + click-to-close (<code>BackgroundPopup</code>). Đã có sẵn trong <code>window_template</code>.</td></tr>
+  <tr><td><code>txt_title</code></td><td>Text style tiêu đề.</td></tr>
+</table>
+
+<h3>ButtonTemplates/ <small>(root nào cũng có: Image+Button+CanvasGroup+ButtonPressFeel+PropogateDrag)</small></h3>
+<table>
+  <tr><th>Prefab</th><th>Công dụng</th></tr>
+  <tr><td><code>button_template</code></td><td>Base trần (bg_button + <code>container</code> rỗng). Các button khác là variant của nó.</td></tr>
+  <tr><td><code>button_template_icon</code></td><td>Button chỉ icon. Variant: <code>button_close</code>, <code>button_back</code>, <code>button_copy_text</code>.</td></tr>
+  <tr><td><code>button_template_common_txt</code></td><td>Button chỉ text. Variant: <code>button_tab</code> (bg_normal/bg_focus + text có <code>LocalizeHelper</code>).</td></tr>
+  <tr><td><code>button_template_common_txt&amp;icon</code></td><td>Button icon + text.</td></tr>
+  <tr><td><code>button_purchase</code> (+<code>_ads</code>, <code>_currency</code>, <code>_free</code>, <code>_iap</code>)</td><td>Button mua, nhúng sẵn <code>money_bar_require_view</code> (icon tiền + số lượng, <code>MoneyBarRequireView</code>). Chọn variant đúng loại chi phí.</td></tr>
+</table>
+
+<h3>MoneyBarTemplates/</h3>
+<table>
+  <tr><th>Prefab</th><th>Công dụng</th></tr>
+  <tr><td><code>money_bar</code></td><td>Cả hàng currency top-bar (energy slider + energy/coin/gem, <code>ShowingObjectController</code>).</td></tr>
+  <tr><td><code>button_money_bar</code></td><td>Hiển thị 1 loại tiền (<code>MoneyBarView</code>).</td></tr>
+  <tr><td><code>button_money_bar_slider</code></td><td>Tiền kèm slider fill (vd energy).</td></tr>
+  <tr><td><code>money_bar_require_view</code></td><td>Hiển thị "icon tiền + số lượng yêu cầu" (<code>MoneyBarRequireView</code>).</td></tr>
+</table>
+
+<h3>TextTemplates/ + các nhóm khác</h3>
+<table>
+  <tr><th>Prefab</th><th>Công dụng</th></tr>
+  <tr><td><code>text_template</code> → <code>text_body</code> (variant)</td><td>Label chuẩn (Text + UIShadow). Hầu hết label dùng <code>text_body</code>.</td></tr>
+  <tr><td><code>notification_dot</code> / <code>notification_count</code> / <code>notification_text</code></td><td>Chấm đỏ / badge số / badge text (<code>NotificationView</code>).</td></tr>
+  <tr><td><code>slider_template</code> / <code>slider_splash_template</code></td><td>Progress bar (bản splash có text %).</td></tr>
+</table>
+<p>(<code>UIToolKit/</code> chứa file theme UI Toolkit — không thuộc workflow prefab.)</p>
+<div class="warn"><strong>Dự án này dùng UGUI <code>Text</code>, KHÔNG dùng TextMeshPro.</strong> Đừng thêm <code>TextMeshProUGUI</code>/<code>TextMeshPro</code> vào bất cứ đâu — kể cả badge world-space hay overlay chỉ dùng cho dev. Mọi label là instance của <code>text_body</code>; label world-space thì theo mẫu <code>customer_speech_bubble</code> (Canvas World Space, sorting layer <code>TextDamage</code>, root scale 0.01, bên trong là <code>text_body</code>). Dùng TMP còn kéo thêm file font atlas vào diff vô ích.</div>
+<div class="warn"><strong>Bẫy — <code>supportRichText</code> không bật được từ prefab.</strong> <code>text_body</code> để rich text TẮT, mà <code>true</code> lại đúng bằng default của <code>Text</code> nên Unity KHÔNG ghi override lên instance: đọc asset ra <code>true</code> nhưng instance lúc chạy vẫn <code>false</code> và in nguyên văn thẻ <code>&lt;color=…&gt;</code> lên màn hình. Label nào cần thẻ màu thì set <code>label.supportRichText = true</code> trong <code>Awake()</code>.</div>
+
+<h3>Ô reward / list: <code>Icon_View_Template/icon_view</code> — re-skin bằng VARIANT</h3>
+<p><code>icon_view</code> (<code>Features/_Top/Common/Resources/Templates/Icon_View_Template/</code>) là ô mà <code>RewardListView</code> và list quest / weekly goal clone lúc runtime (<code>ResourceIconView</code> đổ <code>icon</code> + <code>text_value</code> từ một <code>Resource</code>). Hai bẫy khi một màn muốn kiểu riêng:</p>
+<ul>
+<li>Root có <strong><code>AspectRatioFitter</code> (HeightControlsWidth, ratio 1.25)</strong> chạy SAU <code>GridLayoutGroup</code> → ô khai 189x186 lại ra 232x186. Đặt <code>aspectRatio = cellW / cellH</code> trên variant; đừng tắt component vì các màn dùng grid mặc định đang dựa vào nó.</li>
+<li><code>frame_icon</code> mặc định <strong>bị tắt</strong> (sprite <code>ItemFrame02_Single_Navy</code>), <code>icon</code> stretch theo frame, <code>text_value</code> bật Best Fit.</li>
+</ul>
+<p>Đừng sửa thẳng <code>icon_view</code> cho một màn — bốn prefab đang dùng chung. Lưu VARIANT cạnh feature (<code>Features/StarterPack/Resources/icon_view_starter_pack.prefab</code>), bật <code>frame_icon</code> với frame của feature, sửa ratio, set size <code>icon</code> rõ ràng, tắt Best Fit trước khi đặt font size, rồi trỏ <code>RewardListView.itemPrefab</code> vào variant.</p>
+
+<h3>Tag "NEW" chỉ có MỘT kiểu — copy lại, đừng tự chế</h3>
+<p>Mọi tag "đồ mới" trong game đều là dải ruy-băng ở <code>screen_create_result</code> →
+<code>badge_new</code>. KHÔNG dựng từ <code>notification_text</code>, từ Image đỏ trơn, hay
+<code>Label_Ribbon_White</code> tô màu:</p>
+<table>
+  <tr><th>Thành phần</th><th>Giá trị</th></tr>
+  <tr><td>root <code>badge_new</code></td><td>GameObject thường, Image sprite <code>label_new</code>
+    (<code>Common/Visuals/UI_common/label/label_new.psd</code>), màu trắng, type <strong>Sliced</strong>,
+    tắt raycast, sizeDelta <strong>149.38 × 62</strong></td></tr>
+  <tr><td>con <code>text_new</code></td><td>instance của <code>TextTemplates/text_body</code>, stretch full,
+    text <code>NEW</code>, font size <strong>34</strong>, style <strong>Bold</strong>,
+    <code>UIShadow</code> màu <code>#800E14</code>, <code>LocalizeHelper</code> key
+    <code>create_new_badge</code></td></tr>
+</table>
+<p>Muốn nhỏ lại cho vừa chỗ thì chỉnh <strong><code>localScale</code></strong>, TUYỆT ĐỐI không thu
+<code>sizeDelta</code> — sprite là 9-slice nên rect nhỏ đi mà góc vẫn giữ nguyên pixel, nhìn ruy-băng
+béo hẳn ra. Scale đang dùng: create_result <code>1.0</code>, cell create_summary <code>0.75</code>,
+<code>dish_cell_view</code> <code>0.62</code>, <code>feature_unlock_item</code> <code>0.55</code>.</p>
+
+<h3>Hai thứ catalog KHÔNG có: dropdown và ô nhập chữ</h3>
+<p>Không có template dropdown, cũng không có template input field. Thả thẳng <code>Dropdown</code> hay
+<code>InputField</code> trần của Unity vào màn là màn đó lập tức trông như "đồ editor dán vào game":
+hierarchy mặc định (<code>Template/Viewport/Item/Scrollbar</code>, hộp trắng, chữ <code>#323232</code>)
+không có lấy một sprite nào của dự án, mà sửa lại hết còn tốn công hơn là không dùng.</p>
+<ul>
+  <li><strong>Dropdown → nút bấm-đổi-vòng dựng từ <code>button_template_common_txt</code>.</strong> Nhãn hiện
+  giá trị đang chọn, bấm là nhảy sang giá trị kế. Một instance template, không kèm hierarchy ẩn nào:
+<pre><code>private void CycleKind()
+{
+    int count = System.Enum.GetValues(typeof(MailRewardKind)).Length;
+    _kind = (MailRewardKind)(((int)_kind + 1) % count);
+    Refresh();      // nhãn + các ô mà loại đó hiện/ẩn
+}</code></pre></li>
+  <li><strong>Ô nhập chữ → khung + 2 instance <code>text_body</code>.</strong> Copy đúng
+  <code>screen_enter_name/input_name</code>: root là <code>Image</code> (sprite
+  <code>frame_base_popup_inside</code>, <strong>Sliced</strong>, tint <code>#D7B27D</code>) +
+  <code>InputField</code>; hai con <code>text_value</code> và <code>text_placeholder</code> là instance
+  <code>text_body</code> stretch với inset 24/12, màu trắng — placeholder <code>#FFFFFFA6</code> +
+  <em>Italic</em>. Gán <code>targetGraphic</code>, <code>textComponent</code>, <code>placeholder</code>, và đặt
+  <code>supportRichText = false</code>. <strong>Tắt Best Fit</strong> và set <code>fontSize</code> cứng: để
+  Best Fit thì chữ tự co giãn lúc gõ và con trỏ trôi lệch khỏi chữ.</li>
+</ul>
+<p>Bản mẫu để tham khảo: <code>screen_admin</code> (Send Mail) — cả một form gồm ô nhập, nút chọn xoay vòng
+và nút thời hạn, không có widget nào vẽ tay.</p>
+
+<h2>Xoá component trong template = ref của màn dùng nó CHẾT LẶNG LẼ</h2>
+<p>Dựng lại template mà xoá component (kể cả xoá xong thêm lại cái tương đương) thì mọi reference
+serialize mà các prefab tiêu thụ đang trỏ <strong>vào</strong> component đó thành ref treo — runtime ra
+<code>null</code>, <strong>không có lỗi console</strong>, guard <code>if (field != null)</code> lặng lẽ bỏ qua và
+<strong>nội dung placeholder của template hiện ra thay cho dữ liệu thật</strong>.</p>
+
+<div class="warn"><strong>Triệu chứng đặc trưng: nút mua hiện icon gem + <code>32767</code>.</strong> Đó là ref
+<code>MoneyBarRequireView</code> bị treo, hoặc component có <code>icon</code>/<code>value</code> chưa gán (để None thì
+NRE bị nuốt trong <code>async void SetData</code>). Vụ 2026-08: dựng lại chuỗi <code>button_purchase</code> làm
+<code>screen_staff_info</code> (giá thuê/nâng cấp), <code>screen_lucky_spin</code> (giá gem),
+<code>screen_shop</code> (giá refresh) và 3 container của Shop cùng dính.</div>
+
+<ul>
+  <li><strong>Mỗi variant <code>button_purchase_*</code> tự mang <code>MoneyBarRequireView</code> RIÊNG</strong> trên node
+  <code>container/money_bar_require_view</code> (<code>_ads</code>, <code>_currency</code>, <code>_free</code>,
+  <code>_currency&amp;text</code> có; base <code>button_purchase</code> và <code>_iap</code> không — ĐỪNG thêm vào base,
+  variant nào đã có sẵn sẽ bị đúp thành 2 cái).</li>
+  <li>Thêm component đó thì <strong>phải gán <code>icon</code> → con <code>icon</code> (Image) và <code>value</code> → con
+  <code>text_body</code> (Text)</strong> — để None là giá không bao giờ đổ vào.</li>
+  <li>Sau mỗi lần dựng lại template, <strong>quét mọi prefab tiêu thụ</strong>: dò field MonoBehaviour đúng kiểu component,
+  check <code>SerializedObject</code> → <code>objectReferenceValue == null</code>, gán lại bằng
+  <code>button.GetComponentInChildren&lt;T&gt;(true)</code>. Mẹo grep: <code>grep -rn "equireView: {fileID:" --include=*.prefab</code>.</li>
+</ul>
+
+<h2>Khung/thẻ trong popup — chỉ lấy sprite từ MỘT thư mục</h2>
+<p>Mọi khung, panel, thẻ, nền hàng, box mục nằm <strong>trong popup</strong> đều lấy sprite từ đúng
+<code>Assets/_Project/Features/_Top/Common/Visuals/UI_common/popup/</code>: <code>frame_base_popup</code> (khung ngoài),
+<code>frame_base_popup_inside</code> / <code>_inside1</code> (thẻ nội dung, slice cả 4 chiều),
+<code>frame_base_popup_deco</code> (dải/nhãn ngang), <code>frame_header</code> (header).
+<code>frame_header</code>, <code>deco</code>, <code>tab_popup_*</code> có border trên/dưới = 0 → chỉ slice ngang, kéo cao là nhoè art.</p>
+
+<div class="warn"><strong>Các sprite này là art TRẮNG — phải tint.</strong> Chúng xuất ra trắng/xám trung tính và lấy màu từ
+<code>Image.color</code> của instance. Bỏ vào mà không tint thì ra một ô trắng trơn, trông như placeholder chưa style chứ không
+phải thẻ màu kem như mockup. Số đã dùng trong <code>screen_build_info</code>: thẻ nội dung <code>#E9D6AE</code>,
+box icon sáng hơn <code>#FBF3DF</code>, nhãn mục (<code>frame_base_popup_deco</code>) <code>#C9A075</code> + chữ trắng.</div>
+
+<div class="warn"><strong><code>container</code> của <code>popup_template</code> KHÔNG cao bằng cả popup.</strong> Anchor của nó dừng ở
+~0.929 của <code>popup_container</code> (phần trên dành cho dải header), nên popup cao 1560 chỉ còn vùng nội dung 1449. Phải
+tính layout theo chiều cao của <em>container</em> — lấy chiều cao popup mà tính thì block dưới cùng lặng lẽ chồng lên nút hành động.</div>
+
+<h2>Convention nằm sẵn trong template</h2>
+<ul>
+  <li><strong>Đặt lại tên mỗi template instance theo chức năng (snake_case, prefix theo loại)</strong> — khi kéo 1 template vào screen, đổi tên <strong>root</strong> instance thành <code>{loại}_{chức_năng}</code> snake_case, giữ từ loại làm prefix: text → <code>text_name</code>, <code>text_level</code>, <code>text_stat</code>, <code>text_role</code>; button → <code>button_recruit</code>, <code>button_close</code>, <code>button_prev</code>; image → <code>image_portrait</code>. KHÔNG để tên generic của template (<code>text_body</code>, <code>button_purchase_currency</code>, <code>button_template_icon</code>) — cả cây toàn <code>text_body</code> thì không đọc/wire được. Đổi tên root an toàn — reference serialize giữ theo fileID, không theo tên.</li>
+  <li><strong>Tên node là contract</strong> — nhưng chỉ tên node <strong>con bên trong</strong> template mới là contract: controller/style tìm part theo chúng, nên giữ nguyên <code>bg_button</code>, <code>container</code>, <code>icon</code>, <code>text_body</code>, <code>text_title</code>, <code>popup_container</code>, <code>button_back</code> ở các con BÊN TRONG instance. Chỉ đổi tên root instance bạn đặt; node contract bên trong để yên.</li>
+  <li><strong>Text localize</strong>: text trong template có sẵn <code>LocalizeHelper</code> thì set key+category trong inspector; text do code set thì theo skill <code>use-localize</code> (<code>GameSystems.Localize</code>).</li>
+  <li><strong>Cảm giác bấm</strong>: <code>ButtonPressFeel</code> trên root button đã lo animation press — đừng tween chồng lên.</li>
+  <li><strong>Button trong scroller</strong>: <code>PropogateDrag</code> đã có sẵn trên root để drag xuyên xuống scroll view.</li>
+  <li><strong>Không bao giờ unpack</strong> template instance để chỉnh. Override property trên instance; nếu cần 1 look tái sử dụng mới → thêm <strong>variant</strong> cạnh template hiện có.</li>
+  <li>Path prefab screen load qua <code>ResLoader</code> — chuỗi path mới phải qua <code>PathResourceUtils</code> (xem skill <code>use-path-resource</code>).</li>
+</ul>
+
+<h2>Tab: BaseTabGroup + button_tab</h2>
+<p>Màn có tab (lọc role, đổi category…) thì dùng component tái sử dụng
+<code>Game.Runtime.BaseTabGroup&lt;TEnum&gt;</code> điều khiển các instance <code>button_tab</code> —
+đừng tự viết chọn/highlight tab trong controller.</p>
+<p>Mỗi tab = 1 instance <code>button_tab</code>, cấu trúc node chính là contract BaseTabGroup cần:</p>
+<pre>button_tab            (Image + Button + ButtonPressFeel)
+ ├─ bg_normal         → TabItem.normalState (hiện khi KHÔNG chọn)
+ ├─ bg_focus          → TabItem.focusState  (hiện khi đang chọn)
+ └─ container/text_body (LocalizeHelper)     → nhãn tab</pre>
+<p><strong>Wiring</strong> — tạo subclass cụ thể (BaseTabGroup là abstract &amp; generic):</p>
+<pre>public class StaffTabGroup : BaseTabGroup&lt;UnitType&gt; { }   // TEnum = enum id của bạn</pre>
+<p>Gắn lên 1 GameObject hàng tab; điền <code>tabItems</code> trong inspector, mỗi tab:
+<code>tabId</code> (enum), <code>tabButton</code> (Button của button_tab), <code>focusState</code> = <code>bg_focus</code>,
+<code>normalState</code> = <code>bg_normal</code>, <code>container</code> = panel hiện cho tab đó.</p>
+<blockquote><strong><code>container</code> KHÔNG được null</strong> — <code>OnValidate</code> gọi
+<code>tabItems[default].container.SetActive(true)</code>. Nếu mọi tab dùng CHUNG 1 vùng nội dung
+(vd 1 scroll list bạn repopulate) thì trỏ <code>container</code> của tất cả tab về cùng object đó —
+BaseTabGroup hỗ trợ shared container.</blockquote>
+<p><strong>Controller</strong> chỉ subscribe event, không đụng highlight:</p>
+<pre>[SerializeField] private StaffTabGroup tabGroup;
+
+protected override void OnPropertiesSet() {
+    base.OnPropertiesSet();
+    tabGroup.OnTabSelected += OnRoleSelected;       // SelectTab() phát ra
+    tabGroup.SelectTab(tabGroup.GetDefaultTab());   // chọn tab mặc định
+}
+private void OnRoleSelected(UnitType role) { /* repopulate list theo role */ }</pre>
+<p><code>BaseTabGroup.Awake</code> đã wire <code>onClick</code> mỗi button → <code>SelectTab(tabId)</code>, và
+<code>UpdateTabVisuals()</code> bật/tắt <code>bg_focus</code>/<code>bg_normal</code>. Dùng <code>CurrentTab</code> /
+<code>GetDefaultTab()</code>; có thể override <code>OnTabChanged(TEnum)</code> thay vì subscribe nếu group tự xử lý logic.</p>
+
+<h2>Checklist cho screen mới</h2>
+<ol>
+  <li>Variant của <code>window_template</code> (Window) hoặc <code>screen_template</code> (Panel).</li>
+  <li>Nội dung trong <code>container</code> (SafeArea), compose từ template instance.</li>
+  <li>Controller trên root extend <code>AWindowController&lt;TProps&gt;</code> / <code>APanelController&lt;TProps&gt;</code>, đặt trong <code>Scripts/Controller/</code>.</li>
+  <li><code>TProps</code> (class <code>WindowProperties</code>/<code>PanelProperties</code>) và mọi class/struct data khác (DTO, struct hiển thị) nằm trong <code>Scripts/Data/</code>, mỗi file 1 concern — KHÔNG khai báo chung trong file controller/service.</li>
+  <li>Prefab lưu tại <code>Features/{Feature}/Resources/Screen/{screenId}.prefab</code>; thêm id vào <code>ScreenIds</code>.</li>
+  <li>Mọi text đã localize (<code>GameSystems.Localize</code> / <code>LocalizeHelper</code>); key mới queue vào <code>LocalizePendingKeys.json</code> — KHÔNG tạo class fallback tiếng Anh theo feature.</li>
+  <li>Button wire trong controller (<code>onClick.AddListener</code> ở <code>Start</code>, remove ở <code>OnDestroy</code>).</li>
+  <li><strong>Nút đóng:</strong> KHÔNG khai báo field <code>closeButton</code> riêng từng screen. Kéo mọi nút đóng (X, back, nền tap-to-close) vào list <strong><code>Close Buttons</code></strong> trên inspector của base controller (field nằm ở <code>AUIScreenController</code>) — base tự wire <code>onClick</code> → <code>CloseMe()</code> (Window pop, Panel hide) lúc <code>Awake</code>, tự gỡ khi destroy. Chỉ thêm field button riêng khi click làm nhiều hơn việc đóng.</li>
+</ol>
+</body>
+</html>

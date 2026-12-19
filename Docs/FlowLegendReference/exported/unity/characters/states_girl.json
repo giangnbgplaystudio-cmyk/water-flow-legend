@@ -1,0 +1,105 @@
+{
+ "states": [
+  {
+   "state": 0,
+   "animTrigger": "Girl_BadReaction_Sad_02",
+   "animSequence": [],
+   "animRandom": [],
+   "emotion": "Lose3",
+   "emotionSequence": [],
+   "emotionRandom": [],
+   "sounds": [
+    "girl_cry01",
+    "girl_cry02",
+    "female_cry_in_shower"
+   ],
+   "afterSounds": []
+  },
+  {
+   "state": 1,
+   "animTrigger": "Girl_BadReaction_Wait_01",
+   "animSequence": [
+    "Girl_BadReaction_Wait_01",
+    "Girl_Idle_Wait_03",
+    "Girl_BadReaction_Sad_02"
+   ],
+   "animRandom": [],
+   "emotion": "",
+   "emotionSequence": [
+    "Impatience1",
+    "Impatience2",
+    "Lose3"
+   ],
+   "emotionRandom": [],
+   "sounds": [
+    "girl_angry01",
+    "girl_angry02",
+    "girl_angry03"
+   ],
+   "afterSounds": []
+  },
+  {
+   "state": 2,
+   "animTrigger": "",
+   "animSequence": [],
+   "animRandom": [],
+   "emotion": "",
+   "emotionSequence": [],
+   "emotionRandom": [
+    "Happy1"
+   ],
+   "sounds": [],
+   "afterSounds": []
+  },
+  {
+   "state": 3,
+   "animTrigger": "",
+   "animSequence": [],
+   "animRandom": [],
+   "emotion": "",
+   "emotionSequence": [],
+   "emotionRandom": [],
+   "sounds": [],
+   "afterSounds": []
+  },
+  {
+   "state": 4,
+   "animTrigger": "",
+   "animSequence": [],
+   "animRandom": [
+    "Girl_GoodReaction_Dancing_01",
+    "Girl_GoodReaction_Dancing_02"
+   ],
+   "emotion": "",
+   "emotionSequence": [],
+   "emotionRandom": [
+    "Happy1",
+    "Happy2",
+    "Happy3"
+   ],
+   "sounds": [],
+   "afterSounds": []
+  },
+  {
+   "state": 5,
+   "animTrigger": "Girl_GoodReaction_Washing_01",
+   "animSequence": [],
+   "animRandom": [],
+   "emotion": "",
+   "emotionSequence": [],
+   "emotionRandom": [
+    "Happy2",
+    "Happy3",
+    "Happy1"
+   ],
+   "sounds": [
+    "girl_happy02",
+    "girl_happy03"
+   ],
+   "afterSounds": [
+    "girl_in_shower01",
+    "girl_in_shower02"
+   ]
+  }
+ ]
+}

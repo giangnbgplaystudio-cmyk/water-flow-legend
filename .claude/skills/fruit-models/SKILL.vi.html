@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skill: fruit-models — Dựng model quả sponge 3D từ ảnh ref</title>
+<style>
+  body { font-family: 'Segoe UI', system-ui, sans-serif; max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; color: #2d3142; background: #fafbfc; line-height: 1.65; }
+  h1 { font-size: 1.6em; border-bottom: 3px solid #e8a317; padding-bottom: 8px; }
+  h2 { font-size: 1.25em; margin-top: 1.8em; color: #7a5200; }
+  code { background: #eef1f8; padding: 2px 6px; border-radius: 4px; font-size: 0.92em; }
+  pre { background: #1e2433; color: #e8ecf5; padding: 14px 16px; border-radius: 8px; overflow-x: auto; font-size: 0.9em; line-height: 1.5; }
+  pre code { background: none; padding: 0; color: inherit; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+  th, td { border: 1px solid #d9dde6; padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: #fff4dc; }
+  .rule { background: #fff8e6; border-left: 4px solid #e8a317; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  .warn { background: #fdf0ee; border-left: 4px solid #c0392b; padding: 10px 14px; border-radius: 0 6px 6px 0; margin: 14px 0; }
+  ol li, ul li { margin: 5px 0; }
+</style>
+</head>
+<body>
+<h1>fruit-models — Dựng model quả sponge 3D từ 1 ảnh ref và làm khớp ảnh ref</h1>
+
+<p>Củ dền duyệt ngày 2026-12-08. Măng cụt được chấp nhận ngày 2026-12-09, khớp ảnh ref 95.2% trong Unity.</p>
+
+<h2>Thế nào là xong</h2>
+<ul>
+  <li>Ảnh nhìn thẳng trong Unity (shader game) đạt <b>từ 90%</b> so với ref, đo bằng <code>compare_ref.py</code>. Măng cụt đạt 95.2% (khớp viền 0.983, lệch màu dE 2.0, lỗ 0.973).</li>
+  <li>Model 3D thật chỉ lên được khoảng 96–97% trên thang này. Muốn 99% thì phải dán phẳng ảnh ref. Khi bị đòi cao hơn, nói rõ điều đó.</li>
+  <li>Thân là một khối trơn kín, <b>tròn từ mọi phía</b>. User xoay model trong editor và nhìn cả từ dưới lên.</li>
+  <li>Lá, đài, cuống dày, nổi khối, gộp thành object riêng <code>&lt;tên&gt;_stem</code>.</li>
+  <li>Nhìn cạnh, sau, trên, dưới đều sạch: không lem màu, không gập lưới, không lộ màu thân trong chén lá.</li>
+  <li>Màu tươi như ref (RGB trung bình mỗi vùng lệch không quá khoảng 5). Lỗ giống ref: không viền sáng, không vòng tròn, không vân lưới trên lá. Có bóng của cuống và lá đài.</li>
+</ul>
+
+<h2>File</h2>
+<p>Mọi thứ đọc từ <b>preset</b> <code>presets/&lt;tên&gt;.json</code>. Độ dài tính bằng pixel ảnh ref, trục y hướng xuống. Đường dẫn trong preset tính từ thư mục skill. Đầu vào của từng quả nằm ở <code>views/&lt;quả&gt;/</code> (<code>ref.png</code>, các ô turnaround, <code>tripo.glb</code>).</p>
+<table>
+<tr><th>Script</th><th>Chạy bằng</th><th>Việc</th></tr>
+<tr><td><code>ref_measure.py</code></td><td>python</td><td>Xoá lỗ ra ảnh trơn. Đo theo dải hue: bbox, vòng tròn bao, màu giữa/sáng/tối.</td></tr>
+<tr><td><code>turnaround_cut.py</code></td><td>python</td><td>Cắt tấm turnaround của ChatGPT thành 6 ảnh góc, không còn viền trắng.</td></tr>
+<tr><td><code>fruit_model.py</code></td><td>Blender</td><td>Dựng thân (tự dựng hoặc từ GLB) và các phần cuống, làm tròn, nắn viền theo ref, mở UV, bake AO.</td></tr>
+<tr><td><code>bake_shadow.py</code></td><td>Blender</td><td>Bake bóng đổ của đèn chính: cuống lên lá đài, lá đài lên thân.</td></tr>
+<tr><td><code>make_texture.py</code></td><td>python</td><td>Tô màu nền theo dải màu từng vùng, trừ AO, trừ bóng đổ, cộng viền sáng.</td></tr>
+<tr><td><code>tile_pores.py</code></td><td>python</td><td>Lát lỗ khắp model bằng mẫu cắt từ chính ảnh ref (hoặc tấm vật liệu ChatGPT).</td></tr>
+<tr><td><code>project_ref.py</code></td><td>python</td><td>Chiếu ảnh ref từ phía trước lên mọi điểm nhìn thấy và đúng vùng màu.</td></tr>
+<tr><td><code>fruit_preview.py</code> + <code>compose.py</code></td><td>Blender + python</td><td>Render 6 góc, ghép cạnh ảnh ref có viền.</td></tr>
+<tr><td><code>lowpoly_bake.py</code> + <code>lowpoly_preview.py</code></td><td>Blender</td><td>FBX xem nhanh từ GLB Tripo: <code>smooth_body</code> (phần xanh = lá/cuống, giảm tam giác; thân = cầu quad trơn, hoa văn vỏ bake vào normal + màu; dứa 48k → 4.8k + 5k) hoặc <code>decimate</code> (cả khối, thanh long 50k → 9k); preview 5 góc + mesh trần</td></tr>
+<tr><td><code>fruit_export.py</code></td><td>Blender</td><td>Xuất FBX và texture vào <code>Res/Models/&lt;Tên&gt;/</code>.</td></tr>
+<tr><td><code>unity_render.cs.txt</code></td><td>Unity MCP</td><td>Import lại và render: nhìn thẳng (để chấm điểm), cỡ trong game (424 px), 5 góc khác.</td></tr>
+<tr><td><code>compare_ref.py</code>, <code>eval_zones.py</code></td><td>python</td><td>Chấm điểm; thống kê màu từng vùng, gợi ý hệ số màu, ghép ảnh cắt cận cảnh.</td></tr>
+<tr><td><code>iterate.sh</code></td><td>bash</td><td>Chạy cả chuỗi không cần Unity (khoảng 2 phút).</td></tr>
+<tr><td><code>retex.sh</code></td><td>bash</td><td>Chỉ làm lại texture rồi xuất sang Unity (khoảng 40 giây).</td></tr>
+<tr><td><code>run.sh</code>, <code>pores_cfg.py</code></td><td>bash, python</td><td>Chuỗi cũ, đóng lỗ bằng regen_pores của sponge-pores (củ dền).</td></tr>
+</table>
+
+<h2>Quy trình cho một quả mới</h2>
+<ol>
+  <li><b>Đọc ảnh ref.</b>
+    <ul>
+      <li>Ref có nền màu (không có alpha) thì phải tách nền trước: mask theo hue và độ bão hoà của quả (ớt chuông: hue 5–80, S &gt; 90, V &gt; 70), lấy khối lớn nhất, lấp lỗ, co 1 px, cắt sát khung, lưu thành <code>ref.png</code> RGBA. Mọi bước sau đọc viền từ alpha.</li>
+      <li>Chép ảnh vào <code>views/&lt;quả&gt;/ref.png</code>, chạy <code>ref_measure.py ... body:125:170 leaf:20:60</code>.</li>
+      <li>Dải hue (OpenCV 0–180): hồng/tím 125–170, xanh lá 20–60, cam 5–20, vàng 20–35, đỏ vòng qua 0 (<code>[170, 8]</code>).</li>
+      <li>Các dải này ghi vào khoá <code>hues</code> của preset. Bước nắn viền, bước chiếu ref và bước đánh giá đều dùng nó để phân biệt thân với cuống.</li>
+    </ul>
+  </li>
+  <li><b>Lấy các góc khác và chọn nguồn thân.</b>
+    <ul>
+      <li><b>Không được bỏ bước này</b> để tự đoán các mặt bằng thân dựng tay: user đã bác cách đó (ớt chuông, 2026-12-09).</li>
+      <li>Máy này không chạy được model sinh nhiều góc (GPU 4GB). Claude tự gen tấm turnaround trong ChatGPT của user qua Claude in Chrome bằng <code>turnaround_prompt.md</code>: mỗi lần một chat mới, đính kèm ảnh ref gốc, gõ prompt thành một đoạn. Gen xong để nguyên trên màn hình cho user xem, user duyệt rồi mới tải về (<code>~/Downloads</code>, chuyển vào <code>views/&lt;quả&gt;/</code>).</li>
+      <li>Với đồ chơi dễ thương luôn thêm khối <b>shape lock</b> (xem <code>turnaround_prompt.md</code>): ghi rõ tỉ lệ rộng/cao, "thấp, tròn, mập, KHÔNG phải quả thật", múi phồng, rãnh mềm, độ dày cuống. Thiếu khối này ChatGPT vẽ quả thật, cao và gầy, user bác.</li>
+      <li>Cắt bằng <code>turnaround_cut.py</code>, xem <code>cut_check.png</code>: <b>không được còn viền trắng</b>, nếu còn thì Tripo dựng sai vỏ.</li>
+      <li><b>Quả có múi (ớt chuông, <code>pepper.json</code>, 89.0 %)</b>: thân dựng từ <b>các khối trứng hoà vào nhau</b> (<code>source.lobes_body</code>: mỗi múi một quả trứng, đo vị trí/kích thước trên lưới pixel của ref, rãnh bo mềm), chiếu ra quad-sphere sạch; cuống tự dựng, đặt lên đúng bề mặt thân bằng tia. Thân Tripo bè, vai phẳng, múi nông, user đã bác (2026-12-09). Nắn viền thân 2 lượt, làm mượt 8°, không nắn cuống. Múi sau ló lên sau cuống nằm ở nửa sau: dùng <code>cull_back</code> -0.35, nếu không vai bị phẳng trong Unity.</li>
+      <li><b>Quả tròn (măng cụt)</b>: dùng thân procedural hình ellipsoid tròn + đài tự dựng (<code>mangosteen_round.json</code>, 88.8 %), đặt <code>silhouette_fit.body_passes</code> 0 để bước nắn viền không làm méo thân. Thân Tripo bị gồ lõm quanh cuống và không tròn, user đã bác (2026-12-09).</li>
+      <li>Nguồn thân: tự dựng (hình đơn giản, như củ dền), hoặc <b>thân từ Tripo + cuống tự dựng</b> (mặc định cho quả tròn, khớp nhất, xem <code>mangosteen_hybrid.json</code>), hoặc lấy cả thân và cuống từ Tripo.</li>
+      <li>Tripo: dùng multi-view với 4 ô Front / Left / Right / Back (1 model, 70 credit). "Batch Images to 3D" tạo mỗi ảnh một model riêng, không gộp góc. Thiết lập H3.5, Ultra Mesh, Remove Lighting. Gen luôn làm trên Studio (web), tốn credit nên hỏi trước mỗi lần.</li>
+      <li>Đưa model về <code>views/&lt;quả&gt;/tripo.glb</code>: mặc định dùng <b>Tripo Bridge</b> (addon Blender <code>Tripo3d_Blender_Bridge-latest.zip</code>, cài một lần qua Preferences › Add-ons › Install from Disk). Addon mở cổng <code>127.0.0.1:60600</code>, Studio bấm gửi sang Blender là model vào thẳng scene, lưới giữ nguyên. Sau đó chạy <code>scripts/tripo_save.py</code> trong Blender (qua MCP, đặt <code>OUT</code> trước) để lưu model đang chọn thành <code>tripo.glb</code>, vì preset đọc model từ file. Dự phòng: Export GLB trên Studio rồi chép file vào.</li>
+      <li>Lưu ý bridge: mỗi lúc chỉ một Blender giữ được cổng 60600. Addon tự cập nhật code từ Tripo, nếu kết quả đổi khác thì so lại số tam giác với model cũ.</li>
+      <li>Mỗi lần gen tốn credit của user nên phải hỏi trước.</li>
+    </ul>
+  </li>
+  <li><b>Viết preset.</b> Chép preset gần nhất rồi sửa. Để sẵn <code>silhouette_fit</code>, <code>project</code>, <code>tile_pores.from_ref</code> với số tạm; chỉnh ở bước 5–6.</li>
+  <li><b>Làm hình dáng trước (Blender, chưa cần Unity).</b> Chạy <code>iterate.sh</code>, đọc tấm <code>_sheet_</code> và các dòng <code>[fruit]</code>.
+    <ul>
+      <li>Thân: giữ form của Tripo (<code>zscale</code> 1.0), <code>round_body</code> 1.0. Tỉ lệ rộng/cao lệch ref không quá khoảng 1%.</li>
+      <li>Cuống, lá đài: chỉnh cho nằm gần đúng trong viền ref; vài pixel cuối để <code>silhouette_fit</code> lo.</li>
+      <li>Mục tiêu: <code>IoU</code> từ 0.98, <code>stem vs ref green IoU</code> từ 0.95. Nếu tỉ lệ nắn chạm ngưỡng ở nhiều góc thì sửa các phần cuống, không nới ngưỡng.</li>
+      <li>Xem ô sau, trên, 3/4: không gập, không hở giữa cuống và thân.</li>
+      <li>Điểm trong Blender không so được với điểm Unity (ánh sáng khác), chỉ để xem xu hướng.</li>
+    </ul>
+  </li>
+  <li><b>Xuất, render trong Unity, đo.</b>
+    <ul>
+      <li>Sao lưu thư mục model cũ ra scratchpad, chạy <code>retex.sh</code>.</li>
+      <li>Quả mới: thêm tên vào <code>BlenderItems</code> trong <code>SpongeModelPostprocessor</code>, tạo prefab <code>sponge_&lt;tên&gt;.prefab</code> (gốc là thân, con <code>stem</code>, cùng material).</li>
+      <li>Material cho quả tròn: <code>_DepthShear</code> 0, <code>_RimPoreFade</code> 0.3, <code>_SelfShade</code> 0.8, <code>_NormalMapMultiplier</code> 4. Chỉ sửa material của quả, vì shader dùng chung cho mọi sponge.</li>
+      <li>Render bằng <code>unity_render.cs.txt</code>, rồi chạy <code>eval_zones.py</code>. Nó in điểm, thống kê màu từng vùng và dòng <code>gain x &lt;vùng&gt;</code>: nhân <code>project.gain</code> hiện tại với số đó.</li>
+      <li>Tự xem ảnh cắt cận cảnh và cả 7 ảnh render trước khi báo cáo.</li>
+    </ul>
+  </li>
+  <li><b>Chỉnh theo thứ tự này</b> (mỗi vòng: sửa preset, <code>retex.sh</code>, render, <code>eval_zones.py</code>):
+    <ol>
+      <li>Viền (25% điểm): chỉ <code>fruit_model.py</code> đổi được, nên chạy <code>iterate.sh</code>.</li>
+      <li>Màu (45%): bật <code>project.delight</code>, rồi chỉnh <code>project.gain</code> theo <code>eval_zones.py</code>.</li>
+      <li>Lỗ (30%): <code>project.sharpen</code> 0.6–0.7, <code>project.normal</code> 0.15, ô <code>from_ref.boxes</code> lấy ở mảng phẳng, sáng đều, nhìn gần thẳng.</li>
+      <li>Các góc khác: thu hẹp <code>project.nz</code> nếu lem màu; bật <code>project.crease</code> nếu có vạch tối cắt ngang lá.</li>
+    </ol>
+  </li>
+  <li><b>Báo cáo.</b> Điểm và ba thành phần, chỗ còn khác, ảnh kèm đường dẫn đầy đủ: ref cạnh Unity cận cảnh, ảnh game cạnh Unity ở cỡ game, năm góc khác. Chưa commit khi user chưa duyệt. Sau đó cập nhật skill và memory.</li>
+</ol>
+
+<h2>Kinh nghiệm: triệu chứng, nguyên nhân, cách sửa</h2>
+<table>
+<tr><th>Triệu chứng</th><th>Nguyên nhân</th><th>Cách sửa</th></tr>
+<tr><td>Thân méo, dẹp khi nhìn cạnh hoặc từ dưới</td><td><code>zscale</code> nhỏ hơn 1, hoặc đáy model gen bị phẳng, lồi lõm</td><td><code>zscale</code> 1.0, <code>round_body</code> 1.0; luôn xem từ dưới</td></tr>
+<tr><td>Chỉnh hình trong Blender mà điểm Unity không tăng</td><td>Ánh sáng preview khác shader game</td><td>Chỉ chấm điểm trong Unity; dùng nắn viền và chiếu ref thay cho chỉnh bằng mắt</td></tr>
+<tr><td>Viền lệch vài pixel, hình lá đài sai</td><td>Phần tự dựng không bao giờ trùng nét vẽ</td><td><code>silhouette_fit</code></td></tr>
+<tr><td>Thân bị gập, cuống bị xé sau khi nắn</td><td>Tỉ lệ nắn nhảy giữa các góc, quá nhiều lượt, ngưỡng rộng</td><td>Chỉ nắn thân ở góc mà viền ref đúng màu thân; <code>passes</code> 3, <code>stem_passes</code> 2, ngưỡng [0.88, 1.15]</td></tr>
+<tr><td>Màu xỉn, tối hơn ref</td><td>Shader game đánh sáng tối thêm lên ảnh ref vốn đã có sáng tối</td><td><code>project.delight</code>, rồi <code>gain</code></td></tr>
+<tr><td>Bù sáng tối bị quá tay</td><td>Project dùng không gian màu <b>Linear</b>: độ sáng s hiển thị thành s^(1/2.2)</td><td>Đã có sẵn trong <code>project_ref.py</code>; giữ <code>self_shade</code> và <code>max</code> bằng số của material</td></tr>
+<tr><td>Viền sáng quanh lỗ, vân lưới trên lá</td><td>Normal map (nhân 4 trong material) chiếu sáng lỗ thêm lần nữa</td><td><code>project.normal</code> 0.15; <code>slope</code> 3 cho lá</td></tr>
+<tr><td>Vòng tròn nhỏ hình chữ "o"</td><td>Làm nét đẩy đáy lỗ thành đen, mất hue nên nhận nhầm vùng, lộ lớp lát bên dưới</td><td>Phân vùng màu trên ảnh ref chưa làm nét (có sẵn) và <code>sharpen_clamp</code></td></tr>
+<tr><td>Lỗ mờ sau khi chiếu</td><td>Lọc texture làm nhoè lỗ 1–3 px</td><td><code>sharpen</code> 0.6–0.7</td></tr>
+<tr><td>Lem màu khi nhìn từ trên, dưới, cạnh</td><td>Chiếu lên mặt nghiêng quá</td><td>Giảm cận trên của <code>nz</code>, không vượt khoảng 0.45</td></tr>
+<tr><td>Dải sáng ở chỗ nối vùng chiếu và vùng lát (nhìn nghiêng)</td><td>Độ sáng mẫu lát khác vùng chiếu</td><td><code>tile_pores.albedo</code> theo vùng, lấy ô mẫu ở mảng sáng trung bình</td></tr>
+<tr><td>Vạch tối giữa mặt lá đài</td><td>Nét khe giữa hai lá của ref rơi lên mặt lá của model</td><td><code>project.crease</code></td></tr>
+<tr><td>Kiểu lỗ mặt trước khác hai bên</td><td>Tấm ChatGPT khác lỗ của ref</td><td><code>tile_pores.from_ref</code></td></tr>
+<tr><td>Cuống không đổ bóng lên lá đài</td><td>Bake SHADOW của Cycles bỏ qua bóng tự đổ trong cùng một object</td><td><code>bake_shadow.py</code> tự tách thành từng mảnh rời</td></tr>
+<tr><td>Dùng text-to-texture của Tripo để làm lỗ</td><td>Đảo màu, ra đốm to, không có lỗ</td><td>Không dùng; lỗ lấy từ ref</td></tr>
+<tr><td>Lộ thân trong chén lá</td><td>Đáy chén thấp hơn mặt thân</td><td><code>bowl</code></td></tr>
+<tr><td>Lá mỏng như giấy</td><td>Quá mỏng, thiếu AO</td><td>Dày khoảng 26 px với ref 400 px, bật bake AO</td></tr>
+</table>
+
+<h2>Luật và lưu ý</h2>
+<div class="rule"><b>Không đục lỗ trên hình.</b> Làm hình trước; lỗ chỉ nằm trong texture và normal map.</div>
+<div class="rule"><b>Không nặn hoa văn vỏ lên hình</b> (user 2026-12-09, dứa): hoa văn lặp như mắt dứa chéo không dựng bằng mesh. Thân là mặt trơn ít tam giác; rãnh và múi vẽ bằng normal map + base colour (lấy từ ref). Dứa Tripo nặn múi ra 48k tam giác lởm chởm, bị loại ("nhiều tris quá"). Chỉ phần làm đổi viền (chùm lá, vảy, đài) mới là hình khối.</div>
+<div class="rule"><b>Giữ form của model gen.</b> Không ép dẹp theo trục z, chỉ làm mịn nhẹ. User kiểm tra độ tròn từ mọi góc.</div>
+<ul>
+  <li><b>Cắt nửa sau bằng MỘT mặt phẳng</b> (giống ngôi sao, quả bóng soccer, user 2026-12-09): <code>fruit_export.py</code> cắt thân và cuống bằng mặt phẳng z = độ sâu của đường viền (trung vị z của đỉnh xa nhất theo 72 hướng) + <code>cull_back</code> x độ dày (mặc định 0; <code>null</code> để giữ khối kín), bỏ hết phần phía sau. Mép cắt thẳng, gọn. Cắt theo pháp tuyến từng mặt thì mép răng cưa theo tam giác, user đã bác. Shader <code>Custom/SpongeShader</code> để <code>Cull Off</code> (khoá <code>_Cull</code> của material không có tác dụng), nên nhìn từ sau thấy mặt trong, giống ngôi sao.</li>
+  <li><b>Lưới thân gọn</b>: <code>source.retopo</code> 24 thay thân Tripo đã decimate bằng quad-sphere đều, chiếu theo tia từ tâm lên bề mặt Tripo (một mặt khối hướng về người xem). Lưới decimate nhìn rối so với soccer (user 2026-12-09). Chỉ dùng cho thân tròn; form và điểm không đổi.</li>
+  <li>Màu là dải màu, không bao giờ một màu phẳng.</li>
+  <li>Normal hướng ra ngoài: shader game cull mặt sau.</li>
+  <li>UV: không dùng smart project. Chạy <code>average_islands_scale</code> trước khi xếp, vì lỗ tính theo đơn vị thật.</li>
+  <li>Game luôn hiện mặt trước (vật lí 2D, chỉ xoay trong mặt phẳng), nên người chơi thấy đúng phần chiếu ref. Các mặt khác chỉ cần sạch.</li>
+  <li>Object cuống không thuộc soft body: game chỉ đọc mesh gốc.</li>
+  <li>Luôn xuất FBX và texture cùng nhau bằng <code>retex.sh</code>. Texture của lần build khác không khớp UV.</li>
+  <li>Trong python heredoc của Git Bash, viết <code>C:/Users/...</code>, không viết <code>/c/Users/...</code>.</li>
+</ul>
+<p>Chi tiết từng khoá của preset: xem mục "Preset reference" trong <code>SKILL.md</code>.</p>
+<p>Giá trị <code>hues</code> có thể là dict <code>{"h","s","v","box"}</code> hoặc danh sách luật (<code>scripts/zone_rules.py</code>, dùng chung với <code>project_ref.py</code> và <code>eval_zones.py</code>). Hai khoá <code>group</code> và <code>texel_zones</code> phục vụ skill <a href="../ref-retexture/SKILL.vi.html">ref-retexture</a>: skill đó dùng chuỗi màu và lỗ của skill này cho model do artist làm.</p>
+</body>
+</html>
