@@ -12,7 +12,7 @@ namespace FlowLegend.LevelDesign.EditorTools
 {
     /// <summary>
     /// Edit context of the Level Editor: which level / segment is open, the scene view of it (DontSaveInEditor
-    /// instances of FLPieceDefinition.prefab3D under LevelEditRoot), the piece selection and the last validation report.
+    /// instances of FLPieceDefinition.prefab2D under LevelEditRoot), the piece selection and the last validation report.
     /// The FLLevelData asset is the only source of truth: every edit goes through Mutate (Undo on the asset), then the
     /// view is resynced from the data. Nothing of the level is ever saved into LevelEditor.unity.
     /// </summary>
@@ -159,7 +159,7 @@ namespace FlowLegend.LevelDesign.EditorTools
             }
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             new GameObject(RootName);
-            // same light as FlowLegendLevelBuilder.BuildLight (characters / lit materials look the same as in GamePlay)
+            // same light as FL2DLevelBuilder.BuildLight (character hat / hair materials are lit)
             var lgo = new GameObject("Directional Light");
             lgo.transform.SetPositionAndRotation(new Vector3(0, 50, 0), new Quaternion(0.2199739f, 0.2907716f, -0.2787007f, 0.8884759f));
             var l = lgo.AddComponent<Light>();
@@ -231,6 +231,7 @@ namespace FlowLegend.LevelDesign.EditorTools
             var seg = Segment;
             if (seg != null)
                 foreach (var p in seg.pieces) if (p != null && !string.IsNullOrEmpty(p.uid)) CreateView(p, root);
+            FLLevelEditorUtil.SortViews(root);
             if (!wasDirty && scene.isDirty) EditorSceneManager.SaveScene(scene);   // only root + light are saved
             Version++;
             PushUnitySelection();
@@ -267,6 +268,7 @@ namespace FlowLegend.LevelDesign.EditorTools
             int idx = 0;
             foreach (var p in seg.pieces)
                 if (p != null && _views.TryGetValue(p.uid, out var go) && go) go.transform.SetSiblingIndex(idx++);
+            FLLevelEditorUtil.SortViews(root);
             Version++;
             Changed?.Invoke();
             SceneView.RepaintAll();
@@ -281,6 +283,7 @@ namespace FlowLegend.LevelDesign.EditorTools
                 var p = seg.Find(u);
                 if (p != null && _views.TryGetValue(u, out var go) && go) PoseView(go, p);
             }
+            FLLevelEditorUtil.SortViews(Root);
             Version++;
             SceneView.RepaintAll();
         }
@@ -288,19 +291,14 @@ namespace FlowLegend.LevelDesign.EditorTools
         static GameObject CreateView(FLPlacedPiece p, Transform root)
         {
             var def = p.piece;
-            GameObject go;
-            if (def && def.prefab3D)
-            {
-                go = (GameObject)Object.Instantiate(def.prefab3D, root, false);
-                go.name = p.nodeName;
-            }
+            // 2D prefab copy without gameplay components (FLLevelEditorUtil.InstantiateView); markers without a prefab: empty
+            var go = FLLevelEditorUtil.InstantiateView(def, root);
+            if (go) go.name = p.nodeName;
             else
             {
                 go = new GameObject(string.IsNullOrEmpty(p.nodeName) ? p.uid : p.nodeName);
                 go.transform.SetParent(root, false);
             }
-            // gameplay components must never be in the view (prefab3D is visual only; this is a safety net)
-            foreach (var c in go.GetComponentsInChildren<Collider2D>(true)) Object.DestroyImmediate(c);
             var h = go.GetComponent<FLPieceHandle>();
             if (!h) h = go.AddComponent<FLPieceHandle>();
             h.uid = p.uid;
@@ -316,14 +314,23 @@ namespace FlowLegend.LevelDesign.EditorTools
         {
             var def = p.piece;
             bool done = false;
-            if (def && def.prefab3D)
+            if (def && def.prefab2D && go.GetComponent<FLPieceNodes>())
             {
                 try { FLLevelGeometry.ApplyInstancePose(go, p); done = true; }
                 catch (NotImplementedException) { }
                 catch (Exception e) { FLLevelEditorUtil.LogOnce(e); }
             }
             if (!done) FallbackPose(go, p);
-            foreach (var t in go.GetComponentsInChildren<FLThemeInfluencedObject>(true)) t.Apply();
+            // ThemeInfluencedObject BackWall (as the build): the backdrop lies at world z 50
+            var pn = go.GetComponent<FLPieceNodes>();
+            if (def && pn)
+                for (int i = 0; i < pn.nodes.Length && i < def.nodes.Count; i++)
+                    if (def.nodes[i].themeType == 1 && pn.nodes[i])
+                    {
+                        var wp = pn.nodes[i].position;
+                        pn.nodes[i].position = new Vector3(wp.x, wp.y, 50f);
+                    }
+            FL2DLevelBuilder.ApplyViewHelpers(go);
         }
 
         /// <summary>Root TRS + rotation node only (until FLLevelGeometry.ApplyInstancePose lands, and for marker views).</summary>
@@ -335,7 +342,7 @@ namespace FlowLegend.LevelDesign.EditorTools
             t.localScale = p.scale;
             if (!def || def.rotationNode <= 0) { t.localRotation = p.rotation; return; }
             if (def.nodes.Count > 0) t.localRotation = def.nodes[0].rot;
-            var nodes = FLLevelEditorUtil.Preorder(t);
+            var nodes = FLLevelEditorUtil.TemplateNodes(t);
             if (def.rotationNode < nodes.Count) nodes[def.rotationNode].localRotation = p.rotation;
         }
 

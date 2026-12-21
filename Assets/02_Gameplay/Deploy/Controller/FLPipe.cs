@@ -30,12 +30,10 @@ namespace FlowLegend
         public MaskInfo[] masks;
         public Texture2D waveGradient;
         public float waveSpeed = 390f, waveFrequency = 7f;
+        [Tooltip("SpriteRenderer with FlowLegend/PipeWater2D (one property block + _ParamTex)")]
         public Renderer waterRenderer;
-        public int waterMaterialIndex = -1;
-        [Header("2D build (FlowLegend2DLevelBuilder; off = 3D)")]
-        [Tooltip("waterRenderer is a SpriteRenderer with FlowLegend/PipeWater2D: one property block, + _ParamTex")]
-        public bool render2D;
-        public Texture2D waterParamTex;              // baked (uv, border, covered) map of the 3D water mesh
+        public int waterMaterialIndex = -1;          // < 0: no water view
+        public Texture2D waterParamTex;              // baked (uv, border, covered) map of the original water mesh
         public int fxSortingLayerId, fxSortingOrder; // bubbles (mask effects) sit just above this pipe's water sprite
 
         [System.NonSerialized] public readonly List<FLEnd> ends = new List<FLEnd>();
@@ -96,7 +94,7 @@ namespace FlowLegend
                 var e = masks[i].effect;
                 if (!e) continue;
                 _fx[i] = e.transform.parent == null ? Instantiate(e, transform) : e;
-                if (render2D)
+                if (waterRenderer)
                     foreach (var pr in _fx[i].GetComponentsInChildren<ParticleSystemRenderer>(true))
                     {
                         pr.sortingLayerID = fxSortingLayerId;
@@ -136,8 +134,7 @@ namespace FlowLegend
         {
             if (!waterRenderer || waterMaterialIndex < 0) return;
             _mpb ??= new MaterialPropertyBlock();
-            if (render2D) waterRenderer.GetPropertyBlock(_mpb);
-            else waterRenderer.GetPropertyBlock(_mpb, waterMaterialIndex);
+            waterRenderer.GetPropertyBlock(_mpb);
             FLLiquidColors.Get(liquid, out var border, out var core);
             // RECOVERED: fill tween 0 → FinalValue 1.01 (0x3F8147AE, ctor @0x106DC48) with _IsFilling = 1 (SetFill @0x106DA88);
             // drain (SetDrain @0x106DB0C) sets _IsFilling = 0 and runs _CutOff 0 → 1.01, so water leaves from the input side.
@@ -157,12 +154,8 @@ namespace FlowLegend
             var mask = MaskFor(inputEnd);
             if (mask) _mpb.SetTexture(MaskId, mask);
             if (waveGradient) { _mpb.SetTexture(SideId, waveGradient); _mpb.SetFloat(SpeedId, waveSpeed); _mpb.SetFloat(FreqId, waveFrequency); }
-            if (render2D)
-            {
-                if (waterParamTex) _mpb.SetTexture(ParamId, waterParamTex);
-                waterRenderer.SetPropertyBlock(_mpb);
-            }
-            else waterRenderer.SetPropertyBlock(_mpb, waterMaterialIndex);
+            if (waterParamTex) _mpb.SetTexture(ParamId, waterParamTex);
+            waterRenderer.SetPropertyBlock(_mpb);
         }
 
         Texture2D MaskFor(FLEnd input)

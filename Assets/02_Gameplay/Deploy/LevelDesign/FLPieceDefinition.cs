@@ -18,8 +18,9 @@ namespace FlowLegend.LevelDesign
         public bool uniqueName;                   // true: instance name = defaultName exactly (GirlTransform, PlumberSpawnPoint, Shower_00 ...)
         public string defaultName;                // instance name base; " (n)" suffix added when !uniqueName
         public Texture2D icon;
-        public GameObject prefab3D;               // visual only (meshes, materials, FLThemeInfluencedObject); NOT used by builds
-        public GameObject prefab2D;               // optional isolated 2D preview; NOT used by builds
+        /// <summary>Baked 2D piece (Res/Pieces/Prefabs2D): sprites + gameplay components in template rest pose, FLPieceNodes
+        /// on the root (node i = nodes[i]). Builds copy it per placement (FL2DLevelBuilder); the editor view strips gameplay.</summary>
+        public GameObject prefab2D;
         public bool allowFlip;                    // decor only
         public int rotationNode;                  // node the placement rotation applies to (0 root; hoses: RotationRoot)
 
@@ -57,7 +58,7 @@ namespace FlowLegend.LevelDesign
         public bool hasRenderer, rendererEnabled = true;
         public int[] mats = Array.Empty<int>();   // material pids (assets.json)
         public string[] scripts = Array.Empty<string>();
-        public int themeType = -1;                // FLThemeInfluencedObject.Type, -1 = none
+        public int themeType = -1;                // original ThemeInfluencedObject.Type, -1 = none (1 BackWall: world z 50)
         public bool themeNoMaterial;
         public bool hasCollider;                  // BoxCollider2D from the colliders table
         public int colliderLayer, colliderEnabled = 1, colliderTrigger;

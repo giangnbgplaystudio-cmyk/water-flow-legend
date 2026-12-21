@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using UnityEditor;
+using FlowLegend.EditorTools;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 namespace FlowLegend.LevelDesign.EditorTools
 {
@@ -70,13 +72,13 @@ namespace FlowLegend.LevelDesign.EditorTools
         // ---------------- visuals
         static readonly Dictionary<FLPieceDefinition, bool> _hasVisual = new Dictionary<FLPieceDefinition, bool>();
 
-        /// <summary>True when the piece's 3D prefab has at least one renderer (markers such as spawn points,
+        /// <summary>True when the piece's 2D prefab has at least one renderer (markers such as spawn points,
         /// tutorial text roots and camera bounds are empty transforms: they get a drawn marker and geometric picking).</summary>
         public static bool HasVisual(FLPieceDefinition def)
         {
-            if (!def || !def.prefab3D) return false;
+            if (!def || !def.prefab2D) return false;
             if (_hasVisual.TryGetValue(def, out bool v)) return v;
-            v = def.prefab3D.GetComponentsInChildren<Renderer>(true).Length > 0;
+            v = def.prefab2D.GetComponentsInChildren<Renderer>(true).Length > 0;
             _hasVisual[def] = v;
             return v;
         }
@@ -145,13 +147,41 @@ namespace FlowLegend.LevelDesign.EditorTools
         public static Color SeverityColor(FLSeverity s) =>
             s == FLSeverity.Error ? new Color(1f, 0.25f, 0.2f) : s == FLSeverity.Warning ? new Color(1f, 0.8f, 0.1f) : new Color(0.5f, 0.8f, 1f);
 
-        /// <summary>Preorder transform list: index i == template node i of a prefab3D instance.</summary>
-        public static List<Transform> Preorder(Transform root)
+        /// <summary>Template node transforms of a piece view (index i == template node i): FLPieceNodes of the 2D prefab
+        /// copy, else the bare root (marker views without a prefab).</summary>
+        public static List<Transform> TemplateNodes(Transform root)
         {
-            var list = new List<Transform>();
-            void Walk(Transform t) { list.Add(t); for (int i = 0; i < t.childCount; i++) Walk(t.GetChild(i)); }
-            Walk(root);
-            return list;
+            var pn = root ? root.GetComponent<FLPieceNodes>() : null;
+            return pn ? new List<Transform>(pn.nodes) : new List<Transform> { root };
+        }
+
+        /// <summary>Visual-only copy of def.prefab2D for the edit view / ghost: gameplay components, colliders and the
+        /// VFX instances placed under template nodes removed; FLPieceNodes kept for posing. Null without a prefab.</summary>
+        public static GameObject InstantiateView(FLPieceDefinition def, Transform parent)
+        {
+            if (!def || !def.prefab2D) return null;
+            var go = (GameObject)Object.Instantiate(def.prefab2D, parent, false);
+            var pn = go.GetComponent<FLPieceNodes>();
+            var nodes = new HashSet<Transform>(pn ? pn.nodes : new Transform[0]);
+            foreach (var ps in go.GetComponentsInChildren<ParticleSystem>(true))
+                if (ps && !nodes.Contains(ps.transform) && (!ps.transform.parent || nodes.Contains(ps.transform.parent))) Object.DestroyImmediate(ps.gameObject);
+            foreach (var c in go.GetComponentsInChildren<FLHoseParticleSystem>(true)) Object.DestroyImmediate(c);
+            foreach (var c in go.GetComponentsInChildren<FLCorrugatedHose>(true)) Object.DestroyImmediate(c);
+            foreach (var c in go.GetComponentsInChildren<FLPipe>(true)) Object.DestroyImmediate(c);
+            foreach (var c in go.GetComponentsInChildren<FLConnectorBlink>(true)) Object.DestroyImmediate(c);
+            foreach (var c in go.GetComponentsInChildren<FLConnector>(true)) Object.DestroyImmediate(c);
+            foreach (var c in go.GetComponentsInChildren<Collider2D>(true)) Object.DestroyImmediate(c);
+            return go;
+        }
+
+        /// <summary>Painter's order of the edit view (same rules as the build, FL2DSorter) + view helpers refreshed.</summary>
+        public static void SortViews(Transform root)
+        {
+            if (!root) return;
+            var layers = FL2DSorter.EnsureSortingLayers(null);
+            int order = 0;
+            FL2DSorter.Sort(root, null, layers, ref order);
+            FL2DLevelBuilder.ApplyViewHelpers(root.gameObject);
         }
 
         public static Vector3 MouseOnPlane(Vector2 guiPos, float z = 0f)

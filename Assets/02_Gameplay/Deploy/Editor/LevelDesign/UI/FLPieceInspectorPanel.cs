@@ -86,7 +86,7 @@ namespace FlowLegend.LevelDesign.EditorTools
             {
                 EditorGUI.indentLevel++;
                 EditorGUI.BeginChangeCheck();
-                float z = EditorGUILayout.FloatField(new GUIContent("Z", "Độ sâu (thứ tự vẽ 3D)"), p.position.z);
+                float z = EditorGUILayout.FloatField(new GUIContent("Z", "Độ sâu (quyết định thứ tự vẽ)"), p.position.z);
                 Vector3 sc = EditorGUILayout.Vector3Field("Scale", p.scale);
                 if (EditorGUI.EndChangeCheck()) Mutate(uid, "Sửa z / scale", q => { q.position = new Vector3(q.position.x, q.position.y, z); q.scale = sc; });
                 EditorGUI.indentLevel--;

@@ -141,9 +141,8 @@ namespace FlowLegend.LevelDesign.EditorTools
 
         static Texture Icon(FLPieceDefinition def)
         {
-            // one icon for both modes: the 2D build bakes its sprites from these same 3D renderers (FLSpriteBaker)
             if (def.icon) return def.icon;
-            if (def.prefab3D) return AssetPreview.GetAssetPreview(def.prefab3D) ?? AssetPreview.GetMiniThumbnail(def.prefab3D);
+            if (def.prefab2D) return AssetPreview.GetAssetPreview(def.prefab2D) ?? AssetPreview.GetMiniThumbnail(def.prefab2D);
             return null;
         }
     }

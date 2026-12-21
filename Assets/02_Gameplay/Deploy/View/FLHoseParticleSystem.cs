@@ -60,11 +60,11 @@ namespace FlowLegend
             _emitTween = DOVirtual.DelayedCall(1f / Mathf.Max(0.01f, particleSystemInfo.rate) + Random.value * 0.02f, EmitParticle, true);
         }
 
-        /// <summary>2D scene (hose.render2D): bubbles go into the hose's sorting block, just above its caps, instead of
-        /// the Default layer (over every hose / character). 3D: untouched.</summary>
+        /// <summary>Bubbles go into the hose's sorting block, just above its caps, instead of the Default layer
+        /// (over every hose / character).</summary>
         void ApplySorting2D(Renderer r)
         {
-            if (!r || !_hose || !_hose.render2D) return;
+            if (!r || !_hose) return;
             string layer = _hose.sortingLayerName2D;
             int order = _hose.sortingOrder2D;
             foreach (var cap in new[] { _hose.startConnectorMesh, _hose.movableConnectorMesh })

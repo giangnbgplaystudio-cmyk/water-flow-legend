@@ -264,14 +264,15 @@ namespace FlowLegend.LevelDesign.EditorTools
             return links;
         }
 
-        /// <summary>Poses an instance of def.prefab3D exactly as the expander poses the build nodes (root TRS, rotationNode, hose nodes, overrides).
-        /// Prefab3D keeps the template node order, so node i == i-th transform in preorder. Active flags are applied below the root.</summary>
+        /// <summary>Poses a copy of def.prefab2D exactly as the expander poses the build nodes (root TRS, rotationNode, hose nodes,
+        /// overrides). Template node i == FLPieceNodes.nodes[i]. Active flags are applied below the root.</summary>
         public static void ApplyInstancePose(GameObject instanceRoot, FLPlacedPiece p)
         {
             if (!instanceRoot || !Valid(p)) return;
-            var list = new List<Transform>();
-            Preorder(instanceRoot.transform, list);
-            int n = Mathf.Min(list.Count, p.piece.nodes.Count);
+            var pn = instanceRoot.GetComponent<FLPieceNodes>();
+            if (!pn) return;
+            var list = pn.nodes;
+            int n = Mathf.Min(list.Length, p.piece.nodes.Count);
             for (int i = 0; i < n; i++)
             {
                 FLLevelExpander.LocalPose(p, i, out var pos, out var rot, out var scale, out bool active);
@@ -279,12 +280,6 @@ namespace FlowLegend.LevelDesign.EditorTools
                 t.localPosition = pos; t.localRotation = Normalized(rot); t.localScale = scale;
                 if (i > 0 && t.gameObject.activeSelf != active) t.gameObject.SetActive(active);
             }
-        }
-
-        internal static void Preorder(Transform t, List<Transform> into)
-        {
-            into.Add(t);
-            for (int i = 0; i < t.childCount; i++) Preorder(t.GetChild(i), into);
         }
     }
 }

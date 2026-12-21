@@ -6,16 +6,12 @@ namespace FlowLegend.LevelDesign.EditorTools
 {
     /// <summary>
     /// Level Editor window for game designers: level / segment lists (left), tabs Palette / Segment settings /
-    /// Piece properties / Validation (right), toolbar with Save, Validate, Test 3D / 2D and lane 1 tools.
+    /// Piece properties / Validation (right), toolbar with Save, Validate, Test and tools.
     /// </summary>
     public class FLLevelEditorWindow : EditorWindow
     {
         const string PrefLeftWidth = "FL_LE_LeftWidth", PrefOnlySegment = "FL_LE_TestOnlySegment";
-        const string MenuGenerate = "FlowLegend/Level Editor/1. Generate Piece Library";
-        const string MenuImport = "FlowLegend/Level Editor/2. Import Original Segments (P_1..P_3)";
-        const string MenuVerify = "FlowLegend/Level Editor/3. Verify Original Imports";
-        const string MenuBuild3D = "FlowLegend/Level Editor/Build Selected Level Scene 3D";
-        const string MenuBuild2D = "FlowLegend/Level Editor/Build Selected Level Scene 2D";
+        const string MenuBuild = "FlowLegend/Level Editor/Build Selected Level Scene";
         const string GuidePath = "Docs/LevelEditor_HuongDan.md";
 
         static readonly string[] TabNames = { "Bảng mảnh", "Thiết lập đoạn", "Thuộc tính mảnh", "Kiểm tra" };
@@ -185,14 +181,12 @@ namespace FlowLegend.LevelDesign.EditorTools
                 using (new EditorGUI.DisabledScope(!_level || _level.segments.Count == 0))
                 {
                     TestOnlySegment = GUILayout.Toggle(TestOnlySegment, new GUIContent("Chỉ đoạn này", "Bật: chỉ test đoạn đang chọn. Tắt: test cả level."), EditorStyles.toolbarButton, GUILayout.Width(84));
-                    if (GUILayout.Button(new GUIContent("Test 3D", "Dựng level vào scene test 3D rồi Play (nhanh)"), EditorStyles.toolbarButton, GUILayout.Width(58)))
-                        FLLevelEditorUtil.Defer(() => FLLevelTestRunner.StartTest(_level, _segIndex, FLRenderMode.Mode3D, TestOnlySegment));
-                    if (GUILayout.Button(new GUIContent("Test 2D", "Dựng level vào scene test 2D (bake sprite, chậm hơn) rồi Play"), EditorStyles.toolbarButton, GUILayout.Width(58)))
-                        FLLevelEditorUtil.Defer(() => FLLevelTestRunner.StartTest(_level, _segIndex, FLRenderMode.Mode2D, TestOnlySegment));
+                    if (GUILayout.Button(new GUIContent("Test", "Dựng level vào scene test rồi Play"), EditorStyles.toolbarButton, GUILayout.Width(44)))
+                        FLLevelEditorUtil.Defer(() => FLLevelTestRunner.StartTest(_level, _segIndex, TestOnlySegment));
                     if (GUILayout.Button(new GUIContent("Mở scene chỉnh sửa", "Mở LevelEditor.unity với đoạn đang chọn"), EditorStyles.toolbarButton, GUILayout.Width(120)))
                         FLLevelEditSession.Open(_level, _segIndex);
                 }
-                if (GUILayout.Button(new GUIContent("Công cụ", "Thư viện mảnh, import bản gốc, kiểm tra import, dựng scene"), EditorStyles.toolbarDropDown, GUILayout.Width(70)))
+                if (GUILayout.Button(new GUIContent("Công cụ", "Kiểm tra cả level, dựng scene level, hướng dẫn"), EditorStyles.toolbarDropDown, GUILayout.Width(70)))
                     ToolsMenu().ShowAsContext();
             }
         }
@@ -218,13 +212,8 @@ namespace FlowLegend.LevelDesign.EditorTools
         GenericMenu ToolsMenu()
         {
             var m = new GenericMenu();
-            m.AddItem(new GUIContent("1. Tạo / cập nhật thư viện mảnh"), false, () => RunMenu(MenuGenerate, true));
-            m.AddItem(new GUIContent("2. Import 3 đoạn gốc (P_1..P_3)"), false, () => RunMenu(MenuImport, false));
-            m.AddItem(new GUIContent("3. Kiểm tra import giống bản gốc"), false, () => RunMenu(MenuVerify, false));
-            m.AddSeparator("");
             m.AddItem(new GUIContent("Kiểm tra cả level"), false, () => { _validation.ValidateWholeLevel(_level); _tab = TabValidation; });
-            m.AddItem(new GUIContent("Dựng scene level (3D)"), false, () => { Selection.activeObject = _level; RunMenu(MenuBuild3D, false); });
-            m.AddItem(new GUIContent("Dựng scene level (2D)"), false, () => { Selection.activeObject = _level; RunMenu(MenuBuild2D, false); });
+            m.AddItem(new GUIContent("Dựng scene level"), false, () => { Selection.activeObject = _level; RunMenu(MenuBuild, false); });
             m.AddSeparator("");
             m.AddItem(new GUIContent("Chọn asset level trong Project"), false, () => { if (_level) { Selection.activeObject = _level; EditorGUIUtility.PingObject(_level); } });
             m.AddItem(new GUIContent("Hướng dẫn cho GD"), false, () =>

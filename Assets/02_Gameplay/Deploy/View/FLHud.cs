@@ -126,9 +126,9 @@ namespace FlowLegend
         {
             if (!roomWindow || level.Current == null) return;
             Renderer room = null;
-            // 3D: the room mesh; 2D scene: its baked sprite (same object name)
-            foreach (var r in level.Current.GetComponentsInChildren<Renderer>())
-                if ((r is MeshRenderer || r is SpriteRenderer) && r.name.StartsWith("Room_")) { room = r; break; }
+            // the room's baked sprite
+            foreach (var r in level.Current.GetComponentsInChildren<SpriteRenderer>())
+                if (r.name.StartsWith("Room_")) { room = r; break; }
             if (!room) return;
             var rt = roomMask ? roomMask : (RectTransform)roomWindow.transform;
             if (!_roomImage)

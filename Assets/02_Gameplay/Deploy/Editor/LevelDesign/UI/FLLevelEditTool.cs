@@ -578,10 +578,12 @@ namespace FlowLegend.LevelDesign.EditorTools
             if (!_ghostView)
             {
                 var root = FLLevelEditSession.Root;
-                if (def.prefab3D && root)
+                if (def.prefab2D && root)
                 {
-                    _ghostView = (GameObject)Object.Instantiate(def.prefab3D, root, false);
+                    _ghostView = FLLevelEditorUtil.InstantiateView(def, root);
                     _ghostView.name = "__placing_ghost__";
+                    // the ghost is drawn over the level (piece-internal order from the prefab bake order)
+                    foreach (var r in _ghostView.GetComponentsInChildren<Renderer>(true)) r.sortingLayerName = "FX";
                     foreach (var t in _ghostView.GetComponentsInChildren<Transform>(true))
                         t.gameObject.hideFlags = HideFlags.DontSaveInEditor | HideFlags.HideInHierarchy | HideFlags.NotEditable;
                 }

@@ -59,18 +59,6 @@ namespace FlowLegend
             _r.GetPropertyBlock(_mpb);
             _mpb.SetFloat(TintId, p);
             _r.SetPropertyBlock(_mpb);
-            // FLThemeInfluencedObject writes per-material-index blocks on 3D meshes (theme _OutlineColor), and an index
-            // block replaces the renderer-wide one for that material: without this the 3D tint never showed.
-            if (_r is MeshRenderer)
-            {
-                int n = _r.sharedMaterials.Length;
-                for (int i = 0; i < n; i++)
-                {
-                    _r.GetPropertyBlock(_mpb, i);
-                    _mpb.SetFloat(TintId, p);
-                    _r.SetPropertyBlock(_mpb, i);
-                }
-            }
         }
 
         public void StartBlink()

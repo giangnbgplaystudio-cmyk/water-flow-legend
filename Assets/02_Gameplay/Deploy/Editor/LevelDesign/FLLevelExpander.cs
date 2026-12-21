@@ -13,8 +13,8 @@ namespace FlowLegend.LevelDesign.EditorTools
     }
 
     /// <summary>
-    /// FLSegmentData (level asset) -> SegData, the exact in-memory form FlowLegendLevelBuilder reads from the exported JSON.
-    /// Every build (3D, 2D, validator preview, library generator) goes through here, so the gameplay wiring exists once.
+    /// FLSegmentData (level asset) -> SegData, the expanded node / pipe / hose tables FL2DLevelBuilder builds from.
+    /// Every build (game scene, level test, validator preview, edit view pose) goes through here, so the wiring exists once.
     /// Node pose rules live in <see cref="LocalPose"/> (also used by FLLevelGeometry for the edit view).
     /// </summary>
     internal static class FLLevelExpander

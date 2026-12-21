@@ -1,7 +1,9 @@
-// 2D build (FlowLegend2DLevelBuilder): sprites pre-rendered from the 3D meshes (straight alpha, colour-dilated by the
-// importer). Pure painter's order: no depth test / write, so sorting layer + order alone decide overlap.
+// Piece sprites (Res/Pieces/Prefabs2D, baked once from the original 3D meshes (straight alpha, colour-dilated by the
+// importer)). Pure painter's order: no depth test / write, so sorting layer + order alone decide overlap.
 // _FalloffPower = HoseConnectorTweener blink tint (FLConnectorBlink writes it through a MaterialPropertyBlock, same id
 // as the 3D Unlit_Outline_VerticalShadows materials). In 3D it scales only the main pass, not the vertical-shadow pass:
+// Stencil: PipeSizeChanger pipe bodies use Ref 3 NotEqual (FL_Sprite2D_HoleTest.mat), like their 3D pass 1, so a
+// Stencil_Hole_Pipes area of another piece (FlowLegend/StencilMask2D) hides them exactly as in 3D.
 // pixels whose colour is the theme shadow colour (_BlinkKeepColor = FLTheme.PipeShadowColor) are left as they are.
 Shader "FlowLegend/Sprite2D"
 {
@@ -11,6 +13,8 @@ Shader "FlowLegend/Sprite2D"
         _Color ("Tint", Color) = (1,1,1,1)
         _FalloffPower ("Falloff Power (blink tint)", Range(0, 3)) = 1
         _BlinkKeepColor ("Not tinted by the blink (shadow colour)", Color) = (0.254902, 0.309804, 0.447059, 1)
+        [IntRange] _StencilRef ("Stencil Ref", Range(0, 255)) = 0
+        [Enum(UnityEngine.Rendering.CompareFunction)] _StencilComp ("Stencil Comp (NotEqual 3 = hidden in Stencil_Hole_Pipes areas)", Float) = 8
     }
     SubShader
     {
@@ -20,6 +24,7 @@ Shader "FlowLegend/Sprite2D"
         ZWrite Off
         ZTest Always
         Blend SrcAlpha OneMinusSrcAlpha
+        Stencil { Ref [_StencilRef] Comp [_StencilComp] }
         Pass
         {
             CGPROGRAM

@@ -5,7 +5,7 @@ namespace FlowLegend
 {
     /// <summary>
     /// Port of LogThrower.Pipes.CorrugatedHose + ElasticRopeController (serialized values from the segment).
-    /// Rendering: Playgendary/TubeShader bends a template tube along _Positions[] (spline points, hose-local space).
+    /// Rendering: a flat camera-facing ribbon along the spline (FlowLegend/Hose2D, TubeShader's ring layout), see Setup2D.
     /// Spline (RECOVERED pipeline, ElasticRopeController.Update @0x1054E7C): 8 rope nodes -> Uniform (equal arc length)
     /// -> LerpLines(realToAverageLerpCoeff) -> one degree-(n-1) Bernstein curve sampled at SplinePrecission points.
     /// Node placement: ends + direction nodes RECOVERED (ArrangeNodesBySpline @0x10537CC), middle node targets ESTIMATED.
@@ -32,7 +32,6 @@ namespace FlowLegend
         public int nodesCount = 8;
         public float largeRadius = 0.7f, smallRadius = 0.5f, maxStartDirectionOffset = 2.5f;
         public int splinePrecission = 30;
-        public Material material;
         [Header("HoseMovementHandler (RECOVERED)")]
         public float returnTime = 0.6f;   // RECOVERED: serialized returnTime on every hose in P_1..P_3
         [Header("ElasticRopeController rope (RECOVERED per hose)")]
@@ -42,15 +41,12 @@ namespace FlowLegend
         public Transform movableConnector;   // Connector_Hose_Movable
         public FLPipe pipe;
         [Header("HoseConnectorTweener")]
-        public Renderer startConnectorMesh, movableConnectorMesh;
-        public Material connectedMaterial;   // material with Data_Hose.atlassForConnected (tex 901)
-        [Tooltip("2D scene: sprite the fixed start cap shows (connected look) when startConnectorMesh is a SpriteRenderer")]
+        public Renderer startConnectorMesh, movableConnectorMesh;   // cap SpriteRenderers
+        [Tooltip("Sprite the fixed start cap shows (connected look: Data_Hose.atlassForConnected baked in)")]
         public Sprite connectedSprite;
 
-        [Header("2D render mode (GamePlay2D scene, default off = 3D TubeShader path)")]
-        [Tooltip("Flat camera-facing ribbon along the same spline instead of the bent 3D tube. Logic is unchanged.")]
-        public bool render2D;
-        [Tooltip("FlowLegend/Hose2D material. Null: a runtime copy of 'material' with the Hose2D shader.")]
+        [Header("Ribbon")]
+        [Tooltip("FlowLegend/Hose2D material (Hose2D_TubeMaterial__160), set in the piece prefabs.")]
         public Material material2D;
         public string sortingLayerName2D = "Default";
         public int sortingOrder2D;
@@ -136,10 +132,9 @@ namespace FlowLegend
         Vector3 _hitDir;
         Vector3 _restDirLocal, _returnDirFrom;
         Vector3 _trail; bool _trailValid;      // FollowingNode (FinishDirection) world position while dragging
-        Material _movableMat;
         Sprite _movableSprite;
         // 2D ribbon state
-        MeshRenderer _shadowMr; MaterialPropertyBlock _shadowMpb; Material _runtimeMat2D;
+        MeshRenderer _shadowMr; MaterialPropertyBlock _shadowMpb;
         Vector3[] _v2d; Vector2[] _uv2d0, _uv2d1;
         readonly Vector2[] _segDir = new Vector2[40], _tanS = new Vector2[40];
         readonly float[] _segLen = new float[40], _kapS = new float[40];
@@ -170,31 +165,14 @@ namespace FlowLegend
             _wallOut = ComputeWallOut(firstPoint, firstDirection);
             // RECOVERED HoseTweener.Initialize @0x10DC884: CachedStartAngle = Angle((Finish - FinishDirection).normalized, up)
             StartAngle = Vector3.Angle((lastPoint.position - lastDirection.position).normalized, Vector3.up);
-            if (movableConnectorMesh)
-            {
-                _movableMat = movableConnectorMesh.sharedMaterial;
-                if (movableConnectorMesh is SpriteRenderer msr) _movableSprite = msr.sprite;
-            }
+            if (movableConnectorMesh is SpriteRenderer msr) _movableSprite = msr.sprite;
             var go = new GameObject("HoseMesh");
             go.transform.SetParent(transform, false);
             go.layer = gameObject.layer;
             _mpb = new MaterialPropertyBlock();
-            if (render2D) Setup2D(go);
-            else
-            {
-                // ElasticRopeController.CheckMesh @0x1052678: TubeMesh.CreateMesh(meshSegmentsCount, largeRadius, smallRadius)
-                var mesh = _mesh = CreateTubeMesh(meshSegmentsCount, largeRadius, smallRadius);
-                // the vertex shader bends the template along _Positions: give it bounds that never cull it
-                mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 200f);
-                go.AddComponent<MeshFilter>().sharedMesh = mesh;
-                _mr = go.AddComponent<MeshRenderer>();
-                _mr.sharedMaterial = material;
-                _mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            }
+            Setup2D(go);
             // fixed start is always plugged into its pipe -> connected look
-            // (a sprite cap swaps its sprite; a 3D material on a SpriteRenderer would break the sprite)
-            if (startConnectorMesh && startConnectorMesh is SpriteRenderer ssr) { if (connectedSprite) ssr.sprite = connectedSprite; }
-            else if (startConnectorMesh && connectedMaterial) startConnectorMesh.sharedMaterial = connectedMaterial;
+            if (startConnectorMesh is SpriteRenderer ssr && connectedSprite) ssr.sprite = connectedSprite;
             // HoseFlowViewHandler.AwakeSetup @0x106A1F4: GetComponentsInChildren<HoseParticleSystem>() -> Initialize(rope)
             _particleSystems = GetComponentsInChildren<FLHoseParticleSystem>();
             foreach (var ps in _particleSystems) ps.Initialize(this);
@@ -224,94 +202,24 @@ namespace FlowLegend
             Kill(ref _wobbleTween); Kill(ref _hitTween);
             // runtime-built mesh is not owned by any asset: free it with the hose (levels are rebuilt often)
             if (_mesh) Destroy(_mesh);
-            if (_runtimeMat2D) Destroy(_runtimeMat2D);
         }
 
         // IsActive guard: a reference left over after DOTween.KillAll / a scene clear must not be killed again
         static void Kill(ref Tween t) { if (t != null) { if (t.IsActive()) t.Kill(); t = null; } }
 
 
-        /// <summary>
-        /// Exact port of TubeMesh.CreateMesh(int precission, float radius1, float radius2) @0x105A370 (RECOVERED).
-        /// For i = 0..P: radius = even ? radius1 : radius2, two rings at x = i/P and i/P + 0.33/P, 17 verts per
-        /// ring (seam duplicated), theta = k * 0.0625 * 2PI. vertex (x, R sin, -R cos), normal (sx, -sin, cos)
-        /// (not normalized; sx = +-0.25, flips after the first ring of each pair), uv (k/16, x).
-        /// Triangles for ring r = 0..2P-1 only (the last ring 2P+1 is unused, as in the original), a = 17r + k:
-        /// (a, a+1, a+18), (a, a+18, a+17). Geometric faces point outward, vertex normals inward: TubeShader's
-        /// Cull Front passes draw the far wall and the Cull Back core shows through the cut-away front.
-        /// </summary>
-        static Mesh CreateTubeMesh(int precission, float radius1, float radius2)
-        {
-            const int RingVerts = 17;
-            int p = Mathf.Max(1, precission);   // original divides by precission; 0 never happens in data
-            float step = 1f / p;
-            float pairGap = step * 0.33f;
-            var v = new Vector3[2 * (p + 1) * RingVerts];
-            var n = new Vector3[v.Length];
-            var uv = new Vector2[v.Length];
-            int id = 0;
-            for (int i = 0; i <= p; i++)
-            {
-                bool even = (i & 1) == 0;
-                float r = even ? radius1 : radius2;
-                float sx = even ? 0.25f : -0.25f;
-                float x = step * i;
-                for (int j = 0; j < 2; j++)
-                {
-                    for (int k = 0; k < RingVerts; k++)
-                    {
-                        float u = k * 0.0625f;
-                        float a = u * 6.28318548f;
-                        float s = Mathf.Sin(a), c = Mathf.Cos(a);
-                        v[id] = new Vector3(x, r * s, -(c * r));
-                        n[id] = new Vector3(sx, -s, c);
-                        uv[id] = new Vector2(u, x);
-                        id++;
-                    }
-                    x += pairGap;
-                    sx = -sx;
-                }
-            }
-            int rings = 2 * p;
-            var idx = new int[rings * 16 * 6];
-            int t = 0;
-            for (int ring = 0, b = 0; ring < rings; ring++, b += RingVerts)
-                for (int k = 0; k < 16; k++)
-                {
-                    int a = b + k;
-                    idx[t++] = a; idx[t++] = a + 1; idx[t++] = a + 18;
-                    idx[t++] = a; idx[t++] = a + 18; idx[t++] = a + 17;
-                }
-            var m = new Mesh { name = "TubeMesh" };
-            if (v.Length > 65535) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
-            m.vertices = v; m.normals = n; m.uv = uv; m.triangles = idx;
-            return m;
-        }
-
-        // ---------------------------------------------------------------- 2D ribbon (render2D)
+        // ---------------------------------------------------------------- ribbon
 
         /// <summary>
-        /// 2D path: one camera-facing ribbon with one vertex pair per TubeMesh ring (2P+1 rings: x = i/P and i/P + 0.33/P,
+        /// One camera-facing ribbon with one vertex pair per TubeMesh ring (2P+1 rings: x = i/P and i/P + 0.33/P,
         /// radius largeRadius / smallRadius alternating per i), placed with TubeShader's exact TubeFrame mapping so ribs,
-        /// fill and bubbles line up with the 3D build. Hose2D.shader draws outline / skin / core / shadow per pixel.
+        /// fill and bubbles line up with the original tube. Hose2D.shader draws outline / skin / core / shadow per pixel.
         /// The ribbon is sorted like a sprite (sortingLayerName2D / sortingOrder2D); the shadow is a second renderer.
         /// </summary>
         void Setup2D(GameObject go)
         {
             Material mat = material2D;
-            if (!mat)
-            {
-                var sh = Shader.Find("FlowLegend/Hose2D");
-                if (sh)
-                {
-                    _runtimeMat2D = new Material(sh) { name = "Hose2D (runtime)" };
-                    if (material) _runtimeMat2D.CopyPropertiesFromMaterial(material);
-                    _runtimeMat2D.shader = sh;
-                    _runtimeMat2D.renderQueue = 3000;
-                    mat = _runtimeMat2D;
-                }
-                else { Debug.LogError("[FLCorrugatedHose] render2D: Hose2D shader not found and material2D not set", this); mat = material; }
-            }
+            if (!mat) Debug.LogError("[FLCorrugatedHose] material2D (FlowLegend/Hose2D) not set", this);
             float outline = mat && mat.HasProperty("_OutlineRange") ? mat.GetFloat("_OutlineRange") : 0.1f;
             _shadowRange2D = mat && mat.HasProperty("_ShadowRange") ? mat.GetFloat("_ShadowRange") : 0.5f;
             // geometry half width: widest ring + outline + one AA margin (the silhouette itself is cut per pixel)
@@ -367,7 +275,7 @@ namespace FlowLegend
         public void SetSorting2D(string layer, int order, int shadowOrder)
         {
             sortingLayerName2D = layer; sortingOrder2D = order; shadowSortingOrder2D = shadowOrder;
-            if (_mr && render2D) ConfigureFlat(_mr, layer, order);
+            if (_mr) ConfigureFlat(_mr, layer, order);
             if (_shadowMr) ConfigureFlat(_shadowMr, shadowSortingLayerName2D, shadowOrder);
         }
 
@@ -647,7 +555,6 @@ namespace FlowLegend
         {
             if (!movableConnectorMesh) return;
             movableConnectorMesh.enabled = true;
-            if (_movableMat) movableConnectorMesh.sharedMaterial = _movableMat;
             if (_movableSprite && movableConnectorMesh is SpriteRenderer msr) msr.sprite = _movableSprite;
         }
 
@@ -933,7 +840,7 @@ namespace FlowLegend
                 _pts[j] = new Vector4(l.x, l.y, l.z, 0f);
                 if (j > 0) len += Vector4.Distance(_pts[j], _pts[j - 1]);
             }
-            if (render2D) Build2DMesh(len, steps);
+            Build2DMesh(len, steps);
             WriteMaterial(len, steps);
         }
 

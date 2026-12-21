@@ -13,14 +13,10 @@ using Object = UnityEngine.Object;
 
 namespace FlowLegend.LevelDesign.EditorTools
 {
-    public enum FLRenderMode { Mode3D = 0, Mode2D = 1 }
-
     public sealed class FLBuildOptions
     {
-        public FLRenderMode mode = FLRenderMode.Mode3D;
-        public string scenePath;          // null = FLLevelSceneBuilder.TestScenePath(mode)
+        public string scenePath;          // null = FLLevelSceneBuilder.TestScenePath
         public int[] segmentIndices;      // null = all segments (in level order)
-        public bool forTest = true;       // true: _Test sprite dir, reimportAssets = false
         public bool saveScene = true;
     }
 
@@ -64,8 +60,8 @@ namespace FlowLegend.LevelDesign.EditorTools
         }
     }
 
-    /// <summary>Builds level assets (FLLevelData) into playable scenes through the existing 3D builder (+ 2D conversion),
-    /// and logic-only preview builds for the validator. Lane-2 facade.</summary>
+    /// <summary>Builds level assets (FLLevelData) into playable 2D scenes (FL2DLevelBuilder: 2D piece prefabs, no bake) and
+    /// logic previews for the validator. Lane-2 facade.</summary>
     public static class FLLevelSceneBuilder
     {
         public const string LevelsDir = "Assets/02_Gameplay/Res/Levels";
@@ -74,10 +70,9 @@ namespace FlowLegend.LevelDesign.EditorTools
         public const string LevelListPath = LevelsDir + "/FLLevelList.asset";
         const string ScenesDir = "Assets/02_Gameplay/Res/Scenes";
 
-        public static string TestScenePath(FLRenderMode m) => $"{ScenesDir}/_LevelTest/{(m == FLRenderMode.Mode2D ? "LevelTest2D" : "LevelTest3D")}.unity";
+        public static string TestScenePath => $"{ScenesDir}/_LevelTest/LevelTest.unity";
 
-        public static string LevelScenePath(FLLevelData l, FLRenderMode m) =>
-            $"{ScenesDir}/Levels/Level_{(l ? l.levelNumber : 0):D3}{(m == FLRenderMode.Mode2D ? "_2D" : "")}.unity";
+        public static string LevelScenePath(FLLevelData l) => $"{ScenesDir}/Levels/Level_{(l ? l.levelNumber : 0):D3}.unity";
 
         public static FLPieceLibrary LoadLibrary() => AssetDatabase.LoadAssetAtPath<FLPieceLibrary>(LibraryPath);
 
@@ -86,70 +81,35 @@ namespace FlowLegend.LevelDesign.EditorTools
         {
             options ??= new FLBuildOptions();
             var res = new FLBuildResult();
-            var log = new List<string>();
             if (!level) { res.errors.Add("level is null"); res.log = "level is null"; return res; }
-            var idx = options.segmentIndices ?? Enumerable.Range(0, level.segments.Count).ToArray();
-            var segs = new List<SegData>();
-            foreach (var i in idx)
-            {
-                if (i < 0 || i >= level.segments.Count) { res.errors.Add($"segment index {i} out of range"); continue; }
-                var l = new List<string>();
-                var sd = FLLevelExpander.Expand(level.segments[i], out _, l);
-                if (sd == null) res.errors.AddRange(l); else segs.Add(sd);
-            }
-            if (segs.Count == 0 && res.errors.Count == 0) res.errors.Add("no segment to build");
-            if (res.errors.Count > 0) { res.log = string.Join("\n", res.errors); return res; }
-
-            string scenePath = options.saveScene ? (string.IsNullOrEmpty(options.scenePath) ? TestScenePath(options.mode) : options.scenePath) : null;
-            if (scenePath != null) EnsureFolder(Path.GetDirectoryName(scenePath).Replace('\\', '/'));
-            var settings = new LevelSceneSettings
-            {
-                levelNumber = level.levelNumber, nextSegmentDelay = level.nextSegmentDelay,
-                levelObjectName = string.IsNullOrEmpty(level.levelObjectName) ? "Level_1" : level.levelObjectName,
-                reimportAssets = !options.forTest
-            };
+            string scenePath = options.saveScene ? (string.IsNullOrEmpty(options.scenePath) ? TestScenePath : options.scenePath) : null;
             var sw = Stopwatch.StartNew();
-            try
-            {
-                log.Add(FlowLegendLevelBuilder.BuildSceneFromData(options.mode == FLRenderMode.Mode3D ? scenePath : null, segs, settings));
-                if (options.mode == FLRenderMode.Mode2D)
-                {
-                    string guid = FLLevelAssets.LevelGuid(level);
-                    if (string.IsNullOrEmpty(guid)) guid = "unsaved";
-                    Func<FLLevelSegment, int, string> dir = options.forTest
-                        ? (s, k) => $"{FlowLegend2DLevelBuilder.SpriteRoot}/_Test/{k}"
-                        : (s, k) => $"{FlowLegend2DLevelBuilder.SpriteRoot}/Levels/{guid}/{(k < idx.Length ? idx[k] : k)}_{FlowLegend2DLevelBuilder.SanitizeName(s.name)}";
-                    var l2 = new List<string>();
-                    log.Add(FlowLegend2DLevelBuilder.Build2DFromBuilt(scenePath, dir, l2));
-                    if (l2.Any(x => x.StartsWith("ERROR"))) res.errors.AddRange(l2.Where(x => x.StartsWith("ERROR")));
-                    if (scenePath != null && !File.Exists(Abs(scenePath))) res.errors.Add("2D scene was not written: " + scenePath);
-                }
-            }
+            string log = "";
+            try { log = FL2DLevelBuilder.BuildScene(level, options.segmentIndices, scenePath, res.errors); }
             catch (Exception e)
             {
                 res.errors.Add(e.ToString());
                 Debug.LogException(e);
             }
             finally { EditorUtility.ClearProgressBar(); }
-            log.Add($"build {options.mode} {segs.Count} segment(s) in {sw.ElapsedMilliseconds} ms");
+            if (scenePath != null && res.errors.Count == 0 && !File.Exists(Abs(scenePath))) res.errors.Add("scene was not written: " + scenePath);
             res.ok = res.errors.Count == 0;
             res.scenePath = scenePath;
-            res.log = string.Join("\n", log.Concat(res.errors));
+            res.log = log + $"\nbuild in {sw.ElapsedMilliseconds} ms" + (res.errors.Count > 0 ? "\n" + string.Join("\n", res.errors) : "");
             return res;
         }
 
-        /// <summary>For the validator / generator: expands, builds logic-only into a new preview scene, then runs
+        /// <summary>For the validator: expands, builds the segment from the 2D piece prefabs into a new preview scene, then runs
         /// FLLevelSegment.Start by reflection (BuildEnds, SetupHose, LinkStaticEnds, RefreshConnectorVisuals). Never dirties open scenes.</summary>
         public static FLBuiltSegment BuildLogicPreview(FLSegmentData segment, List<string> log)
         {
             log ??= new List<string>();
             var sd = FLLevelExpander.Expand(segment, out var map, log);
             if (sd == null) return null;
-            return BuildPreview(sd, map, null, true, log);
+            return BuildPreview(segment, sd, map, true, log);
         }
 
-        /// <summary>Preview build of expanded data; ba = null logic only, else with meshes / materials (generator visuals).</summary>
-        internal static FLBuiltSegment BuildPreview(SegData sd, FLExpandMap map, BuildAssets ba, bool runStart, List<string> log)
+        internal static FLBuiltSegment BuildPreview(FLSegmentData segment, SegData sd, FLExpandMap map, bool runStart, List<string> log)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode)
             {
@@ -162,7 +122,14 @@ namespace FlowLegend.LevelDesign.EditorTools
             var built = new FLBuiltSegment { scene = EditorSceneManager.NewPreviewScene(), map = map };
             try
             {
-                var root = FlowLegendLevelBuilder.BuildSegmentFromData(sd, ba, log, out var level, out var gos);
+                var errors = new List<string>();
+                var root = FL2DLevelBuilder.BuildSegment(segment, sd, map, log, errors, out var level, out var gos);
+                if (!root)
+                {
+                    foreach (var e in errors) log?.Add("ERROR " + e);
+                    built.Dispose();
+                    return null;
+                }
                 SceneManager.MoveGameObjectToScene(root, built.scene);
                 var camGo = new GameObject("PreviewCamera");
                 SceneManager.MoveGameObjectToScene(camGo, built.scene);
@@ -179,7 +146,7 @@ namespace FlowLegend.LevelDesign.EditorTools
                     foreach (var p in level.pipes)
                         if (p && index.TryGetValue(p.gameObject, out int k) && k < map.uidByNode.Length) built.pieceOfPipe[p] = map.uidByNode[k];
                 }
-                if (runStart) FlowLegend2DLevelBuilder.SimulateStartPublic(level, log);
+                if (runStart) FL2DLevelBuilder.SimulateStart(level, log);
             }
             catch
             {
@@ -210,25 +177,18 @@ namespace FlowLegend.LevelDesign.EditorTools
 
         static FLLevelData SelectedLevel() => Selection.activeObject as FLLevelData;
 
-        [MenuItem("FlowLegend/Level Editor/Build Selected Level Scene 3D", false, 120)]
-        static void BuildSelected3D() => BuildSelected(FLRenderMode.Mode3D);
-
-        [MenuItem("FlowLegend/Level Editor/Build Selected Level Scene 2D", false, 121)]
-        static void BuildSelected2D() => BuildSelected(FLRenderMode.Mode2D);
-
-        [MenuItem("FlowLegend/Level Editor/Build Selected Level Scene 3D", true)]
-        [MenuItem("FlowLegend/Level Editor/Build Selected Level Scene 2D", true)]
-        static bool HasSelectedLevel() => SelectedLevel() != null;
-
-        static void BuildSelected(FLRenderMode mode)
+        [MenuItem("FlowLegend/Level Editor/Build Selected Level Scene", false, 120)]
+        static void BuildSelected()
         {
             var l = SelectedLevel();
             if (!l || !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-            var r = Build(l, new FLBuildOptions { mode = mode, scenePath = LevelScenePath(l, mode), forTest = false });
-            Report(r);
+            Report(Build(l, new FLBuildOptions { scenePath = LevelScenePath(l) }));
         }
 
-        [MenuItem("FlowLegend/Level Editor/Build All Levels (3D + 2D)", false, 122)]
+        [MenuItem("FlowLegend/Level Editor/Build Selected Level Scene", true)]
+        static bool HasSelectedLevel() => SelectedLevel() != null;
+
+        [MenuItem("FlowLegend/Level Editor/Build All Levels", false, 122)]
         static void BuildAll()
         {
             var list = AssetDatabase.LoadAssetAtPath<FLLevelList>(LevelListPath);
@@ -238,11 +198,8 @@ namespace FlowLegend.LevelDesign.EditorTools
             foreach (var l in list.levels)
             {
                 if (!l) continue;
-                foreach (var m in new[] { FLRenderMode.Mode3D, FLRenderMode.Mode2D })
-                {
-                    var r = Build(l, new FLBuildOptions { mode = m, scenePath = LevelScenePath(l, m), forTest = false });
-                    if (!r.ok) { fail++; Debug.LogError($"[FLLevelSceneBuilder] {l.name} {m}: {r.log}"); }
-                }
+                var r = Build(l, new FLBuildOptions { scenePath = LevelScenePath(l) });
+                if (!r.ok) { fail++; Debug.LogError($"[FLLevelSceneBuilder] {l.name}: {r.log}"); }
             }
             Debug.Log($"[FLLevelSceneBuilder] built {list.levels.Count} level(s), {fail} failure(s)");
         }

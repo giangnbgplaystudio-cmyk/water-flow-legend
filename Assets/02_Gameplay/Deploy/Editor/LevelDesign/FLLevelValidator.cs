@@ -364,7 +364,7 @@ namespace FlowLegend.LevelDesign.EditorTools
         /// assignments as in the analysis (§2.6). Writes Docs/LevelEditor/validator_selftest.md.</summary>
         public static bool SelfTest(out string report)
         {
-            var level = AssetDatabase.LoadAssetAtPath<FLLevelData>(FLSegmentImporter.OriginalLevelPath);
+            var level = AssetDatabase.LoadAssetAtPath<FLLevelData>(FL2DLevelBuilder.Level1Path);
             var sb = new StringBuilder("# Validator self-test (Level_001_Original)\n\n");
             if (!level) { report = "Level_001_Original.asset missing"; Debug.LogError("[FLLevelValidator] " + report); return false; }
             bool ok = true;
@@ -396,7 +396,9 @@ namespace FlowLegend.LevelDesign.EditorTools
             }
             sb.AppendLine($"**Overall: {(ok ? "PASS" : "FAIL")}**");
             report = sb.ToString();
-            FLPieceLibraryGenerator.WriteDoc("Docs/LevelEditor/validator_selftest.md", report);
+            var doc = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(Application.dataPath), "Docs/LevelEditor/validator_selftest.md");
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(doc));
+            System.IO.File.WriteAllText(doc, report);
             if (ok) Debug.Log("[FLLevelValidator] self-test PASS"); else Debug.LogError("[FLLevelValidator] self-test FAIL\n" + report);
             return ok;
         }

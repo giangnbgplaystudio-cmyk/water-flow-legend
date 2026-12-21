@@ -7,7 +7,7 @@ using UnityEngine.SceneManagement;
 namespace FlowLegend.LevelDesign.EditorTools
 {
     /// <summary>
-    /// "Test 3D / Test 2D": validate, save, build the level into the test scene (FLLevelSceneBuilder, lane 1), enter Play.
+    /// "Test": validate, save, build the level into the test scene (FLLevelSceneBuilder, lane 1), enter Play.
     /// On leaving Play the edit context (scene, level, segment, selection, Scene view camera) is restored from SessionState,
     /// which survives the domain reload of entering Play (the static ctor re-subscribes).
     /// </summary>
@@ -21,7 +21,6 @@ namespace FlowLegend.LevelDesign.EditorTools
         {
             public string levelGuid;
             public int segIndex;
-            public int mode;
             public string editScenePath;
             public string testScenePath;
             public string[] selectedUids;
@@ -57,7 +56,7 @@ namespace FlowLegend.LevelDesign.EditorTools
             catch (Exception e) { Debug.LogException(e); }
         }
 
-        public static void StartTest(FLLevelData level, int segmentIndex, FLRenderMode mode, bool onlyThisSegment)
+        public static void StartTest(FLLevelData level, int segmentIndex, bool onlyThisSegment)
         {
             if (!level) return;
             if (EditorApplication.isPlaying || EditorApplication.isPlayingOrWillChangePlaymode)
@@ -67,7 +66,7 @@ namespace FlowLegend.LevelDesign.EditorTools
                 {
                     if (s != PlayModeStateChange.EnteredEditMode) return;
                     EditorApplication.playModeStateChanged -= Again;
-                    void Once() { EditorApplication.update -= Once; StartTest(level, segmentIndex, mode, onlyThisSegment); }
+                    void Once() { EditorApplication.update -= Once; StartTest(level, segmentIndex, onlyThisSegment); }
                     EditorApplication.update += Once;
                 }
                 SessionState.EraseString(Key);   // do not restore twice
@@ -121,7 +120,6 @@ namespace FlowLegend.LevelDesign.EditorTools
             {
                 levelGuid = AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(level)),
                 segIndex = segmentIndex,
-                mode = (int)mode,
                 editScenePath = FLLevelEditSession.EditScenePath,
                 selectedUids = FLLevelEditSession.Level == level ? new System.Collections.Generic.List<string>(FLLevelEditSession.Selection).ToArray() : new string[0],
             };
@@ -138,14 +136,11 @@ namespace FlowLegend.LevelDesign.EditorTools
             string error = null;
             try
             {
-                EditorUtility.DisplayProgressBar("Test level",
-                    mode == FLRenderMode.Mode2D ? "Đang dựng scene 2D (bake sprite, có thể mất vài chục giây mỗi đoạn)..." : "Đang dựng scene 3D...", 0.3f);
+                EditorUtility.DisplayProgressBar("Test level", "Đang dựng scene test...", 0.3f);
                 result = FLLevelSceneBuilder.Build(level, new FLBuildOptions
                 {
-                    mode = mode,
                     scenePath = null,
                     segmentIndices = onlyThisSegment ? new[] { segmentIndex } : null,
-                    forTest = true,
                     saveScene = true,
                 });
             }
