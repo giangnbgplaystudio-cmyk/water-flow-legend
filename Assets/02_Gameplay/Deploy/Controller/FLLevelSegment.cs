@@ -35,6 +35,15 @@ namespace FlowLegend
         public bool IsCompleted { get; private set; }
 
         readonly List<FLEnd> _allEnds = new List<FLEnd>();
+        /// <summary>Every pipe end in runtime order (filled by Start). Read-only view for the level editor.</summary>
+        public IReadOnlyList<FLEnd> AllEnds => _allEnds;
+
+        /// <summary>Where a hose's movable connector must be to snap onto e (coupler front).</summary>
+        public static Vector3 HoseSnapPoint(FLEnd e) => e.position + e.Outward * FLConstants.HoseConnectGap;
+
+        /// <summary>Unlinked pipe (not hose) end whose coupler is shown: a hose target (before reservations).</summary>
+        public static bool IsOpenCoupler(FLEnd e) =>
+            !e.pipe.isHose && e.linked == null && e.hoseVisual && e.hoseVisual.gameObject.activeInHierarchy;
         FLCorrugatedHose _drag;
         Vector3 _dragTarget, _lastTouch;
 
@@ -50,24 +59,110 @@ namespace FlowLegend
             RefreshConnectorVisuals();
         }
 
+        // ---------------- camera fit ----------------
+        /// <summary>Gui_UIManager CanvasScaler reference resolution (Expand). The segment layouts are designed for it.</summary>
+        public const float ReferenceWidth = 1242f, ReferenceHeight = 2208f;
+        /// <summary>MEASURED: bottom of the in-game HUD (Level_Info pill; Home/Reset end higher) below the top of the
+        /// SafeArea node, in canvas units at the reference resolution.</summary>
+        public static float HudTopCanvasUnits = 229f;
+        /// <summary>Extra world-space margin kept around the gameplay content by the framing pass.</summary>
+        public const float ContentPadding = 0.3f;
+
+        int _fitW, _fitH; Rect _fitSafe; float _fitAspect;
+
+        /// <summary>
+        /// RECOVERED LevelSegmentBase.get_CameraOrthosize / get_CameraTargetPosition (r = Screen.height / Screen.width):
+        /// Vertical: cameraOrthosize; Horizontal: r * cameraOrthosize * 0.5 (cameraOrthosize = the full visible width);
+        /// Bounds: centre of the 2 nodes, r * dx / 2 when r > dy / dx else dy / 2.
+        /// Then a framing pass (NOT in the original, which crops on tall/notched screens): everything that is fully inside
+        /// the reference-resolution frame stays on screen, below the HUD and inside Screen.safeArea, by zooming out
+        /// and/or moving the camera vertically. It is a no-op where the original framing already fits (16:9..19.5:9 phones
+        /// for most segments).
+        /// </summary>
         public void FitCamera()
         {
             if (!targetCamera) return;
             float aspect = targetCamera.aspect;
-            if (orthoSizeMode == OrthoSizeMode.Bounds && cameraBounds != null && cameraBounds.Length >= 2)
+            BaseFit(aspect, out float ortho, out Vector2 centre);
+            BaseFit(ReferenceWidth / ReferenceHeight, out float refOrtho, out Vector2 refCentre);
+            float refHalfW = refOrtho * ReferenceWidth / ReferenceHeight;
+            var design = Rect.MinMaxRect(refCentre.x - refHalfW, refCentre.y - refOrtho, refCentre.x + refHalfW, refCentre.y + refOrtho);
+            var safe = FLSafeArea.Normalized;
+            if (TryGetContentRect(design, out var content))
+                SolveFraming(content, aspect, TopReserve(aspect, safe), Mathf.Clamp01(safe.yMin), ref ortho, ref centre);
+            targetCamera.orthographicSize = ortho;
+            var cp = targetCamera.transform.position;
+            targetCamera.transform.position = new Vector3(centre.x, centre.y, cp.z);
+            _fitW = Screen.width; _fitH = Screen.height; _fitSafe = safe; _fitAspect = aspect;
+        }
+
+        void BaseFit(float aspect, out float ortho, out Vector2 centre)
+        {
+            float r = 1f / Mathf.Max(0.0001f, aspect);
+            if (orthoSizeMode == OrthoSizeMode.Bounds && cameraBounds != null && cameraBounds.Length >= 2 && cameraBounds[0] && cameraBounds[1])
             {
                 Vector3 a = cameraBounds[0].position, b = cameraBounds[1].position;
-                Vector3 c = (a + b) * 0.5f;
-                float h = Mathf.Abs(b.y - a.y) * 0.5f, w = Mathf.Abs(b.x - a.x) * 0.5f;
-                targetCamera.orthographicSize = Mathf.Max(h, w / aspect);  // ESTIMATED fit rule
-                var cp = targetCamera.transform.position; targetCamera.transform.position = new Vector3(c.x, c.y, cp.z);
+                float dx = Mathf.Max(0.0001f, Mathf.Abs(b.x - a.x)), dy = Mathf.Abs(b.y - a.y);
+                ortho = r > dy / dx ? r * dx * 0.5f : dy * 0.5f;
+                centre = (a + b) * 0.5f;
+                return;
             }
-            else
+            ortho = orthoSizeMode == OrthoSizeMode.Horizontal ? r * cameraOrthosize * 0.5f : cameraOrthosize;
+            // the original keeps the camera's start position (0,0); every segment root sits there, so use the root
+            centre = transform.position;
+        }
+
+        /// <summary>Screen fraction covered from the top by the notch inset plus the HUD band (CanvasScaler Expand).</summary>
+        public static float TopReserve(float aspect, Rect safeNormalized)
+        {
+            float scalePerHeight = Mathf.Min(aspect / ReferenceWidth, 1f / ReferenceHeight);   // canvas scale / screen height
+            return Mathf.Clamp01(1f - safeNormalized.yMax) + HudTopCanvasUnits * scalePerHeight * Mathf.Clamp01(safeNormalized.height);
+        }
+
+        /// <summary>Union of the renderers lying fully inside the reference frame (pipes, hoses, couplers, tank, room,
+        /// plumber, ...). Backgrounds, floors and decor pipes running off the frame are not fully inside and are skipped,
+        /// as are particles/trails/lines.</summary>
+        bool TryGetContentRect(Rect design, out Rect content)
+        {
+            content = default;
+            bool any = false;
+            float xMin = 0, yMin = 0, xMax = 0, yMax = 0;
+            foreach (var r in GetComponentsInChildren<Renderer>())
             {
-                targetCamera.orthographicSize = orthoSizeMode == OrthoSizeMode.Horizontal ? cameraOrthosize / aspect : cameraOrthosize;
-                var cp = targetCamera.transform.position;   // ESTIMATED: centred on the segment root
-                targetCamera.transform.position = new Vector3(transform.position.x, transform.position.y, cp.z);
+                if (!r.enabled || r is ParticleSystemRenderer || r is TrailRenderer || r is LineRenderer) continue;
+                if (r.name.StartsWith("Background") || r.name.StartsWith("Floor")) continue;
+                var b = r.bounds;
+                if (b.size.x <= 0f && b.size.y <= 0f) continue;
+                if (b.min.x < design.xMin || b.max.x > design.xMax || b.min.y < design.yMin || b.max.y > design.yMax) continue;
+                if (!any) { xMin = b.min.x; yMin = b.min.y; xMax = b.max.x; yMax = b.max.y; any = true; }
+                else { xMin = Mathf.Min(xMin, b.min.x); yMin = Mathf.Min(yMin, b.min.y); xMax = Mathf.Max(xMax, b.max.x); yMax = Mathf.Max(yMax, b.max.y); }
             }
+            if (!any) return false;
+            // pad, but never beyond the reference frame (so the reference resolution itself is never zoomed out)
+            content = Rect.MinMaxRect(Mathf.Max(design.xMin, xMin - ContentPadding), Mathf.Max(design.yMin, yMin - ContentPadding),
+                                      Mathf.Min(design.xMax, xMax + ContentPadding), Mathf.Min(design.yMax, yMax + ContentPadding));
+            return true;
+        }
+
+        /// <summary>Smallest change of (ortho, centre.y) so content fits horizontally and between the bottom inset and the
+        /// top reserve. Never zooms in, never moves the camera horizontally.</summary>
+        public static void SolveFraming(Rect content, float aspect, float topFrac, float bottomFrac, ref float ortho, ref Vector2 centre)
+        {
+            float halfW = Mathf.Max(centre.x - content.xMin, content.xMax - centre.x);
+            ortho = Mathf.Max(ortho, halfW / Mathf.Max(0.0001f, aspect));
+            float usable = Mathf.Max(0.2f, 1f - topFrac - bottomFrac);
+            ortho = Mathf.Max(ortho, content.height / (2f * usable));
+            float lo = content.yMax - ortho * (1f - 2f * topFrac);     // lowest centre keeping the content top below the HUD
+            float hi = content.yMin + ortho * (1f - 2f * bottomFrac);  // highest centre keeping the content bottom above the inset
+            centre.y = lo <= hi ? Mathf.Clamp(centre.y, lo, hi) : (lo + hi) * 0.5f;
+        }
+
+        /// <summary>Refit when the screen/safe area changes mid-segment (rotation, foldables, window resize).</summary>
+        void LateUpdate()
+        {
+            if (!targetCamera) return;
+            if (_fitW != Screen.width || _fitH != Screen.height || _fitSafe != FLSafeArea.Normalized || !Mathf.Approximately(_fitAspect, targetCamera.aspect))
+                FitCamera();
         }
 
         void SetupHose(FLCorrugatedHose h)
@@ -286,8 +381,7 @@ namespace FlowLegend
 
         bool IsFreeTarget(FLEnd e, FLCorrugatedHose h)
         {
-            if (e.pipe == h.pipe || e.linked != null || e.pipe.isHose) return false;
-            if (!e.hoseVisual || !e.hoseVisual.gameObject.activeInHierarchy) return false;
+            if (e.pipe == h.pipe || !IsOpenCoupler(e)) return false;
             // a coupler another hose is already snapping to is taken (fixes two hoses landing on one coupler)
             return !_snapReserved.TryGetValue(e, out var owner) || owner == h;
         }
@@ -297,8 +391,7 @@ namespace FlowLegend
         {
             var l = new List<Vector3>();
             foreach (var e in _allEnds)
-                if (!e.pipe.isHose && e.linked == null && e.hoseVisual && e.hoseVisual.gameObject.activeInHierarchy)
-                    l.Add(e.position + e.Outward * FLConstants.HoseConnectGap);
+                if (IsOpenCoupler(e)) l.Add(HoseSnapPoint(e));
             return l;
         }
 
@@ -309,7 +402,7 @@ namespace FlowLegend
             foreach (var e in _allEnds)
             {
                 if (!IsFreeTarget(e, h)) continue;
-                float d = Vector2.Distance(e.position + e.Outward * FLConstants.HoseConnectGap, p);
+                float d = Vector2.Distance(HoseSnapPoint(e), p);
                 if (d < bd) { bd = d; best = e; }
             }
             return best;

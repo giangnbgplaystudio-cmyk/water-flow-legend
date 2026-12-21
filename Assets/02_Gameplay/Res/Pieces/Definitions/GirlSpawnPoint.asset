@@ -1,0 +1,98 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fc279d2f9fb81904bb58c889c0d5f63b, type: 3}
+  m_Name: GirlSpawnPoint
+  m_EditorClassIdentifier: Assembly-CSharp::FlowLegend.LevelDesign.FLPieceDefinition
+  id: GirlSpawnPoint
+  displayName: "C\xF4 g\xE1i (\u0111i\u1EC3m c\u0169, ch\u1EC9 b\u1EA3n g\u1ED1c)"
+  category: 10
+  showInPalette: 0
+  uniqueName: 1
+  defaultName: GirlSpawnPoint
+  icon: {fileID: 2800000, guid: a432bd950cad84947b7170fac80668d4, type: 3}
+  prefab3D: {fileID: 4441314640654558318, guid: a180a4a8b0ab2fe4b8690ee5a3cd69ce, type: 3}
+  prefab2D: {fileID: 0}
+  allowFlip: 0
+  rotationNode: 0
+  defaultPosition: {x: -2.12, y: 5.76, z: -11.32}
+  defaultRotation: {x: 0, y: 0.378972, z: 0, w: -0.925408}
+  defaultScale: {x: 1, y: 1, z: 1}
+  defaultLiquid: 0
+  defaultHose:
+    restLength: 2
+    maxDragDistance: 6
+    boundAngle: 0
+    finishDirectionX: -0.05
+    minOffsetFromStart: 1.2
+    returnTime: 0.6
+    isLengthDynamic: 1
+    dynamicLengthMultiplier: 0.45
+    meshSegmentsCount: 130
+    nodesCount: 8
+    splinePrecission: 30
+    materialPid: 160
+    stepLength: 0.001
+    inertiaCoeff: 0.9
+    largeRadius: 0.65
+    smallRadius: 0.45
+    realToAverageLerpCoeff: 1
+    blowLerpCoeff: 0.95
+    maxStartDirectionOffset: 3.5
+  nodes:
+  - name: GirlSpawnPoint
+    parent: -1
+    active: 1
+    layer: 0
+    pos: {x: -2.12, y: 5.76, z: -11.32}
+    rot: {x: 0, y: 0.378972, z: 0, w: -0.925408}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts: []
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  pipe:
+    enabled: 0
+    node: 0
+    isHose: 0
+    pipeLength: 0
+    connectionNodes: 
+    masks: []
+    waveSettingsPid: 0
+  hose:
+    enabled: 0
+    node: 0
+    firstPoint: 0
+    firstDirection: 0
+    lastPoint: 0
+    lastDirection: 0
+    finishNode: 0
+    finishDirectionNode: 0
+    rotationRootNode: 0
+    movementNode: 0
+  connectors: []
+  ports: []
+  footprint:
+    serializedVersion: 2
+    x: -0.5
+    y: -0.5
+    width: 1
+    height: 1
+  hoseRootLocal: {x: 0, y: 0}

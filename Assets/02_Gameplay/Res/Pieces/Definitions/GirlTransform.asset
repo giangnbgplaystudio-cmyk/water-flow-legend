@@ -1,0 +1,98 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fc279d2f9fb81904bb58c889c0d5f63b, type: 3}
+  m_Name: GirlTransform
+  m_EditorClassIdentifier: Assembly-CSharp::FlowLegend.LevelDesign.FLPieceDefinition
+  id: GirlTransform
+  displayName: "C\xF4 g\xE1i"
+  category: 10
+  showInPalette: 1
+  uniqueName: 1
+  defaultName: GirlTransform
+  icon: {fileID: 2800000, guid: 6bf2f0e557f3c6c4faa59db6d736c912, type: 3}
+  prefab3D: {fileID: 8861492064753881553, guid: 479d96d609b3a69448de351e081bb868, type: 3}
+  prefab2D: {fileID: 0}
+  allowFlip: 0
+  rotationNode: 0
+  defaultPosition: {x: -1.67, y: 3.32, z: -2}
+  defaultRotation: {x: 0, y: 0, z: 0, w: 1}
+  defaultScale: {x: 1, y: 1, z: 1}
+  defaultLiquid: 0
+  defaultHose:
+    restLength: 2
+    maxDragDistance: 6
+    boundAngle: 0
+    finishDirectionX: -0.05
+    minOffsetFromStart: 1.2
+    returnTime: 0.6
+    isLengthDynamic: 1
+    dynamicLengthMultiplier: 0.45
+    meshSegmentsCount: 130
+    nodesCount: 8
+    splinePrecission: 30
+    materialPid: 160
+    stepLength: 0.001
+    inertiaCoeff: 0.9
+    largeRadius: 0.65
+    smallRadius: 0.45
+    realToAverageLerpCoeff: 1
+    blowLerpCoeff: 0.95
+    maxStartDirectionOffset: 3.5
+  nodes:
+  - name: GirlTransform
+    parent: -1
+    active: 1
+    layer: 0
+    pos: {x: -1.67, y: 3.32, z: -2}
+    rot: {x: -0, y: -0, z: -0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts: []
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  pipe:
+    enabled: 0
+    node: 0
+    isHose: 0
+    pipeLength: 0
+    connectionNodes: 
+    masks: []
+    waveSettingsPid: 0
+  hose:
+    enabled: 0
+    node: 0
+    firstPoint: 0
+    firstDirection: 0
+    lastPoint: 0
+    lastDirection: 0
+    finishNode: 0
+    finishDirectionNode: 0
+    rotationRootNode: 0
+    movementNode: 0
+  connectors: []
+  ports: []
+  footprint:
+    serializedVersion: 2
+    x: -0.5
+    y: -0.5
+    width: 1
+    height: 1
+  hoseRootLocal: {x: 0, y: 0}

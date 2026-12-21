@@ -1,0 +1,3166 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d66f6be13d266934f80fddad22af2cdf, type: 3}
+  m_Name: Level_001_Original
+  m_EditorClassIdentifier: Assembly-CSharp::FlowLegend.LevelDesign.FLLevelData
+  displayName: "Level 1 (g\u1ED1c)"
+  levelNumber: 1
+  nextSegmentDelay: 1.5
+  levelObjectName: Level_1
+  segments:
+  - name: Segment_P_1
+    orthoSizeMode: 2
+    cameraOrthosize: 20
+    menuCameraOrthosizeOffset: 5
+    startLiquidType: 0
+    segmentRootScripts:
+    - LevelSegment
+    - WaterFlowController
+    pieces:
+    - uid: p1_2
+      piece: {fileID: 11400000, guid: bb73b24be51f05242bf484bcaf3e870c, type: 2}
+      nodeName: Background
+      parent: 0
+      position: {x: -0, y: 4.47, z: 23.1}
+      rotation: {x: -0, y: 1, z: -0, w: -0}
+      scale: {x: 1.2, y: 1.2, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p1_29
+      piece: {fileID: 11400000, guid: 4348cd3a98cd7e546a5cdd5c1565a556, type: 2}
+      nodeName: Tank_Water
+      parent: 0
+      position: {x: -6.26, y: -17.37, z: 0}
+      rotation: {x: -0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 1
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p1_68
+      piece: {fileID: 11400000, guid: 38d2583f4d70564499d2bc27a2b64b06, type: 2}
+      nodeName: Floor_Basement
+      parent: 0
+      position: {x: -2.53, y: -17.87, z: 5.9}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p1_74
+      piece: {fileID: 11400000, guid: 5e5483d9a8927004f86d03fc49ee2971, type: 2}
+      nodeName: PlumberSpawnPoint
+      parent: 0
+      position: {x: -0.2, y: -17.31, z: 4.76}
+      rotation: {x: 0, y: 0.382683, z: 0, w: -0.92388}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p1_75
+      piece: {fileID: 11400000, guid: 1dc7e8b17522d5943bd2f1f5c8d45c8c, type: 2}
+      nodeName: GirlTransform
+      parent: 0
+      position: {x: -1.67, y: 3.32, z: -2}
+      rotation: {x: -0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p1_76
+      piece: {fileID: 11400000, guid: 2a5ef8cdfb9c4a7448767591bfec63cc, type: 2}
+      nodeName: CorrugatedHose
+      parent: 0
+      position: {x: 0.7, y: -14.72, z: 0}
+      rotation: {x: -0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 1
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.1
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 210
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.7
+        smallRadius: 0.5
+        realToAverageLerpCoeff: 0.7
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 2.5
+      overrides: []
+    - uid: p1_99
+      piece: {fileID: 11400000, guid: b38d6c969cf667746b48349cf4c75428, type: 2}
+      nodeName: Pipe_1x5_00
+      parent: 0
+      position: {x: -7.248, y: 6.207, z: 0}
+      rotation: {x: -0, y: -0, z: 0.707107, w: 0.707107}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p1_125
+      piece: {fileID: 11400000, guid: b38d6c969cf667746b48349cf4c75428, type: 2}
+      nodeName: Pipe_1x5_00 (1)
+      parent: 0
+      position: {x: -18.5, y: -14.75, z: 0}
+      rotation: {x: 0, y: 0, z: 1, w: -0}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p1_151
+      piece: {fileID: 11400000, guid: 38d2583f4d70564499d2bc27a2b64b06, type: 2}
+      nodeName: Floor_Basement (1)
+      parent: 0
+      position: {x: -28.13, y: -17.87, z: 5.9}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p1_157
+      piece: {fileID: 11400000, guid: 38d2583f4d70564499d2bc27a2b64b06, type: 2}
+      nodeName: Floor_Basement (2)
+      parent: 0
+      position: {x: 23.77, y: -17.87, z: 5.9}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p1_163
+      piece: {fileID: 11400000, guid: 82cf854169cddf84bb91877916c2b8ac, type: 2}
+      nodeName: Room_Bathroom_Thin
+      parent: 0
+      position: {x: -1.688, y: 2.7, z: 0}
+      rotation: {x: -0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p1_177
+      piece: {fileID: 11400000, guid: e2c127fd31ba4b34a865a5e872bc0d5b, type: 2}
+      nodeName: Shower_00
+      parent: 0
+      position: {x: -1.748, y: 12.127, z: 0}
+      rotation: {x: -0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p1_180
+      piece: {fileID: 11400000, guid: 53f941a2f00f32742a2ad9050189152f, type: 2}
+      nodeName: Pipe_angle_2x2_01
+      parent: 0
+      position: {x: -3.228, y: 14.467, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p1_208
+      piece: {fileID: 11400000, guid: 722b96b07a1eb9f4c9065bd00b33c2a4, type: 2}
+      nodeName: Pipe_angle_2x2_00
+      parent: 0
+      position: {x: -7.268, y: 11.947, z: 0}
+      rotation: {x: 0, y: 0, z: 0.707107, w: 0.707107}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p1_236
+      piece: {fileID: 11400000, guid: 45716604dfacd8d4796eac91b1b71d15, type: 2}
+      nodeName: Pipe_1x1_00
+      parent: 0
+      position: {x: -3.5, y: 14.46, z: 0}
+      rotation: {x: -0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p1_262
+      piece: {fileID: 11400000, guid: b38d6c969cf667746b48349cf4c75428, type: 2}
+      nodeName: Pipe_1x5_00
+      parent: 0
+      position: {x: -7.24667, y: 11.56733, z: 0}
+      rotation: {x: -0, y: -0, z: 0.707107, w: 0.707107}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p1_288
+      piece: {fileID: 11400000, guid: 5643632682897f844bfa2125a8b0546c, type: 2}
+      nodeName: TutorialTextRoot
+      parent: 0
+      position: {x: -0.66, y: -1.65, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p1_289
+      piece: {fileID: 11400000, guid: b38d6c969cf667746b48349cf4c75428, type: 2}
+      nodeName: Pipe_1x5_00 (2)
+      parent: 0
+      position: {x: 9.14, y: -16.52, z: 0}
+      rotation: {x: -0, y: -0, z: 0.707107, w: 0.707107}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p1_315
+      piece: {fileID: 11400000, guid: 01e36f3f5c765764b93b44c2a1b26cea, type: 2}
+      nodeName: Pipe_T_1x1x1_00
+      parent: 0
+      position: {x: 9.16, y: -13.12, z: 0}
+      rotation: {x: -0, y: -0, z: 0.707107, w: 0.707107}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p1_356
+      piece: {fileID: 11400000, guid: b38d6c969cf667746b48349cf4c75428, type: 2}
+      nodeName: Pipe_1x5_00 (3)
+      parent: 0
+      position: {x: 9.19, y: -7.8, z: 0}
+      rotation: {x: -0, y: -0, z: 0.707107, w: 0.707107}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p1_382
+      piece: {fileID: 11400000, guid: 01e36f3f5c765764b93b44c2a1b26cea, type: 2}
+      nodeName: Pipe_T_1x1x1_00 (1)
+      parent: 0
+      position: {x: 9.19, y: -2.11, z: 0}
+      rotation: {x: -0, y: -0, z: 0.707107, w: 0.707107}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p1_423
+      piece: {fileID: 11400000, guid: b38d6c969cf667746b48349cf4c75428, type: 2}
+      nodeName: Pipe_1x5_00 (5)
+      parent: 0
+      position: {x: 9.19, y: 3.23, z: 0}
+      rotation: {x: -0, y: -0, z: 0.707107, w: 0.707107}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p1_449
+      piece: {fileID: 11400000, guid: b38d6c969cf667746b48349cf4c75428, type: 2}
+      nodeName: Pipe_1x5_00 (6)
+      parent: 0
+      position: {x: 9.19, y: 8.54, z: 0}
+      rotation: {x: -0, y: -0, z: 0.707107, w: 0.707107}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p1_475
+      piece: {fileID: 11400000, guid: b38d6c969cf667746b48349cf4c75428, type: 2}
+      nodeName: Pipe_1x5_00 (7)
+      parent: 0
+      position: {x: 9.19, y: 13.81, z: 0}
+      rotation: {x: -0, y: -0, z: 0.707107, w: 0.707107}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p1_501
+      piece: {fileID: 11400000, guid: aca2d59918b446f4d82e52e327eabbe4, type: 2}
+      nodeName: Pipe_1x3_00
+      parent: 0
+      position: {x: 0.6, y: -3.59, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p1_527
+      piece: {fileID: 11400000, guid: b38d6c969cf667746b48349cf4c75428, type: 2}
+      nodeName: Pipe_1x5_00 (8)
+      parent: 0
+      position: {x: 9.19, y: 19.12, z: 0}
+      rotation: {x: -0, y: -0, z: 0.707107, w: 0.707107}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p1_553
+      piece: {fileID: 11400000, guid: d04663333db9f1148b97db63c1e4febd, type: 2}
+      nodeName: CorrugatedHose_Small
+      parent: 0
+      position: {x: 6.43, y: -3.61, z: 0}
+      rotation: {x: 0, y: 0, z: 1, w: -0}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 1
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 20
+        materialPid: 160
+        stepLength: 0.0001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 1
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p1_576
+      piece: {fileID: 11400000, guid: b38d6c969cf667746b48349cf4c75428, type: 2}
+      nodeName: Pipe_1x5_00 (9)
+      parent: 0
+      position: {x: 9.14, y: -21.92, z: 0}
+      rotation: {x: -0, y: -0, z: 0.707107, w: 0.707107}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p1_602
+      piece: {fileID: 11400000, guid: 6f12c75bcaaa90847995cf0a7683d24c, type: 2}
+      nodeName: Pipe_1x2_00
+      parent: 0
+      position: {x: 9.19, y: -5.48, z: 0}
+      rotation: {x: -0, y: -0, z: 0.707107, w: 0.707107}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p1_628
+      piece: {fileID: 11400000, guid: d04663333db9f1148b97db63c1e4febd, type: 2}
+      nodeName: CorrugatedHose_Small (1)
+      parent: 0
+      position: {x: -3.6082, y: -3.61, z: 0}
+      rotation: {x: 0, y: 0, z: 1, w: -0}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 1
+      hose:
+        restLength: 2
+        maxDragDistance: 8
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 20
+        materialPid: 160
+        stepLength: 0.0001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 1
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p1_651
+      piece: {fileID: 11400000, guid: b38d6c969cf667746b48349cf4c75428, type: 2}
+      nodeName: Pipe_1x5_00 (10)
+      parent: 0
+      position: {x: 9.19, y: 24.376, z: 0}
+      rotation: {x: -0, y: -0, z: 0.707107, w: 0.707107}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p1_677
+      piece: {fileID: 11400000, guid: ae8d7823549eac84e9f728cbe9e72a6f, type: 2}
+      nodeName: CameraBoundsMin
+      parent: 1
+      position: {x: -10.04, y: -20.08, z: 0}
+      rotation: {x: -0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p1_678
+      piece: {fileID: 11400000, guid: 18bae5d663cd06c4995a18ef6a49476a, type: 2}
+      nodeName: CameraBoundsMax
+      parent: 1
+      position: {x: 11.25, y: 16.84, z: 0}
+      rotation: {x: -0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    pipeOrder:
+    - p1_29
+    - p1_76
+    - p1_99
+    - p1_125
+    - p1_180
+    - p1_208
+    - p1_236
+    - p1_262
+    - p1_289
+    - p1_315
+    - p1_356
+    - p1_382
+    - p1_423
+    - p1_449
+    - p1_475
+    - p1_501
+    - p1_527
+    - p1_553
+    - p1_576
+    - p1_602
+    - p1_628
+    - p1_651
+    hoseOrder:
+    - p1_76
+    - p1_553
+    - p1_628
+    finalConnectors:
+    - pieceUid: p1_180
+      localNode: 19
+    cameraBounds:
+    - p1_677
+    - p1_678
+    tutorialTextPiece: p1_288
+  - name: Segment_P_2
+    orthoSizeMode: 0
+    cameraOrthosize: 24
+    menuCameraOrthosizeOffset: 5
+    startLiquidType: 0
+    segmentRootScripts:
+    - LevelSegment
+    - WaterFlowController
+    pieces:
+    - uid: p2_2
+      piece: {fileID: 11400000, guid: bb73b24be51f05242bf484bcaf3e870c, type: 2}
+      nodeName: Background
+      parent: 0
+      position: {x: 0, y: 0, z: 15}
+      rotation: {x: -0, y: 1, z: -0, w: -0}
+      scale: {x: 1.2, y: 1.2, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p2_29
+      piece: {fileID: 11400000, guid: 4348cd3a98cd7e546a5cdd5c1565a556, type: 2}
+      nodeName: Tank_Water
+      parent: 0
+      position: {x: -6.52, y: -16.59, z: 0}
+      rotation: {x: -0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 1
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p2_68
+      piece: {fileID: 11400000, guid: 38d2583f4d70564499d2bc27a2b64b06, type: 2}
+      nodeName: Floor_Basement
+      parent: 0
+      position: {x: 0.26, y: -17.13, z: 13}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p2_74
+      piece: {fileID: 11400000, guid: 5e5483d9a8927004f86d03fc49ee2971, type: 2}
+      nodeName: PlumberSpawnPoint
+      parent: 0
+      position: {x: -0.12, y: -16.68, z: 3}
+      rotation: {x: 0, y: 0.378972, z: 0, w: -0.925408}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p2_75
+      piece: {fileID: 11400000, guid: b38d6c969cf667746b48349cf4c75428, type: 2}
+      nodeName: Pipe_1x5_00
+      parent: 0
+      position: {x: -13.63, y: -13.96, z: 0}
+      rotation: {x: -0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p2_101
+      piece: {fileID: 11400000, guid: 2a5ef8cdfb9c4a7448767591bfec63cc, type: 2}
+      nodeName: CorrugatedHose
+      parent: 0
+      position: {x: 0.5, y: -13.94, z: 0}
+      rotation: {x: -0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 1
+      hose:
+        restLength: 5
+        maxDragDistance: 10
+        boundAngle: 0
+        finishDirectionX: -0.3
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 210
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.7
+        smallRadius: 0.5
+        realToAverageLerpCoeff: 0.7
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 2.5
+      overrides: []
+    - uid: p2_124
+      piece: {fileID: 11400000, guid: 01e36f3f5c765764b93b44c2a1b26cea, type: 2}
+      nodeName: Pipe_T_1x1x1_00
+      parent: 0
+      position: {x: 4.82, y: -5.98049, z: 0}
+      rotation: {x: -0, y: -0, z: 1, w: -0}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p2_165
+      piece: {fileID: 11400000, guid: b38d6c969cf667746b48349cf4c75428, type: 2}
+      nodeName: Pipe_1x5_00
+      parent: 0
+      position: {x: -7.85, y: -0.32, z: 0}
+      rotation: {x: -0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p2_191
+      piece: {fileID: 11400000, guid: 01e36f3f5c765764b93b44c2a1b26cea, type: 2}
+      nodeName: Pipe_T_1x1x1_00 (1)
+      parent: 0
+      position: {x: -7.52, y: -0.32, z: 0}
+      rotation: {x: -0, y: -0, z: 1, w: -0}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides:
+      - localNode: 3
+        setActive: 1
+        active: 0
+        setPose: 0
+        localPosition: {x: 0, y: 0, z: 0}
+        localRotation: {x: -0, y: -0, z: -0.707106, w: 0.707108}
+        localScale: {x: 1, y: 1, z: 1}
+        note: 'import: connector flag'
+      - localNode: 24
+        setActive: 1
+        active: 1
+        setPose: 0
+        localPosition: {x: 0, y: 0, z: 0}
+        localRotation: {x: -0, y: -0, z: -0.707106, w: 0.707108}
+        localScale: {x: 1, y: 1, z: 1}
+        note: 'import: connector flag'
+    - uid: p2_232
+      piece: {fileID: 11400000, guid: b38d6c969cf667746b48349cf4c75428, type: 2}
+      nodeName: Pipe_1x5_00 (3)
+      parent: 0
+      position: {x: 9.73, y: -7.9, z: 0}
+      rotation: {x: 0, y: 0, z: 0.707107, w: 0.707107}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p2_258
+      piece: {fileID: 11400000, guid: 9f5aa1159e65ca84089fac234a5994aa, type: 2}
+      nodeName: Pipe_angle_1x1_00
+      parent: 0
+      position: {x: 8.24, y: -5.99, z: 0}
+      rotation: {x: -0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p2_286
+      piece: {fileID: 11400000, guid: b38d6c969cf667746b48349cf4c75428, type: 2}
+      nodeName: Pipe_1x5_00 (4)
+      parent: 0
+      position: {x: 9.73, y: -13.209, z: 0}
+      rotation: {x: 0, y: 0, z: 0.707107, w: 0.707107}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p2_312
+      piece: {fileID: 11400000, guid: d04663333db9f1148b97db63c1e4febd, type: 2}
+      nodeName: CorrugatedHose_Small
+      parent: 0
+      position: {x: 3.698, y: -5.979, z: 0}
+      rotation: {x: 0, y: 0, z: 1, w: -0}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 1
+      hose:
+        restLength: 2
+        maxDragDistance: 10
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 20
+        materialPid: 160
+        stepLength: 0.0001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 1
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p2_335
+      piece: {fileID: 11400000, guid: d04663333db9f1148b97db63c1e4febd, type: 2}
+      nodeName: CorrugatedHose_Small
+      parent: 0
+      position: {x: -3.19, y: -0.32, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 1
+      hose:
+        restLength: 3
+        maxDragDistance: 10
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 20
+        materialPid: 160
+        stepLength: 0.0001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 1
+        maxStartDirectionOffset: 3.5
+      overrides:
+      - localNode: 14
+        setActive: 0
+        active: 0
+        setPose: 1
+        localPosition: {x: -0.05, y: 0, z: 0}
+        localRotation: {x: -0, y: -0, z: -0, w: 1}
+        localScale: {x: 1, y: 1, z: 1}
+        note: 'import: pose noise FinishDirection'
+    - uid: p2_358
+      piece: {fileID: 11400000, guid: 722b96b07a1eb9f4c9065bd00b33c2a4, type: 2}
+      nodeName: Pipe_angle_2x2_00
+      parent: 0
+      position: {x: 9.93, y: 1.31, z: 0}
+      rotation: {x: -0, y: -0, z: 0.707107, w: -0.707107}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p2_386
+      piece: {fileID: 11400000, guid: d04663333db9f1148b97db63c1e4febd, type: 2}
+      nodeName: CorrugatedHose_Small (1)
+      parent: 0
+      position: {x: 6.24, y: 6, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 1
+      hose:
+        restLength: 4
+        maxDragDistance: 9
+        boundAngle: 0
+        finishDirectionX: -0.175
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 20
+        materialPid: 160
+        stepLength: 0.0001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 1
+        maxStartDirectionOffset: 3.5
+      overrides:
+      - localNode: 14
+        setActive: 0
+        active: 0
+        setPose: 1
+        localPosition: {x: -0.175, y: 0, z: 0}
+        localRotation: {x: -0, y: -0, z: -0, w: 1}
+        localScale: {x: 1, y: 1, z: 1}
+        note: 'import: pose noise FinishDirection'
+    - uid: p2_409
+      piece: {fileID: 11400000, guid: b38d6c969cf667746b48349cf4c75428, type: 2}
+      nodeName: Pipe_1x5_00 (5)
+      parent: 0
+      position: {x: 9.73, y: -18.67, z: 0}
+      rotation: {x: 0, y: 0, z: 0.707107, w: 0.707107}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p2_435
+      piece: {fileID: 11400000, guid: 82cf854169cddf84bb91877916c2b8ac, type: 2}
+      nodeName: Room_Bathroom_Thin
+      parent: 0
+      position: {x: -2, y: 5.07, z: 0}
+      rotation: {x: -0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p2_449
+      piece: {fileID: 11400000, guid: 8dc7a10e301742842ad7d8789f8b5db0, type: 2}
+      nodeName: GirlSpawnPoint
+      parent: 0
+      position: {x: -2.12, y: 5.76, z: -11.32}
+      rotation: {x: 0, y: 0.378972, z: 0, w: -0.925408}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p2_450
+      piece: {fileID: 11400000, guid: b38d6c969cf667746b48349cf4c75428, type: 2}
+      nodeName: Pipe_1x5_00 (1)
+      parent: 0
+      position: {x: -13.31, y: -0.32, z: 0}
+      rotation: {x: -0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p2_476
+      piece: {fileID: 11400000, guid: e2c127fd31ba4b34a865a5e872bc0d5b, type: 2}
+      nodeName: Shower_00
+      parent: 1
+      position: {x: -1.91, y: 14.75238, z: 0}
+      rotation: {x: -0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p2_479
+      piece: {fileID: 11400000, guid: 9f5aa1159e65ca84089fac234a5994aa, type: 2}
+      nodeName: Pipe_angle_1x1_00
+      parent: 1
+      position: {x: 5.03, y: 5.98, z: 0}
+      rotation: {x: 0, y: 0, z: 1, w: -0}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides:
+      - localNode: 10
+        setActive: 1
+        active: 0
+        setPose: 0
+        localPosition: {x: 1.5, y: -1.493, z: 0}
+        localRotation: {x: -0, y: -0, z: -1, w: 0.000003}
+        localScale: {x: 1, y: 1, z: 1}
+        note: 'import: connector flag'
+    - uid: p2_507
+      piece: {fileID: 11400000, guid: b38d6c969cf667746b48349cf4c75428, type: 2}
+      nodeName: Pipe_1x5_00
+      parent: 1
+      position: {x: 3.6, y: 12.73, z: 0}
+      rotation: {x: 0, y: 0, z: 0.707107, w: 0.707107}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p2_533
+      piece: {fileID: 11400000, guid: aca2d59918b446f4d82e52e327eabbe4, type: 2}
+      nodeName: Pipe_1x3_00
+      parent: 1
+      position: {x: 3.62, y: 16.04, z: 0}
+      rotation: {x: 0, y: 0, z: 0.707107, w: 0.707107}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p2_559
+      piece: {fileID: 11400000, guid: 9f5aa1159e65ca84089fac234a5994aa, type: 2}
+      nodeName: Pipe_angle_1x1_00 (1)
+      parent: 1
+      position: {x: 2.15, y: 17.79, z: 0}
+      rotation: {x: -0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p2_587
+      piece: {fileID: 11400000, guid: 6f12c75bcaaa90847995cf0a7683d24c, type: 2}
+      nodeName: Pipe_1x2_00
+      parent: 1
+      position: {x: 1.88, y: 17.82, z: 0}
+      rotation: {x: -0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p2_613
+      piece: {fileID: 11400000, guid: 9f5aa1159e65ca84089fac234a5994aa, type: 2}
+      nodeName: Pipe_angle_1x1_00 (2)
+      parent: 1
+      position: {x: -1.91, y: 16.37, z: 0}
+      rotation: {x: 0, y: 0, z: 0.707107, w: 0.707107}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p2_641
+      piece: {fileID: 11400000, guid: 45716604dfacd8d4796eac91b1b71d15, type: 2}
+      nodeName: Pipe_1x1_00
+      parent: 1
+      position: {x: -1.89, y: 16.09, z: 0}
+      rotation: {x: 0, y: 0, z: 0.707107, w: 0.707107}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    pipeOrder:
+    - p2_29
+    - p2_75
+    - p2_101
+    - p2_124
+    - p2_165
+    - p2_191
+    - p2_232
+    - p2_258
+    - p2_286
+    - p2_312
+    - p2_335
+    - p2_358
+    - p2_386
+    - p2_409
+    - p2_450
+    - p2_479
+    - p2_507
+    - p2_533
+    - p2_559
+    - p2_587
+    - p2_613
+    - p2_641
+    hoseOrder:
+    - p2_101
+    - p2_312
+    - p2_335
+    - p2_386
+    finalConnectors:
+    - pieceUid: p2_641
+      localNode: 23
+    cameraBounds: []
+    tutorialTextPiece: 
+  - name: Segment_P_3
+    orthoSizeMode: 0
+    cameraOrthosize: 23
+    menuCameraOrthosizeOffset: 5
+    startLiquidType: 0
+    segmentRootScripts:
+    - LevelSegment
+    - WaterFlowController
+    pieces:
+    - uid: p3_2
+      piece: {fileID: 11400000, guid: bb73b24be51f05242bf484bcaf3e870c, type: 2}
+      nodeName: Background
+      parent: 0
+      position: {x: 0, y: 0, z: 15}
+      rotation: {x: -0, y: 1, z: -0, w: -0}
+      scale: {x: 1.2, y: 1.2, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p3_29
+      piece: {fileID: 11400000, guid: 38d2583f4d70564499d2bc27a2b64b06, type: 2}
+      nodeName: Floor_Basement
+      parent: 0
+      position: {x: 3.8961, y: 6.1, z: 13}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p3_35
+      piece: {fileID: 11400000, guid: 82cf854169cddf84bb91877916c2b8ac, type: 2}
+      nodeName: Room_Bathroom_Thin
+      parent: 0
+      position: {x: 1.67036, y: -20.89, z: 0}
+      rotation: {x: -0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p3_49
+      piece: {fileID: 11400000, guid: e2c127fd31ba4b34a865a5e872bc0d5b, type: 2}
+      nodeName: Shower_00
+      parent: 0
+      position: {x: 1.67336, y: -11.42, z: 0}
+      rotation: {x: -0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p3_52
+      piece: {fileID: 11400000, guid: 5e5483d9a8927004f86d03fc49ee2971, type: 2}
+      nodeName: PlumberSpawnPoint
+      parent: 0
+      position: {x: -0.6, y: 6.61, z: 2.18}
+      rotation: {x: -0, y: -0.5352, z: -0, w: 0.844726}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p3_53
+      piece: {fileID: 11400000, guid: 8dc7a10e301742842ad7d8789f8b5db0, type: 2}
+      nodeName: GirlSpawnPoint
+      parent: 0
+      position: {x: 1.64, y: -20.01, z: -2}
+      rotation: {x: -0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p3_54
+      piece: {fileID: 11400000, guid: 38d2583f4d70564499d2bc27a2b64b06, type: 2}
+      nodeName: Floor_Basement (1)
+      parent: 0
+      position: {x: -22.1139, y: 6.1, z: 13}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p3_60
+      piece: {fileID: 11400000, guid: 38d2583f4d70564499d2bc27a2b64b06, type: 2}
+      nodeName: Floor_Basement (2)
+      parent: 0
+      position: {x: 29.8561, y: 6.1, z: 13}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p3_66
+      piece: {fileID: 11400000, guid: 01e36f3f5c765764b93b44c2a1b26cea, type: 2}
+      nodeName: Pipe_T_1x1x1_00
+      parent: 0
+      position: {x: -11.12, y: -1.27, z: 0}
+      rotation: {x: -0, y: -0, z: 1, w: -0}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p3_107
+      piece: {fileID: 11400000, guid: 24ee3304a38237e4188d2bacf4232c73, type: 2}
+      nodeName: Converter_Key_Vertical
+      parent: 0
+      position: {x: -6.35, y: -1.27, z: 0}
+      rotation: {x: 0, y: 0, z: 0.707107, w: 0.707107}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p3_140
+      piece: {fileID: 11400000, guid: b38d6c969cf667746b48349cf4c75428, type: 2}
+      nodeName: Pipe_1x5_00
+      parent: 0
+      position: {x: -12.939, y: 9.377, z: 0}
+      rotation: {x: -0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p3_166
+      piece: {fileID: 11400000, guid: b38d6c969cf667746b48349cf4c75428, type: 2}
+      nodeName: Pipe_1x5_00
+      parent: 0
+      position: {x: 8.7361, y: 9.37, z: 0}
+      rotation: {x: -0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p3_192
+      piece: {fileID: 11400000, guid: 69d6f7573cc380c4aaef81105aaaeb97, type: 2}
+      nodeName: Pipe_T_1x2x1_00
+      parent: 0
+      position: {x: 0.3761, y: 9.397, z: 0}
+      rotation: {x: 0, y: 0, z: 1, w: -0}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p3_233
+      piece: {fileID: 11400000, guid: b38d6c969cf667746b48349cf4c75428, type: 2}
+      nodeName: Pipe_1x5_00 (1)
+      parent: 0
+      position: {x: 14.0761, y: 9.37, z: 0}
+      rotation: {x: -0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p3_259
+      piece: {fileID: 11400000, guid: b38d6c969cf667746b48349cf4c75428, type: 2}
+      nodeName: Pipe_1x5_00 (2)
+      parent: 0
+      position: {x: -11.52, y: -1.27, z: 0}
+      rotation: {x: -0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides:
+      - localNode: 21
+        setActive: 0
+        active: 0
+        setPose: 1
+        localPosition: {x: -2.533, y: -16.891, z: 0}
+        localRotation: {x: -0, y: -0, z: 0.707106, w: 0.707108}
+        localScale: {x: 1, y: 1, z: 1}
+        note: 'import: misplaced Connector_Pipes (1)'
+      - localNode: 23
+        setActive: 0
+        active: 0
+        setPose: 1
+        localPosition: {x: -0, y: 3.43, z: 0}
+        localRotation: {x: -0, y: -0, z: -0, w: 1}
+        localScale: {x: 1, y: 1, z: 1}
+        note: 'import: misplaced Connector_PipeSegment'
+    - uid: p3_285
+      piece: {fileID: 11400000, guid: 01e36f3f5c765764b93b44c2a1b26cea, type: 2}
+      nodeName: Pipe_T_1x1x1_00 (1)
+      parent: 0
+      position: {x: 5.85, y: -5.61, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p3_326
+      piece: {fileID: 11400000, guid: b38d6c969cf667746b48349cf4c75428, type: 2}
+      nodeName: Pipe_1x5_00 (3)
+      parent: 0
+      position: {x: 11.18, y: -5.61, z: 0}
+      rotation: {x: -0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p3_352
+      piece: {fileID: 11400000, guid: b38d6c969cf667746b48349cf4c75428, type: 2}
+      nodeName: Pipe_1x5_00 (4)
+      parent: 0
+      position: {x: 15.318, y: 2.661, z: 0}
+      rotation: {x: -0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p3_378
+      piece: {fileID: 11400000, guid: d04663333db9f1148b97db63c1e4febd, type: 2}
+      nodeName: CorrugatedHose_Small
+      parent: 0
+      position: {x: -3.69, y: -1.27, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 1
+      hose:
+        restLength: 3
+        maxDragDistance: 9
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 20
+        materialPid: 160
+        stepLength: 0.0001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 1
+        maxStartDirectionOffset: 3.5
+      overrides:
+      - localNode: 14
+        setActive: 0
+        active: 0
+        setPose: 1
+        localPosition: {x: -0.05, y: 0, z: 0}
+        localRotation: {x: -0, y: -0, z: -0, w: 1}
+        localScale: {x: 1, y: 1, z: 1}
+        note: 'import: pose noise FinishDirection'
+    - uid: p3_401
+      piece: {fileID: 11400000, guid: 722b96b07a1eb9f4c9065bd00b33c2a4, type: 2}
+      nodeName: Pipe_angle_2x2_00
+      parent: 0
+      position: {x: -0.79964, y: -9.12, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides:
+      - localNode: 3
+        setActive: 1
+        active: 0
+        setPose: 0
+        localPosition: {x: 0, y: 0, z: 0}
+        localRotation: {x: -0, y: -0, z: 0.707106, w: 0.707108}
+        localScale: {x: 1, y: 1, z: 1}
+        note: 'import: connector flag'
+      - localNode: 10
+        setActive: 1
+        active: 0
+        setPose: 0
+        localPosition: {x: 2.5, y: -2.5, z: 0}
+        localRotation: {x: -0, y: -0, z: 1, w: 0.000003}
+        localScale: {x: 1, y: 1, z: 1}
+        note: 'import: connector flag'
+      - localNode: 17
+        setActive: 1
+        active: 1
+        setPose: 0
+        localPosition: {x: 0, y: 0, z: 0}
+        localRotation: {x: -0, y: -0, z: 0.707106, w: 0.707108}
+        localScale: {x: 1, y: 1, z: 1}
+        note: 'import: connector flag'
+      - localNode: 21
+        setActive: 1
+        active: 1
+        setPose: 0
+        localPosition: {x: 2.5, y: -2.5, z: 0}
+        localRotation: {x: -0, y: -0, z: 1, w: 0.000003}
+        localScale: {x: 1, y: 1, z: 1}
+        note: 'import: connector flag'
+    - uid: p3_429
+      piece: {fileID: 11400000, guid: d04663333db9f1148b97db63c1e4febd, type: 2}
+      nodeName: CorrugatedHose_Small (1)
+      parent: 0
+      position: {x: 1.8761, y: 5.76, z: 0}
+      rotation: {x: 0, y: 0, z: 0.707107, w: -0.707107}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 1
+      hose:
+        restLength: 3
+        maxDragDistance: 5
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 20
+        materialPid: 160
+        stepLength: 0.0001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 1
+        maxStartDirectionOffset: 3.5
+      overrides:
+      - localNode: 12
+        setActive: 0
+        active: 0
+        setPose: 1
+        localPosition: {x: 3, y: -0, z: 0}
+        localRotation: {x: -0, y: -0, z: -0, w: 1}
+        localScale: {x: 1, y: 1, z: 1}
+        note: 'import: pose noise Finish'
+      - localNode: 14
+        setActive: 0
+        active: 0
+        setPose: 1
+        localPosition: {x: -0.05, y: 0, z: 0}
+        localRotation: {x: -0, y: -0, z: -0, w: 1}
+        localScale: {x: 1, y: 1, z: 1}
+        note: 'import: pose noise FinishDirection'
+    - uid: p3_452
+      piece: {fileID: 11400000, guid: d04663333db9f1148b97db63c1e4febd, type: 2}
+      nodeName: CorrugatedHose_Small (3)
+      parent: 0
+      position: {x: 8.437, y: 0.041, z: 0}
+      rotation: {x: 0, y: 0, z: 0.707107, w: -0.707107}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 1
+      hose:
+        restLength: 3
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 20
+        materialPid: 160
+        stepLength: 0.0001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 1
+        maxStartDirectionOffset: 3.5
+      overrides:
+      - localNode: 0
+        setActive: 0
+        active: 0
+        setPose: 1
+        localPosition: {x: 8.437, y: 0.041, z: 0}
+        localRotation: {x: 0, y: 0, z: 0, w: 1}
+        localScale: {x: 1, y: 1, z: 1}
+        note: 'import: pose noise CorrugatedHose_Small (3)'
+      - localNode: 14
+        setActive: 0
+        active: 0
+        setPose: 1
+        localPosition: {x: -0.05, y: 0, z: 0}
+        localRotation: {x: -0, y: -0, z: -0, w: 1}
+        localScale: {x: 1, y: 1, z: 1}
+        note: 'import: pose noise FinishDirection'
+    - uid: p3_475
+      piece: {fileID: 11400000, guid: b38d6c969cf667746b48349cf4c75428, type: 2}
+      nodeName: Pipe_1x5_00 (7)
+      parent: 0
+      position: {x: 19.5061, y: 9.37, z: 0}
+      rotation: {x: -0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p3_501
+      piece: {fileID: 11400000, guid: d04663333db9f1148b97db63c1e4febd, type: 2}
+      nodeName: CorrugatedHose_Small (4)
+      parent: 0
+      position: {x: -9.63, y: -3.9, z: 0}
+      rotation: {x: 0, y: 0, z: 0.707107, w: -0.707107}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 1
+      hose:
+        restLength: 3
+        maxDragDistance: 10
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 20
+        materialPid: 160
+        stepLength: 0.0001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 1
+        maxStartDirectionOffset: 3.5
+      overrides:
+      - localNode: 0
+        setActive: 0
+        active: 0
+        setPose: 1
+        localPosition: {x: -9.63, y: -3.9, z: 0}
+        localRotation: {x: 0, y: 0, z: 0, w: 1}
+        localScale: {x: 1, y: 1, z: 1}
+        note: 'import: pose noise CorrugatedHose_Small (4)'
+      - localNode: 14
+        setActive: 0
+        active: 0
+        setPose: 1
+        localPosition: {x: -0.05, y: 0, z: 0}
+        localRotation: {x: -0, y: -0, z: -0, w: 1}
+        localScale: {x: 1, y: 1, z: 1}
+        note: 'import: pose noise FinishDirection'
+    - uid: p3_524
+      piece: {fileID: 11400000, guid: 4348cd3a98cd7e546a5cdd5c1565a556, type: 2}
+      nodeName: Tank_Water
+      parent: 0
+      position: {x: -5.83, y: 6.7477, z: 0}
+      rotation: {x: -0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 1
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides:
+      - localNode: 13
+        setActive: 1
+        active: 0
+        setPose: 0
+        localPosition: {x: 5.8, y: 2.65, z: 0}
+        localRotation: {x: -0, y: -0, z: 0.707106, w: -0.707108}
+        localScale: {x: -1, y: 1, z: 1}
+        note: 'import: connector flag'
+      - localNode: 35
+        setActive: 1
+        active: 1
+        setPose: 0
+        localPosition: {x: 5.8, y: 2.65, z: 0}
+        localRotation: {x: -0, y: -0, z: 0.707106, w: -0.707108}
+        localScale: {x: -1, y: 1, z: 1}
+        note: 'import: connector flag'
+    - uid: p3_563
+      piece: {fileID: 11400000, guid: 01e36f3f5c765764b93b44c2a1b26cea, type: 2}
+      nodeName: Pipe_T_1x1x1_00 (2)
+      parent: 0
+      position: {x: 6.944, y: 2.68, z: 0}
+      rotation: {x: 0, y: 0, z: 1, w: -0}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides:
+      - localNode: 10
+        setActive: 1
+        active: 0
+        setPose: 0
+        localPosition: {x: -2.99, y: 0, z: 0}
+        localRotation: {x: -0, y: -0, z: 0.707106, w: 0.707108}
+        localScale: {x: 1, y: 1, z: 1}
+        note: 'import: connector flag'
+      - localNode: 32
+        setActive: 1
+        active: 1
+        setPose: 0
+        localPosition: {x: -3, y: 0, z: 0}
+        localRotation: {x: -0, y: -0, z: 0.707106, w: 0.707108}
+        localScale: {x: 1, y: 1, z: 1}
+        note: 'import: connector flag'
+    - uid: p3_604
+      piece: {fileID: 11400000, guid: b38d6c969cf667746b48349cf4c75428, type: 2}
+      nodeName: Pipe_1x5_00 (5)
+      parent: 0
+      position: {x: 16.515, y: -5.61, z: 0}
+      rotation: {x: -0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p3_630
+      piece: {fileID: 11400000, guid: 6f12c75bcaaa90847995cf0a7683d24c, type: 2}
+      nodeName: Pipe_1x2_00
+      parent: 0
+      position: {x: -1.12, y: -9.10101, z: 0}
+      rotation: {x: -0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides:
+      - localNode: 10
+        setActive: 1
+        active: 1
+        setPose: 0
+        localPosition: {x: -2, y: 0, z: 0}
+        localRotation: {x: -0, y: -0, z: 0.707106, w: 0.707108}
+        localScale: {x: 1, y: 1, z: 1}
+        note: 'import: connector flag'
+      - localNode: 21
+        setActive: 1
+        active: 0
+        setPose: 0
+        localPosition: {x: -2, y: 0, z: 0}
+        localRotation: {x: -0, y: -0, z: 0.707106, w: 0.707108}
+        localScale: {x: 1, y: 1, z: 1}
+        note: 'import: connector flag'
+    - uid: p3_656
+      piece: {fileID: 11400000, guid: 722b96b07a1eb9f4c9065bd00b33c2a4, type: 2}
+      nodeName: Pipe_angle_2x2_00 (1)
+      parent: 0
+      position: {x: -3.23, y: -36.3, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides:
+      - localNode: 3
+        setActive: 1
+        active: 0
+        setPose: 0
+        localPosition: {x: 0, y: 0, z: 0}
+        localRotation: {x: -0, y: -0, z: 0.707106, w: 0.707108}
+        localScale: {x: 1, y: 1, z: 1}
+        note: 'import: connector flag'
+      - localNode: 10
+        setActive: 1
+        active: 0
+        setPose: 0
+        localPosition: {x: 2.5, y: -2.5, z: 0}
+        localRotation: {x: -0, y: -0, z: 1, w: 0.000003}
+        localScale: {x: 1, y: 1, z: 1}
+        note: 'import: connector flag'
+      - localNode: 17
+        setActive: 1
+        active: 1
+        setPose: 0
+        localPosition: {x: 0, y: 0, z: 0}
+        localRotation: {x: -0, y: -0, z: 0.707106, w: 0.707108}
+        localScale: {x: 1, y: 1, z: 1}
+        note: 'import: connector flag'
+      - localNode: 21
+        setActive: 1
+        active: 1
+        setPose: 0
+        localPosition: {x: 2.5, y: -2.5, z: 0}
+        localRotation: {x: -0, y: -0, z: 1, w: 0.000003}
+        localScale: {x: 1, y: 1, z: 1}
+        note: 'import: connector flag'
+    - uid: p3_684
+      piece: {fileID: 11400000, guid: b38d6c969cf667746b48349cf4c75428, type: 2}
+      nodeName: Pipe_1x5_00 (6)
+      parent: 0
+      position: {x: -3.6, y: -36.3, z: 0}
+      rotation: {x: -0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p3_710
+      piece: {fileID: 11400000, guid: b38d6c969cf667746b48349cf4c75428, type: 2}
+      nodeName: Pipe_1x5_00 (8)
+      parent: 0
+      position: {x: -9, y: -36.3, z: 0}
+      rotation: {x: -0, y: -0, z: -0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    - uid: p3_736
+      piece: {fileID: 11400000, guid: b38d6c969cf667746b48349cf4c75428, type: 2}
+      nodeName: Pipe_1x5_00 (9)
+      parent: 0
+      position: {x: -0.73, y: -39.14, z: 0}
+      rotation: {x: 0, y: 0, z: 0.707107, w: 0.707107}
+      scale: {x: 1, y: 1, z: 1}
+      liquidConverter: 0
+      hasHose: 0
+      hose:
+        restLength: 2
+        maxDragDistance: 6
+        boundAngle: 0
+        finishDirectionX: -0.05
+        minOffsetFromStart: 1.2
+        returnTime: 0.6
+        isLengthDynamic: 1
+        dynamicLengthMultiplier: 0.45
+        meshSegmentsCount: 130
+        nodesCount: 8
+        splinePrecission: 30
+        materialPid: 160
+        stepLength: 0.001
+        inertiaCoeff: 0.9
+        largeRadius: 0.65
+        smallRadius: 0.45
+        realToAverageLerpCoeff: 1
+        blowLerpCoeff: 0.95
+        maxStartDirectionOffset: 3.5
+      overrides: []
+    pipeOrder:
+    - p3_66
+    - p3_140
+    - p3_166
+    - p3_192
+    - p3_233
+    - p3_259
+    - p3_285
+    - p3_326
+    - p3_352
+    - p3_378
+    - p3_401
+    - p3_429
+    - p3_452
+    - p3_475
+    - p3_501
+    - p3_524
+    - p3_563
+    - p3_604
+    - p3_630
+    - p3_656
+    - p3_684
+    - p3_710
+    - p3_736
+    - p3_107
+    hoseOrder:
+    - p3_378
+    - p3_429
+    - p3_452
+    - p3_501
+    finalConnectors:
+    - pieceUid: p3_630
+      localNode: 12
+    cameraBounds: []
+    tutorialTextPiece: 
+  designerNotes: "Nh\u1EADp t\u1EEB Segment_P_1..P_3 g\u1ED1c. D\xF9ng l\xE0m m\u1EABu:
+    nh\xE2n b\u1EA3n level ho\u1EB7c 'Th\xEAm \u0111o\u1EA1n t\u1EEB m\u1EABu'. Kh\xF4ng
+    s\u1EEDa tr\u1EF1c ti\u1EBFp n\u1EBFu mu\u1ED1n gi\u1EEF b\u1EA3n g\u1ED1c y
+    h\u1EC7t."

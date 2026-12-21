@@ -28,6 +28,48 @@ namespace FlowLegend
         public AudioSource sfx;
         public AudioClip segmentWinClip;
         Camera _roomCam; RenderTexture _roomRt; RawImage _roomImage;
+        [Tooltip("SafeArea node: anchored to Screen.safeArea at runtime (the original's SafeArea component is disabled; " +
+                 "applied here so Home/Reset/LEVEL stay out of notches and punch-holes). Found by name when empty.")]
+        public RectTransform safeArea;
+        Rect _appliedSafe = new Rect(-1f, -1f, 0f, 0f);
+
+        void Awake()
+        {
+            if (!safeArea)
+            {
+                var t = transform.Find("SafeArea");
+                if (t) safeArea = t as RectTransform;
+            }
+            ApplySafeArea();
+        }
+
+        void LateUpdate() => ApplySafeArea();
+
+        Vector2 _appliedRoot;
+
+        void ApplySafeArea()
+        {
+            if (!safeArea) return;
+            var r = FLSafeArea.Normalized;
+            var rootSize = ((RectTransform)transform).rect.size;
+            if (r == _appliedSafe && rootSize == _appliedRoot) return;
+            _appliedSafe = r; _appliedRoot = rootSize;
+            safeArea.anchorMin = r.min;
+            safeArea.anchorMax = r.max;
+            // full-screen layers under SafeArea keep covering the whole screen (notch strip included)
+            var fade = safeArea.Find("FadeIn") as RectTransform;
+            CoverParentOf(fade, r, rootSize);
+            if (resultBackground) CoverParentOf(resultBackground.transform as RectTransform, r, rootSize);
+        }
+
+        /// <summary>Stretches t (full-stretch child somewhere under SafeArea, whose ancestors up to SafeArea are full-stretch)
+        /// back over the safe-area insets.</summary>
+        void CoverParentOf(RectTransform t, Rect safe, Vector2 rootSize)
+        {
+            if (!t || t.anchorMin != Vector2.zero || t.anchorMax != Vector2.one) return;
+            t.offsetMin = new Vector2(-safe.xMin * rootSize.x, -safe.yMin * rootSize.y);
+            t.offsetMax = new Vector2((1f - safe.xMax) * rootSize.x, (1f - safe.yMax) * rootSize.y);
+        }
 
         void Start()
         {
@@ -84,8 +126,9 @@ namespace FlowLegend
         {
             if (!roomWindow || level.Current == null) return;
             Renderer room = null;
-            foreach (var r in level.Current.GetComponentsInChildren<MeshRenderer>())
-                if (r.name.StartsWith("Room_")) { room = r; break; }
+            // 3D: the room mesh; 2D scene: its baked sprite (same object name)
+            foreach (var r in level.Current.GetComponentsInChildren<Renderer>())
+                if ((r is MeshRenderer || r is SpriteRenderer) && r.name.StartsWith("Room_")) { room = r; break; }
             if (!room) return;
             var rt = roomMask ? roomMask : (RectTransform)roomWindow.transform;
             if (!_roomImage)

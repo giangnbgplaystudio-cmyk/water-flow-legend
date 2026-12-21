@@ -1,0 +1,199 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fc279d2f9fb81904bb58c889c0d5f63b, type: 3}
+  m_Name: Floor_Basement
+  m_EditorClassIdentifier: Assembly-CSharp::FlowLegend.LevelDesign.FLPieceDefinition
+  id: Floor_Basement
+  displayName: "S\xE0n t\u1EA7ng h\u1EA7m"
+  category: 8
+  showInPalette: 1
+  uniqueName: 0
+  defaultName: Floor_Basement
+  icon: {fileID: 2800000, guid: 963ea733e2a0542498cd1d4d89f82064, type: 3}
+  prefab3D: {fileID: 2732701666718919888, guid: 6c4a2553269522242b4bc9de6969d855, type: 3}
+  prefab2D: {fileID: 0}
+  allowFlip: 1
+  rotationNode: 0
+  defaultPosition: {x: 0.26, y: -17.13, z: 13}
+  defaultRotation: {x: 0, y: 0, z: 0, w: 1}
+  defaultScale: {x: 1, y: 1, z: 1}
+  defaultLiquid: 0
+  defaultHose:
+    restLength: 2
+    maxDragDistance: 6
+    boundAngle: 0
+    finishDirectionX: -0.05
+    minOffsetFromStart: 1.2
+    returnTime: 0.6
+    isLengthDynamic: 1
+    dynamicLengthMultiplier: 0.45
+    meshSegmentsCount: 130
+    nodesCount: 8
+    splinePrecission: 30
+    materialPid: 160
+    stepLength: 0.001
+    inertiaCoeff: 0.9
+    largeRadius: 0.65
+    smallRadius: 0.45
+    realToAverageLerpCoeff: 1
+    blowLerpCoeff: 0.95
+    maxStartDirectionOffset: 3.5
+  nodes:
+  - name: Floor_Basement
+    parent: -1
+    active: 1
+    layer: 0
+    pos: {x: -2.53, y: -17.87, z: 5.9}
+    rot: {x: 0, y: 0, z: 0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts: []
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: Root
+    parent: 0
+    active: 1
+    layer: 0
+    pos: {x: 0, y: 0, z: 0}
+    rot: {x: 0, y: 0, z: 0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts: []
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: Floor_Basement
+    parent: 1
+    active: 1
+    layer: 0
+    pos: {x: 0, y: 0, z: 0}
+    rot: {x: 0, y: 0.707107, z: 0, w: 0.707107}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: Floor_Level__1597
+    hasRenderer: 1
+    rendererEnabled: 1
+    mats: fa000000
+    scripts:
+    - ThemeInfluencedObject
+    themeType: 3
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: Collider
+    parent: 1
+    active: 1
+    layer: 0
+    pos: {x: 0, y: 0, z: 0}
+    rot: {x: 0, y: 0, z: 0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts: []
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 1
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: -0.04389763, y: -0.078219414}
+    colliderSize: {x: 26.811596, y: 1.4419842}
+  - name: Collider_3d
+    parent: 1
+    active: 0
+    layer: 8
+    pos: {x: 0, y: -0.35, z: 0}
+    rot: {x: 0, y: 0, z: 0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts: []
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: Collider_Puddles
+    parent: 1
+    active: 1
+    layer: 8
+    pos: {x: 0, y: 0.3, z: 0}
+    rot: {x: 0, y: 0, z: -0, w: -1}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts: []
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 1
+    colliderLayer: 8
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: -0.04389763, y: -0.4781943}
+    colliderSize: {x: 26.811596, y: 1.2770709}
+  pipe:
+    enabled: 0
+    node: 0
+    isHose: 0
+    pipeLength: 0
+    connectionNodes: 
+    masks: []
+    waveSettingsPid: 0
+  hose:
+    enabled: 0
+    node: 0
+    firstPoint: 0
+    firstDirection: 0
+    lastPoint: 0
+    lastDirection: 0
+    finishNode: 0
+    finishDirectionNode: 0
+    rotationRootNode: 0
+    movementNode: 0
+  connectors: []
+  ports: []
+  footprint:
+    serializedVersion: 2
+    x: -13.457782
+    y: -2.20442
+    width: 26.915564
+    height: 3.02513
+  hoseRootLocal: {x: 0, y: 0}

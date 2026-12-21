@@ -44,6 +44,20 @@ namespace FlowLegend
         [Header("HoseConnectorTweener")]
         public Renderer startConnectorMesh, movableConnectorMesh;
         public Material connectedMaterial;   // material with Data_Hose.atlassForConnected (tex 901)
+        [Tooltip("2D scene: sprite the fixed start cap shows (connected look) when startConnectorMesh is a SpriteRenderer")]
+        public Sprite connectedSprite;
+
+        [Header("2D render mode (GamePlay2D scene, default off = 3D TubeShader path)")]
+        [Tooltip("Flat camera-facing ribbon along the same spline instead of the bent 3D tube. Logic is unchanged.")]
+        public bool render2D;
+        [Tooltip("FlowLegend/Hose2D material. Null: a runtime copy of 'material' with the Hose2D shader.")]
+        public Material material2D;
+        public string sortingLayerName2D = "Default";
+        public int sortingOrder2D;
+        [Tooltip("Drop shadow (TubeShader pass 1) as a second renderer, sorted on its own so it can go under pipes.")]
+        public bool shadow2D = true;
+        public string shadowSortingLayerName2D = "Default";
+        public int shadowSortingOrder2D = -1;
 
         // RECOVERED: ElasticRopeController.Update @0x10550D4: _VisiblePart = clamp01(splineLength / 50)
         const float VisiblePartLength = 50f;
@@ -123,6 +137,14 @@ namespace FlowLegend
         Vector3 _restDirLocal, _returnDirFrom;
         Vector3 _trail; bool _trailValid;      // FollowingNode (FinishDirection) world position while dragging
         Material _movableMat;
+        Sprite _movableSprite;
+        // 2D ribbon state
+        MeshRenderer _shadowMr; MaterialPropertyBlock _shadowMpb; Material _runtimeMat2D;
+        Vector3[] _v2d; Vector2[] _uv2d0, _uv2d1;
+        readonly Vector2[] _segDir = new Vector2[40], _tanS = new Vector2[40];
+        readonly float[] _segLen = new float[40], _kapS = new float[40];
+        float _halfWidth2D, _shadowRange2D;
+        static readonly int Hose2DShadowId = Shader.PropertyToID("_Hose2DShadow");
         // rope state
         Vector3[] _nodes, _target, _inertia, _ord, _line;
         readonly Vector3[] _cubic = new Vector3[16];
@@ -145,27 +167,34 @@ namespace FlowLegend
             // RECOVERED CorrugatedHose.Awake @0x10D9F70 -> HoseMovementHandler.Initialize: hoseStartRootPosition =
             // hose root position, hoseRightVector = FixedConnector transform axis that points into the wall the start
             // is mounted on (Connector_Hose.up in our hierarchy; which getter the original calls is read from geometry).
-            var fixedConn = firstPoint ? firstPoint.Find("Connector_Hose") : null;
-            Vector3 into = fixedConn ? fixedConn.up : firstPoint.position - firstDirection.position;
-            into.z = 0f;
-            _wallOut = into.sqrMagnitude > 1e-6f ? -into.normalized : Vector3.right;
+            _wallOut = ComputeWallOut(firstPoint, firstDirection);
             // RECOVERED HoseTweener.Initialize @0x10DC884: CachedStartAngle = Angle((Finish - FinishDirection).normalized, up)
             StartAngle = Vector3.Angle((lastPoint.position - lastDirection.position).normalized, Vector3.up);
-            if (movableConnectorMesh) _movableMat = movableConnectorMesh.sharedMaterial;
+            if (movableConnectorMesh)
+            {
+                _movableMat = movableConnectorMesh.sharedMaterial;
+                if (movableConnectorMesh is SpriteRenderer msr) _movableSprite = msr.sprite;
+            }
             var go = new GameObject("HoseMesh");
             go.transform.SetParent(transform, false);
             go.layer = gameObject.layer;
-            // ElasticRopeController.CheckMesh @0x1052678: TubeMesh.CreateMesh(meshSegmentsCount, largeRadius, smallRadius)
-            var mesh = _mesh = CreateTubeMesh(meshSegmentsCount, largeRadius, smallRadius);
-            // the vertex shader bends the template along _Positions: give it bounds that never cull it
-            mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 200f);
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            _mr = go.AddComponent<MeshRenderer>();
-            _mr.sharedMaterial = material;
-            _mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             _mpb = new MaterialPropertyBlock();
+            if (render2D) Setup2D(go);
+            else
+            {
+                // ElasticRopeController.CheckMesh @0x1052678: TubeMesh.CreateMesh(meshSegmentsCount, largeRadius, smallRadius)
+                var mesh = _mesh = CreateTubeMesh(meshSegmentsCount, largeRadius, smallRadius);
+                // the vertex shader bends the template along _Positions: give it bounds that never cull it
+                mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 200f);
+                go.AddComponent<MeshFilter>().sharedMesh = mesh;
+                _mr = go.AddComponent<MeshRenderer>();
+                _mr.sharedMaterial = material;
+                _mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
             // fixed start is always plugged into its pipe -> connected look
-            if (startConnectorMesh && connectedMaterial) startConnectorMesh.sharedMaterial = connectedMaterial;
+            // (a sprite cap swaps its sprite; a 3D material on a SpriteRenderer would break the sprite)
+            if (startConnectorMesh && startConnectorMesh is SpriteRenderer ssr) { if (connectedSprite) ssr.sprite = connectedSprite; }
+            else if (startConnectorMesh && connectedMaterial) startConnectorMesh.sharedMaterial = connectedMaterial;
             // HoseFlowViewHandler.AwakeSetup @0x106A1F4: GetComponentsInChildren<HoseParticleSystem>() -> Initialize(rope)
             _particleSystems = GetComponentsInChildren<FLHoseParticleSystem>();
             foreach (var ps in _particleSystems) ps.Initialize(this);
@@ -195,6 +224,7 @@ namespace FlowLegend
             Kill(ref _wobbleTween); Kill(ref _hitTween);
             // runtime-built mesh is not owned by any asset: free it with the hose (levels are rebuilt often)
             if (_mesh) Destroy(_mesh);
+            if (_runtimeMat2D) Destroy(_runtimeMat2D);
         }
 
         // IsActive guard: a reference left over after DOTween.KillAll / a scene clear must not be killed again
@@ -258,6 +288,189 @@ namespace FlowLegend
             return m;
         }
 
+        // ---------------------------------------------------------------- 2D ribbon (render2D)
+
+        /// <summary>
+        /// 2D path: one camera-facing ribbon with one vertex pair per TubeMesh ring (2P+1 rings: x = i/P and i/P + 0.33/P,
+        /// radius largeRadius / smallRadius alternating per i), placed with TubeShader's exact TubeFrame mapping so ribs,
+        /// fill and bubbles line up with the 3D build. Hose2D.shader draws outline / skin / core / shadow per pixel.
+        /// The ribbon is sorted like a sprite (sortingLayerName2D / sortingOrder2D); the shadow is a second renderer.
+        /// </summary>
+        void Setup2D(GameObject go)
+        {
+            Material mat = material2D;
+            if (!mat)
+            {
+                var sh = Shader.Find("FlowLegend/Hose2D");
+                if (sh)
+                {
+                    _runtimeMat2D = new Material(sh) { name = "Hose2D (runtime)" };
+                    if (material) _runtimeMat2D.CopyPropertiesFromMaterial(material);
+                    _runtimeMat2D.shader = sh;
+                    _runtimeMat2D.renderQueue = 3000;
+                    mat = _runtimeMat2D;
+                }
+                else { Debug.LogError("[FLCorrugatedHose] render2D: Hose2D shader not found and material2D not set", this); mat = material; }
+            }
+            float outline = mat && mat.HasProperty("_OutlineRange") ? mat.GetFloat("_OutlineRange") : 0.1f;
+            _shadowRange2D = mat && mat.HasProperty("_ShadowRange") ? mat.GetFloat("_ShadowRange") : 0.5f;
+            // geometry half width: widest ring + outline + one AA margin (the silhouette itself is cut per pixel)
+            _halfWidth2D = Mathf.Max(largeRadius, smallRadius) + Mathf.Max(0f, outline) + 0.03f;
+
+            int p = Mathf.Max(1, meshSegmentsCount);
+            int rings = 2 * p + 1;   // TubeMesh rings 0..2P (the last ring 2P+1 has no triangles in the original)
+            _v2d = new Vector3[rings * 2]; _uv2d0 = new Vector2[rings * 2]; _uv2d1 = new Vector2[rings * 2];
+            var tri = new int[(rings - 1) * 6];
+            for (int k = 1, t = 0; k < rings; k++)
+            {
+                int a = 2 * (k - 1), b = a + 1, c = 2 * k, d = c + 1;
+                tri[t++] = a; tri[t++] = b; tri[t++] = c;
+                tri[t++] = b; tri[t++] = d; tri[t++] = c;
+            }
+            var m = _mesh = new Mesh { name = "HoseRibbon2D" };
+            m.MarkDynamic();
+            if (_v2d.Length > 65535) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            m.vertices = _v2d; m.uv = _uv2d0; m.uv2 = _uv2d1; m.triangles = tri;
+            m.bounds = new Bounds(Vector3.zero, Vector3.one * 200f);
+
+            go.AddComponent<MeshFilter>().sharedMesh = m;
+            _mr = go.AddComponent<MeshRenderer>();
+            _mr.sharedMaterial = mat;
+            ConfigureFlat(_mr, sortingLayerName2D, sortingOrder2D);
+
+            if (shadow2D)
+            {
+                var sgo = new GameObject("HoseMeshShadow");
+                sgo.transform.SetParent(transform, false);   // same local space as HoseMesh (both identity under the hose)
+                sgo.layer = gameObject.layer;
+                sgo.AddComponent<MeshFilter>().sharedMesh = m;
+                _shadowMr = sgo.AddComponent<MeshRenderer>();
+                _shadowMr.sharedMaterial = mat;
+                ConfigureFlat(_shadowMr, shadowSortingLayerName2D, shadowSortingOrder2D);
+                _shadowMpb = new MaterialPropertyBlock();
+                _shadowMpb.SetFloat(Hose2DShadowId, 1f);
+                _shadowMr.SetPropertyBlock(_shadowMpb);
+            }
+        }
+
+        static void ConfigureFlat(MeshRenderer r, string layer, int order)
+        {
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            r.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+            r.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+            if (!string.IsNullOrEmpty(layer)) r.sortingLayerName = layer;
+            r.sortingOrder = order;
+        }
+
+        /// <summary>Live sorting change (e.g. a dragged hose drawn above the others).</summary>
+        public void SetSorting2D(string layer, int order, int shadowOrder)
+        {
+            sortingLayerName2D = layer; sortingOrder2D = order; shadowSortingOrder2D = shadowOrder;
+            if (_mr && render2D) ConfigureFlat(_mr, layer, order);
+            if (_shadowMr) ConfigureFlat(_shadowMr, shadowSortingLayerName2D, shadowOrder);
+        }
+
+        /// <summary>
+        /// Rebuilds the ribbon from _pts (mesh-local spline samples, the same array TubeShader receives).
+        /// Ring placement = TubeFrame: t = sat(1 - (1 - x) / vp), segment i0 = int((steps - 1 - 0.001) t), linear in it.
+        /// Unlike TubeFrame's per-segment angle, the ribbon normal is the blend of averaged sample tangents (no kinks).
+        /// Robustness: zero-length segments borrow a neighbour's direction; the inner side of a bend is limited to 0.9 of
+        /// the local curvature radius, and never steps backwards along the previous ring's tangent, so no triangle flips
+        /// when the end is dragged close to the root. A clamped side keeps uv 0/1 (its profile is squeezed, not cut).
+        /// </summary>
+        void Build2DMesh(float len, int steps)
+        {
+            if (_v2d == null || steps < 2) return;
+            int segs = steps - 1;
+            // segment directions; degenerate ones borrow the nearest valid direction
+            int firstValid = -1;
+            for (int j = 0; j < segs; j++)
+            {
+                Vector2 d = (Vector2)(_pts[j + 1] - _pts[j]);
+                float l = d.magnitude;
+                _segLen[j] = l;
+                if (l > 1e-5f) { _segDir[j] = d / l; if (firstValid < 0) firstValid = j; }
+                else _segDir[j] = Vector2.zero;
+            }
+            if (firstValid < 0) { for (int j = 0; j < segs; j++) _segDir[j] = Vector2.right; firstValid = 0; }
+            for (int j = 0; j < firstValid; j++) _segDir[j] = _segDir[firstValid];
+            for (int j = firstValid + 1; j < segs; j++) if (_segDir[j] == Vector2.zero) _segDir[j] = _segDir[j - 1];
+            // sample tangents (averaged) + signed curvature (turn angle / mean segment length)
+            for (int j = 0; j < steps; j++)
+            {
+                if (j == 0) { _tanS[j] = _segDir[0]; continue; }
+                if (j == steps - 1) { _tanS[j] = _segDir[segs - 1]; continue; }
+                Vector2 a = _segDir[j - 1], b = _segDir[j];
+                Vector2 s = a + b;
+                _tanS[j] = s.sqrMagnitude > 1e-6f ? s.normalized : b;
+                float ds = 0.5f * (_segLen[j - 1] + _segLen[j]);
+                float ang = Vector2.SignedAngle(a, b) * Mathf.Deg2Rad;
+                _kapS[j] = ds > 1e-5f ? ang / ds : 0f;
+            }
+            _kapS[0] = steps > 2 ? _kapS[1] : 0f;
+            _kapS[steps - 1] = steps > 2 ? _kapS[steps - 2] : 0f;
+
+            int p = Mathf.Max(1, meshSegmentsCount);
+            int rings = _v2d.Length / 2;
+            float step = 1f / p, pairGap = step * 0.33f;
+            float vp = Mathf.Clamp01(len / VisiblePartLength);
+            float stepsF = segs - 0.001f;
+            float H = _halfWidth2D;
+            Vector3 prevL = default, prevR = default; Vector2 prevT = Vector2.right;
+            float minX = float.MaxValue, minY = float.MaxValue, maxX = float.MinValue, maxY = float.MinValue, zc = 0f;
+            for (int k = 0; k < rings; k++)
+            {
+                int i = k >> 1;
+                float x = step * i + ((k & 1) != 0 ? pairGap : 0f);
+                float radius = (i & 1) == 0 ? largeRadius : smallRadius;
+                float t = vp > 1e-6f ? Mathf.Clamp01(1f - (1f - x) / vp) : (x >= 1f ? 1f : 0f);
+                float f = stepsF * t;
+                int i0 = Mathf.Min((int)f, segs - 1);
+                float fr = f - i0;
+                Vector3 c = Vector3.LerpUnclamped(_pts[i0], _pts[i0 + 1], fr);
+                Vector2 T = Vector2.LerpUnclamped(_tanS[i0], _tanS[i0 + 1], fr);
+                T = T.sqrMagnitude > 1e-8f ? T.normalized : _segDir[i0];
+                float kap = Mathf.LerpUnclamped(_kapS[i0], _kapS[i0 + 1], fr);
+                Vector3 n = new Vector3(-T.y, T.x, 0f);   // TubeFrame's +vertex.y direction (-sin, cos)
+                float hL = H, hR = H;                      // L = +n side (uv.y 1), R = -n side (uv.y 0)
+                if (kap > 1e-4f) hL = Mathf.Min(hL, 0.9f / kap);       // left turn: +n side is inside the bend
+                else if (kap < -1e-4f) hR = Mathf.Min(hR, 0.9f / -kap);
+                if (k > 0)
+                {
+                    hL = NoBacktrack(c, n, hL, prevL, prevT);
+                    hR = NoBacktrack(c, -n, hR, prevR, prevT);
+                }
+                Vector3 vL = c + n * hL, vR = c - n * hR;
+                _v2d[2 * k] = vR; _v2d[2 * k + 1] = vL;
+                _uv2d0[2 * k] = new Vector2(t, 0f); _uv2d0[2 * k + 1] = new Vector2(t, 1f);
+                var rh = new Vector2(radius, H);
+                _uv2d1[2 * k] = rh; _uv2d1[2 * k + 1] = rh;
+                prevL = vL; prevR = vR; prevT = T;
+                minX = Mathf.Min(minX, Mathf.Min(vL.x, vR.x)); maxX = Mathf.Max(maxX, Mathf.Max(vL.x, vR.x));
+                minY = Mathf.Min(minY, Mathf.Min(vL.y, vR.y)); maxY = Mathf.Max(maxY, Mathf.Max(vL.y, vR.y));
+                zc = c.z;
+            }
+            _mesh.SetVertices(_v2d);
+            _mesh.SetUVs(0, _uv2d0);
+            _mesh.SetUVs(1, _uv2d1);
+            // the shadow renderer shares the mesh and draws it _ShadowRange lower: include that in the bounds
+            minY -= Mathf.Abs(_shadowRange2D);
+            _mesh.bounds = new Bounds(new Vector3((minX + maxX) * 0.5f, (minY + maxY) * 0.5f, zc),
+                new Vector3(maxX - minX + 0.1f, maxY - minY + 0.1f, 1f));
+        }
+
+        /// <summary>Largest h &lt;= want so the side vertex c + dir h does not move backwards along prevT from prev.</summary>
+        static float NoBacktrack(Vector3 c, Vector3 dir, float want, Vector3 prev, Vector2 prevT)
+        {
+            Vector2 pt = prevT;
+            float a = Vector2.Dot((Vector2)(c - prev), pt);
+            float b = Vector2.Dot((Vector2)dir, pt);
+            if (a + b * want >= -1e-5f) return want;
+            if (b < -1e-6f) return Mathf.Clamp(-a / b, 0f, want);
+            return want;   // the centre itself went backwards (degenerate spline): leave the side as is
+        }
+
         /// <summary>Remove the additive idle/wobble/hit offset before somebody else takes over lastPoint.</summary>
         void ClearOffset()
         {
@@ -296,11 +509,14 @@ namespace FlowLegend
         /// ClampMagnitude(v, min, max). min = minOffsetFromStart (minMaxDragDistance.x). max: ESTIMATED (rest reach +
         /// maxDragDistance; the original's MaxDragDistance setter for dynamic length is not decoded).
         /// </summary>
-        Vector3 BoundPosition(Vector3 v)
+        Vector3 BoundPosition(Vector3 v) => BoundPosition(v, _wallOut, boundAngle, minOffsetFromStart, maxDragDistance);
+
+        /// <summary>Static form of BoundPosition (shared with the level editor's reach check; same body).</summary>
+        public static Vector3 BoundPosition(Vector3 v, Vector3 wallOut, float boundAngle, float minOffsetFromStart, float maxDragDistance)
         {
             v.z = 0f;
-            Vector3 e1 = Quaternion.Euler(0f, 0f, boundAngle) * _wallOut;
-            Vector3 e2 = Quaternion.Euler(0f, 0f, -boundAngle) * _wallOut;
+            Vector3 e1 = Quaternion.Euler(0f, 0f, boundAngle) * wallOut;
+            Vector3 e2 = Quaternion.Euler(0f, 0f, -boundAngle) * wallOut;
             float d1 = Vector3.Dot(e1, v), d2 = Vector3.Dot(e2, v);
             float min = minOffsetFromStart, max = Mathf.Max(min, maxDragDistance);   // RECOVERED: outer radius = maxDragDistance around the root
             if (d1 < 0f && d2 < 0f)   // behind the fixed end: project onto the 180° boundary line
@@ -309,12 +525,21 @@ namespace FlowLegend
                 float nn = n.sqrMagnitude;
                 v = nn < Mathf.Epsilon ? Vector3.zero : n * (Vector3.Dot(n, v) / nn);
                 float pm = v.magnitude;   // push forward to the min radius only after a projection (as in the original)
-                if (pm < min) v += _wallOut * Mathf.Sqrt(min * min - pm * pm);
+                if (pm < min) v += wallOut * Mathf.Sqrt(min * min - pm * pm);
             }
             float m = v.magnitude;   // Utils.Vector3Util.ClampMagnitude(v, min, max) @0x108A558
             if (m > max) v *= max / m;
-            else if (m < min) v = m > 1e-6f ? v * (min / m) : _wallOut * min;
+            else if (m < min) v = m > 1e-6f ? v * (min / m) : wallOut * min;
             return v;
+        }
+
+        /// <summary>-hoseRightVector from the fixed start (CorrugatedHose.Awake, see there). Shared with the level editor.</summary>
+        public static Vector3 ComputeWallOut(Transform firstPoint, Transform firstDirection)
+        {
+            var fixedConn = firstPoint ? firstPoint.Find("Connector_Hose") : null;
+            Vector3 into = fixedConn ? fixedConn.up : firstPoint.position - firstDirection.position;
+            into.z = 0f;
+            return into.sqrMagnitude > 1e-6f ? -into.normalized : Vector3.right;
         }
 
         /// <summary>RECOVERED HoseTweener.CachedStartAngle: angle between (Finish - FinishDirection) and up, cached at init.</summary>
@@ -423,6 +648,7 @@ namespace FlowLegend
             if (!movableConnectorMesh) return;
             movableConnectorMesh.enabled = true;
             if (_movableMat) movableConnectorMesh.sharedMaterial = _movableMat;
+            if (_movableSprite && movableConnectorMesh is SpriteRenderer msr) msr.sprite = _movableSprite;
         }
 
         /// <summary>
@@ -707,6 +933,7 @@ namespace FlowLegend
                 _pts[j] = new Vector4(l.x, l.y, l.z, 0f);
                 if (j > 0) len += Vector4.Distance(_pts[j], _pts[j - 1]);
             }
+            if (render2D) Build2DMesh(len, steps);
             WriteMaterial(len, steps);
         }
 

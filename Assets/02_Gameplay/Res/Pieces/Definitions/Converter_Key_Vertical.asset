@@ -1,0 +1,818 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fc279d2f9fb81904bb58c889c0d5f63b, type: 3}
+  m_Name: Converter_Key_Vertical
+  m_EditorClassIdentifier: Assembly-CSharp::FlowLegend.LevelDesign.FLPieceDefinition
+  id: Converter_Key_Vertical
+  displayName: "\u1ED0ng ch\xECa kho\xE1 (trang tr\xED)"
+  category: 3
+  showInPalette: 1
+  uniqueName: 0
+  defaultName: Converter_Key_Vertical
+  icon: {fileID: 2800000, guid: 6d2f07606c003df43afa3808091f69ef, type: 3}
+  prefab3D: {fileID: 8613070271454419149, guid: b33274665361b874eb8421087960ecc6, type: 3}
+  prefab2D: {fileID: 0}
+  allowFlip: 0
+  rotationNode: 0
+  defaultPosition: {x: -6.35, y: -1.27, z: 0}
+  defaultRotation: {x: 0, y: 0, z: 0, w: 1}
+  defaultScale: {x: 1, y: 1, z: 1}
+  defaultLiquid: 0
+  defaultHose:
+    restLength: 2
+    maxDragDistance: 6
+    boundAngle: 0
+    finishDirectionX: -0.05
+    minOffsetFromStart: 1.2
+    returnTime: 0.6
+    isLengthDynamic: 1
+    dynamicLengthMultiplier: 0.45
+    meshSegmentsCount: 130
+    nodesCount: 8
+    splinePrecission: 30
+    materialPid: 160
+    stepLength: 0.001
+    inertiaCoeff: 0.9
+    largeRadius: 0.65
+    smallRadius: 0.45
+    realToAverageLerpCoeff: 1
+    blowLerpCoeff: 0.95
+    maxStartDirectionOffset: 3.5
+  nodes:
+  - name: Converter_Key_Vertical
+    parent: -1
+    active: 1
+    layer: 0
+    pos: {x: -6.35, y: -1.27, z: 0}
+    rot: {x: 0, y: 0, z: 0.707107, w: 0.707107}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts:
+    - SegmentObjectEditor
+    - ConnectorsSettings
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: root
+    parent: 0
+    active: 1
+    layer: 0
+    pos: {x: 0, y: 0, z: 0}
+    rot: {x: 0, y: 0, z: 0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts:
+    - KeyPipe
+    - PipeFlowViewHandler
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: mesh
+    parent: 1
+    active: 1
+    layer: 0
+    pos: {x: 0, y: 0, z: 0}
+    rot: {x: 0, y: 0, z: 0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts: []
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: Converter_01
+    parent: 2
+    active: 1
+    layer: 0
+    pos: {x: -0, y: 0, z: 0}
+    rot: {x: 0.707107, y: 0.707107, z: -0, w: -0}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: Converter_01__1853
+    hasRenderer: 1
+    rendererEnabled: 1
+    mats: a3000000e6000000
+    scripts:
+    - ThemeInfluencedObject
+    themeType: 7
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: Connector_Hose_Static
+    parent: 1
+    active: 0
+    layer: 0
+    pos: {x: 0, y: 1.574, z: -0.15}
+    rot: {x: -0, y: -0, z: -0, w: -1}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts: []
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: root
+    parent: 4
+    active: 1
+    layer: 0
+    pos: {x: 0, y: 0, z: 0}
+    rot: {x: 0, y: 0, z: 0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts: []
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: Connector_Start_01
+    parent: 5
+    active: 1
+    layer: 0
+    pos: {x: 0, y: 0, z: 0}
+    rot: {x: -0, y: -0, z: -0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts:
+    - HoseConnector
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: Connector_Default_Static
+    parent: 6
+    active: 1
+    layer: 0
+    pos: {x: 0, y: 0, z: 0}
+    rot: {x: -0, y: -0, z: -0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts:
+    - HoseConnectorMesh
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: Mesh
+    parent: 7
+    active: 1
+    layer: 0
+    pos: {x: 0, y: 0, z: 0}
+    rot: {x: -0, y: -0, z: -0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: Connector_Start_01__1924
+    hasRenderer: 1
+    rendererEnabled: 1
+    mats: fa000000
+    scripts:
+    - ThemeInfluencedObject
+    - HoseConnectorTweener
+    themeType: 6
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: Water_Collider
+    parent: 5
+    active: 1
+    layer: 15
+    pos: {x: 0, y: 0, z: 0}
+    rot: {x: 0, y: 0, z: 0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts: []
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: Mud_Border
+    parent: 5
+    active: 1
+    layer: 16
+    pos: {x: 0, y: 1.422, z: 0}
+    rot: {x: 0, y: 0, z: 0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts: []
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: Connector_Hose_Static
+    parent: 1
+    active: 1
+    layer: 0
+    pos: {x: 0, y: -1.574, z: -0.15}
+    rot: {x: -0, y: -0, z: -1, w: 0}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts: []
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: root
+    parent: 11
+    active: 1
+    layer: 0
+    pos: {x: 0, y: 0, z: 0}
+    rot: {x: 0, y: 0, z: 0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts: []
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: Connector_Start_01
+    parent: 12
+    active: 1
+    layer: 0
+    pos: {x: 0, y: 0, z: 0}
+    rot: {x: -0, y: -0, z: -0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts:
+    - HoseConnector
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: Connector_Default_Static
+    parent: 13
+    active: 1
+    layer: 0
+    pos: {x: 0, y: 0, z: 0}
+    rot: {x: -0, y: -0, z: -0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts:
+    - HoseConnectorMesh
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: Mesh
+    parent: 14
+    active: 1
+    layer: 0
+    pos: {x: 0, y: 0, z: 0}
+    rot: {x: -0, y: -0, z: -0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: Connector_Start_01__1924
+    hasRenderer: 1
+    rendererEnabled: 1
+    mats: fa000000
+    scripts:
+    - ThemeInfluencedObject
+    - HoseConnectorTweener
+    themeType: 6
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: Water_Collider
+    parent: 12
+    active: 1
+    layer: 15
+    pos: {x: 0, y: 0, z: 0}
+    rot: {x: 0, y: 0, z: 0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts: []
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: Mud_Border
+    parent: 12
+    active: 1
+    layer: 16
+    pos: {x: 0, y: 1.422, z: 0}
+    rot: {x: 0, y: 0, z: 0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts: []
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: Connector_Pipes
+    parent: 1
+    active: 0
+    layer: 0
+    pos: {x: 0, y: -1.426, z: 0}
+    rot: {x: -0, y: -0, z: -1, w: 0}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts: []
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: root
+    parent: 18
+    active: 1
+    layer: 0
+    pos: {x: 0, y: 0, z: 0}
+    rot: {x: 0, y: 0, z: 0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts: []
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: Connector_PipeSegment
+    parent: 19
+    active: 1
+    layer: 0
+    pos: {x: 0, y: 0, z: 0}
+    rot: {x: -0, y: -0, z: -0, w: 1}
+    scale: {x: 1.5875, y: 1, z: 1}
+    mesh: Connector_PipeSegment__1919
+    hasRenderer: 1
+    rendererEnabled: 1
+    mats: e6000000
+    scripts:
+    - PipeConnector
+    - ThemeInfluencedObject
+    themeType: 7
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: Connector_Pipes (1)
+    parent: 1
+    active: 0
+    layer: 0
+    pos: {x: 0, y: 1.428, z: 0}
+    rot: {x: -0, y: -0, z: -0, w: -1}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts: []
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: root
+    parent: 21
+    active: 1
+    layer: 0
+    pos: {x: 0, y: 0, z: 0}
+    rot: {x: 0, y: 0, z: 0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts: []
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: Connector_PipeSegment
+    parent: 22
+    active: 1
+    layer: 0
+    pos: {x: 0, y: 0, z: 0}
+    rot: {x: -0, y: -0, z: -0, w: 1}
+    scale: {x: 1.5875, y: 1, z: 1}
+    mesh: Connector_PipeSegment__1919
+    hasRenderer: 1
+    rendererEnabled: 1
+    mats: e6000000
+    scripts:
+    - PipeConnector
+    - ThemeInfluencedObject
+    themeType: 7
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: Water_Collider
+    parent: 1
+    active: 1
+    layer: 0
+    pos: {x: 0, y: 0, z: 0}
+    rot: {x: -0, y: -0, z: 0.707106, w: 0.707108}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts: []
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 1
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: -0.0061320066, y: -0.006132126}
+    colliderSize: {x: 2.7783272, y: 1.6254807}
+  - name: Key
+    parent: 1
+    active: 1
+    layer: 0
+    pos: {x: -0, y: 0.31, z: -1.23}
+    rot: {x: 0, y: 0, z: 0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts:
+    - LevelKey
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: Root
+    parent: 25
+    active: 1
+    layer: 0
+    pos: {x: 0, y: 0, z: 0}
+    rot: {x: 0, y: 0, z: 0.707107, w: -0.707107}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts: []
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: Key
+    parent: 26
+    active: 1
+    layer: 0
+    pos: {x: 0, y: 0, z: 0}
+    rot: {x: -0, y: -0, z: -0, w: 1}
+    scale: {x: 0.23, y: 0.23, z: 0.23}
+    mesh: Targets_Surprise_Key_00__1707
+    hasRenderer: 1
+    rendererEnabled: 1
+    mats: d6000000
+    scripts: []
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: Idle_Vfx
+    parent: 1
+    active: 1
+    layer: 0
+    pos: {x: -0, y: 0.31, z: -0.88}
+    rot: {x: -0, y: -0, z: 0.707107, w: 0.707107}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts: []
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: root
+    parent: 28
+    active: 1
+    layer: 0
+    pos: {x: 0, y: 0, z: 0}
+    rot: {x: 0, y: 0, z: 0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts: []
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: Stars
+    parent: 29
+    active: 1
+    layer: 0
+    pos: {x: 0, y: 0, z: 0}
+    rot: {x: -0, y: -0, z: -0, w: 1}
+    scale: {x: 0.5, y: 0.5, z: 0.5}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts: []
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: Shine
+    parent: 29
+    active: 1
+    layer: 0
+    pos: {x: 0, y: 0, z: 0}
+    rot: {x: -0, y: -0, z: -0, w: 1}
+    scale: {x: 0.5, y: 0.5, z: 0.5}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts: []
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: VFX_Collider_Inner
+    parent: 1
+    active: 1
+    layer: 21
+    pos: {x: 0, y: 0, z: 0}
+    rot: {x: -0, y: -0, z: -0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts: []
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  pipe:
+    enabled: 1
+    node: 1
+    isHose: 0
+    pipeLength: 1.42
+    connectionNodes: 040000000b0000001200000015000000
+    masks:
+    - connectorNodes: 0d00000014000000
+      maskTexPid: 714
+      effect: VFX_Bubbles_Key_Pipe_Bottom
+    - connectorNodes: 0600000017000000
+      maskTexPid: 647
+      effect: VFX_Bubbles_Key_Pipe_Top
+    waveSettingsPid: 413670
+  hose:
+    enabled: 0
+    node: 0
+    firstPoint: 0
+    firstDirection: 0
+    lastPoint: 0
+    lastDirection: 0
+    finishNode: 0
+    finishDirectionNode: 0
+    rotationRootNode: 0
+    movementNode: 0
+  connectors:
+  - node: 6
+    isPipeConnector: 0
+    isMovable: 0
+  - node: 13
+    isPipeConnector: 0
+    isMovable: 0
+  - node: 20
+    isPipeConnector: 1
+    isMovable: 0
+  - node: 23
+    isPipeConnector: 1
+    isMovable: 0
+  ports:
+  - localPos: {x: 0, y: 1.574}
+    localZ: -0.15
+    localOutward: {x: 0, y: 1}
+    hasCoupler: 1
+    hasJoint: 0
+    couplerConnectorNode: 6
+    jointConnectorNode: -1
+    isHoseFixed: 0
+    isHoseFree: 0
+    anchorNode: 4
+    outwardNode: 4
+  - localPos: {x: 0, y: -1.574}
+    localZ: -0.15
+    localOutward: {x: 0, y: -1}
+    hasCoupler: 1
+    hasJoint: 0
+    couplerConnectorNode: 13
+    jointConnectorNode: -1
+    isHoseFixed: 0
+    isHoseFree: 0
+    anchorNode: 11
+    outwardNode: 11
+  - localPos: {x: 0, y: -1.426}
+    localZ: 0
+    localOutward: {x: 0, y: -1}
+    hasCoupler: 0
+    hasJoint: 1
+    couplerConnectorNode: -1
+    jointConnectorNode: 20
+    isHoseFixed: 0
+    isHoseFree: 0
+    anchorNode: 18
+    outwardNode: 18
+  - localPos: {x: 0, y: 1.428}
+    localZ: 0
+    localOutward: {x: 0, y: 1}
+    hasCoupler: 0
+    hasJoint: 1
+    couplerConnectorNode: -1
+    jointConnectorNode: 23
+    isHoseFixed: 0
+    isHoseFree: 0
+    anchorNode: 21
+    outwardNode: 21
+  footprint:
+    serializedVersion: 2
+    x: -0.9858
+    y: -2.57592
+    width: 1.9716
+    height: 5.15184
+  hoseRootLocal: {x: 0, y: 0}

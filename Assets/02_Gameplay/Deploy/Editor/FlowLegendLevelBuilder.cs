@@ -24,40 +24,38 @@ namespace FlowLegend.EditorTools
         const string ScenePath = ResRoot + "/Scenes/GamePlay.unity";
         const int ConnectedAtlasPid = 901;
 
-        // ---------- JsonUtility data ----------
-        [Serializable] class TexProp { public string name; public int tex; public float sx, sy, ox, oy; }
-        [Serializable] class ColProp { public string name; public float r, g, b, a; }
-        [Serializable] class FProp { public string name; public float v; }
-        [Serializable] class IProp { public string name; public int v; }
-        [Serializable] class MatData { public int pid; public string name, shader; public int queue; public string[] keywords; public TexProp[] tex; public ColProp[] colors; public FProp[] floats; public IProp[] ints; }
-        [Serializable] class TexData { public int pid; public string name, png; public int filter, wrapU, wrapV, mips, colorSpace, aniso; }
-        [Serializable] class WaveData { public int pid, gradientTex; public float speed, frequency; }
-        [Serializable] class AssetsData { public MatData[] materials; public TexData[] textures; public WaveData[] waves; }
-        [Serializable] class NodeData { public string name; public int parent; public bool active; public int layer; public float[] pos, rot, scale; public string mesh; public bool hasRenderer, rendererEnabled; public int[] mats; public string[] scripts; }
-        [Serializable] class MaskData { public int[] connectorNodes; public int maskTex; public string effect; }
-        [Serializable] class PipeData { public int node; public bool isHose; public float pipeLength; public int liquidConverter; public int[] connectionNodes; public MaskData[] masks; public int waveSettings; }
-        [Serializable] class HoseData { public int node; public float minDragDistance, maxDragDistance, minOffsetFromStart; public bool isLengthDynamic; public float dynamicLengthMultiplier; public int meshSegmentsCount, firstPoint, firstDirection, lastPoint, lastDirection, nodesCount; public float stepLength, inertiaCoeff, largeRadius, smallRadius, realToAverageLerpCoeff, blowLerpCoeff, maxStartDirectionOffset; public int splinePrecission, material; }
-        [Serializable] class ConnData { public int node; public bool isPipeConnector, isMovable; }
-        [Serializable] class MoveData { public int node; public float returnTime, boundAngle; }
-        [Serializable] class SegData { public string name; public NodeData[] nodes; public PipeData[] pipes; public HoseData[] hoses; public ConnData[] connectors; public MoveData[] movement; public int[] finalConnectorNodes, cameraBoundsNodes, firstConnectorNodes; public int orthoSizeMode, tutorialTextNode, startLiquidType; public float cameraOrthosize, menuCameraOrthosizeOffset; }
-        [Serializable] class ThemeObj { public int node, type; public bool isNoMaterial; }
-        [Serializable] class ThemeObjects { public ThemeObj[] objects; }
-        [Serializable] class SubData { public int[] idx; }
-        [Serializable] class MeshData { public string name; public int pid; public float[] pos, normal, color, uv0, uv1, uv2, uv3, uv4; public SubData[] subs; }
+        // ---------- JsonUtility data: Editor/LevelDesign/FLSegmentFormat.cs (shared with the level editor) ----------
 
         static string ProjectRoot => Path.GetDirectoryName(Application.dataPath);
         static T Load<T>(string rel) => JsonUtility.FromJson<T>(File.ReadAllText(Path.Combine(ProjectRoot, ExportDir, rel)));
 
+        /// <summary>Level editor: exported segment by id ("segment_p_1").</summary>
+        internal static SegData LoadSegment(string id) => Load<SegData>($"unity/segments/{id}.json");
+        internal static AssetsData LoadAssetsTable() => Load<AssetsData>("unity/assets.json");
+
         // Data_Levels: Level1 (Bathroom_1) = Segment_P_1, Segment_P_2, Segment_P_3 (RECOVERED)
         static readonly string[] Level1 = { "segment_p_1", "segment_p_2", "segment_p_3" };
+
+        /// <summary>Level 1 segment ids (shared with FlowLegend2DLevelBuilder).</summary>
+        public static string[] Level1Segments => (string[])Level1.Clone();
 
         [MenuItem("FlowLegend/Rebuild Level 1 Scene (Segment_P_1..P_3)")]
         public static void BuildDefault() => BuildScene(Level1);
 
-        public static string BuildScene(params string[] segments)
+        public static string BuildScene(params string[] segments) => BuildSceneAt(ScenePath, segments);
+
+        /// <summary>Builds the 3D scene; saves it to scenePath (null = leave the open scene unsaved).</summary>
+        public static string BuildSceneAt(string scenePath, params string[] segments)
         {
-            var log = new List<string>();
-            var assets = Load<AssetsData>("unity/assets.json");
+            var data = new List<SegData>();
+            foreach (var name in segments) data.Add(LoadSegment(name));
+            return BuildSceneFromData(scenePath, data, new LevelSceneSettings());
+        }
+
+        /// <summary>Textures + materials + assets table (same steps / order as the legacy build).</summary>
+        internal static BuildAssets LoadBuildAssets(bool reimportAssets, List<string> log)
+        {
+            var assets = LoadAssetsTable();
             foreach (var d in new[] { TexDir, MeshDir, MatDir }) Directory.CreateDirectory(Path.Combine(ProjectRoot, d));
 
             // Data_Hose.atlassForConnected (RECOVERED pid 901) is not referenced by any segment material: import it with the
@@ -67,8 +65,19 @@ namespace FlowLegend.EditorTools
                 new TexData { pid = ConnectedAtlasPid, name = "Atlas_connected", png = "Atlas_connected__901.png", filter = 0, wrapU = 1, wrapV = 1, mips = 1, colorSpace = 1, aniso = 1 }
             };
             assets.textures = extra.ToArray();
-            var tex = ImportTextures(assets, log);
+            var tex = ImportTextures(assets, log, reimportAssets);
             var mats = BuildMaterials(assets, tex, log);
+            return new BuildAssets { assets = assets, tex = tex, mats = mats, reimport = reimportAssets };
+        }
+
+        /// <summary>Builds the playable scene from in-memory segment data (legacy JSON path and level-editor assets alike);
+        /// saves it to scenePath (null = leave the open scene unsaved).</summary>
+        internal static string BuildSceneFromData(string scenePath, IList<SegData> segments, LevelSceneSettings settings)
+        {
+            settings ??= new LevelSceneSettings();
+            var log = new List<string>();
+            var ba = LoadBuildAssets(settings.reimportAssets, log);
+            var assets = ba.assets; var tex = ba.tex; var mats = ba.mats;
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var cam = BuildCamera();
@@ -77,14 +86,15 @@ namespace FlowLegend.EditorTools
             var sfx = audioGo.AddComponent<AudioSource>();
             sfx.playOnAwake = false;
             var vfx = BuildVfxAudio(cam, sfx);
-            var levelGo = new GameObject("Level_1");
+            var levelGo = new GameObject(string.IsNullOrEmpty(settings.levelObjectName) ? "Level_1" : settings.levelObjectName);
             var flLevel = levelGo.AddComponent<FLLevel>();
+            flLevel.levelNumber = settings.levelNumber;
+            flLevel.nextSegmentDelay = settings.nextSegmentDelay;
             var segs = new List<FLLevelSegment>();
-            foreach (var name in segments)
+            foreach (var seg in segments)
             {
-                var seg = Load<SegData>($"unity/segments/{name}.json");
-                var meshes = BuildMeshes(seg, log);
-                var root = BuildSegment(seg, assets, tex, mats, meshes, log, out var level);
+                var meshes = settings.logicOnly ? new Dictionary<string, Mesh>() : BuildMeshes(seg, log, settings.reimportAssets);
+                var root = BuildSegment(seg, assets, tex, mats, meshes, settings.logicOnly, log, out var level, out _);
                 root.transform.SetParent(levelGo.transform, false);
                 level.targetCamera = cam;
                 level.sfx = sfx;
@@ -99,7 +109,7 @@ namespace FlowLegend.EditorTools
             }
             flLevel.segments = segs.ToArray();
             for (int i = 1; i < segs.Count; i++) segs[i].gameObject.SetActive(false);
-            segs[0].FitCamera();
+            if (segs.Count > 0) segs[0].FitCamera();
             cam.cullingMask &= ~(1 << 5);   // UI layer is rendered by the UICamera (Gui_UIManager)
             var hud = FlowLegendUiBuilder.BuildInGameHud(flLevel, sfx);
             hud.segmentWinClip = LoadClip("WinBells06");
@@ -109,9 +119,9 @@ namespace FlowLegend.EditorTools
             var uiCamGo = GameObject.Find("UICamera");
             if (uiCamGo) vfx.uiCamera = uiCamGo.GetComponent<Camera>();
             vfx.uiReferenceHeight = 2208f;   // RECOVERED: Gui_UIManager CanvasScaler reference 1242x2208 (UI VFX authored in canvas px)
-            EditorSceneManager.SaveScene(scene, ScenePath);
+            if (!string.IsNullOrEmpty(scenePath)) EditorSceneManager.SaveScene(scene, scenePath);
             AssetDatabase.SaveAssets();
-            log.Insert(0, $"Built level ({segments.Length} segments) mats={mats.Count} tex={tex.Count}");
+            log.Insert(0, $"Built level ({segments.Count} segments) mats={mats.Count} tex={tex.Count}");
             var s = string.Join("\n", log);
             Debug.Log("[FlowLegendLevelBuilder] " + s);
             return s;
@@ -270,9 +280,6 @@ namespace FlowLegend.EditorTools
             return m;
         }
 
-        [Serializable] class ColData { public string path, name; public int layer, enabled, trigger; public float[] offset, size; }
-        [Serializable] class ColList { public ColData[] colliders; }
-
         /// <summary>
         /// RECOVERED per segment from the ripped Resources/prefabs/segments/Segment_P_*.prefab BoxCollider2Ds
         /// (extracted to exported/unity/segments/segment_p_*_colliders.json, matched by hierarchy path):
@@ -280,14 +287,21 @@ namespace FlowLegend.EditorTools
         ///  Floor_Basement*/Root/Collider_Puddles  layer 8 -> VFX water_drops collide (collidesWith = layer 8), puddles sub-emitter
         ///  */Water_Collider*                      layer 0 -> drops bounce off pipes / rooms
         /// </summary>
-        static int AddSegmentColliders(SegData seg, GameObject[] gos, List<string> log)
+        /// <summary>Per-node collider data of a segment: the inline table (level editor) or the legacy path lookup of
+        /// {seg}_colliders.json (first entry per hierarchy path wins). Null = no table.</summary>
+        internal static List<(int node, ColData c)> ResolveColliders(SegData seg, List<string> log)
         {
+            var res = new List<(int node, ColData c)>();
+            if (seg.inlineColliders != null)
+            {
+                foreach (var c in seg.inlineColliders) if (c != null && c.node >= 0 && c.node < seg.nodes.Length) res.Add((c.node, c));
+                return res;
+            }
             var src = Path.Combine(ProjectRoot, ExportDir, $"unity/segments/{seg.name.ToLowerInvariant()}_colliders.json");
-            if (!File.Exists(src)) { log.Add("no collider table " + src); return 0; }
+            if (!File.Exists(src)) { log?.Add("no collider table " + src); return null; }
             var list = JsonUtility.FromJson<ColList>(File.ReadAllText(src));
             var byPath = new Dictionary<string, ColData>();
             foreach (var c in list.colliders) if (!byPath.ContainsKey(c.path)) byPath[c.path] = c;
-            int n = 0;
             var sb = new System.Text.StringBuilder();
             for (int i = 0; i < seg.nodes.Length; i++)
             {
@@ -296,6 +310,27 @@ namespace FlowLegend.EditorTools
                 sb.Clear();
                 for (int k = i; k >= 0; k = seg.nodes[k].parent) sb.Insert(0, k == i ? seg.nodes[k].name : seg.nodes[k].name + "/");
                 if (!byPath.TryGetValue(sb.ToString(), out var c)) continue;
+                res.Add((i, c));
+            }
+            return res;
+        }
+
+        /// <summary>Theme table of a segment: inline (level editor) or {seg}_theme.json. Null = no table.</summary>
+        internal static ThemeObj[] ResolveThemes(SegData seg)
+        {
+            if (seg.inlineThemes != null) return seg.inlineThemes;
+            var themePath = Path.Combine(ProjectRoot, ExportDir, $"unity/themes/{seg.name.ToLowerInvariant()}_theme.json");
+            if (!File.Exists(themePath)) return null;
+            return JsonUtility.FromJson<ThemeObjects>(File.ReadAllText(themePath)).objects ?? Array.Empty<ThemeObj>();
+        }
+
+        static int AddSegmentColliders(SegData seg, GameObject[] gos, List<string> log)
+        {
+            var table = ResolveColliders(seg, log);
+            if (table == null) return 0;
+            int n = 0;
+            foreach (var (i, c) in table)
+            {
                 var go = gos[i];
                 go.layer = c.layer;
                 var bc = go.GetComponent<BoxCollider2D>();
@@ -320,14 +355,26 @@ namespace FlowLegend.EditorTools
         }
 
         // ---------- textures ----------
-        static Dictionary<int, Texture2D> ImportTextures(AssetsData a, List<string> log)
+        static Dictionary<int, Texture2D> ImportTextures(AssetsData a, List<string> log, bool reimport = true)
         {
             var map = new Dictionary<int, Texture2D>();
             foreach (var t in a.textures)
             {
                 string src = Path.Combine(ProjectRoot, ExportDir, "textures", t.png);
                 string dst = $"{TexDir}/{t.png}";
-                if (!File.Exists(src)) { log.Add("missing texture " + t.png); continue; }
+                bool dstExists = File.Exists(Path.Combine(ProjectRoot, dst));
+                if (!File.Exists(src))
+                {
+                    // exported/textures is git-ignored: machines without the APK export reuse the imported project texture
+                    var have = dstExists ? AssetDatabase.LoadAssetAtPath<Texture2D>(dst) : null;
+                    if (have) { map[t.pid] = have; continue; }
+                    log.Add("missing texture " + t.png); continue;
+                }
+                if (!reimport && dstExists)
+                {
+                    var have = AssetDatabase.LoadAssetAtPath<Texture2D>(dst);
+                    if (have) { map[t.pid] = have; continue; }
+                }
                 if (!File.Exists(Path.Combine(ProjectRoot, dst))) File.Copy(src, Path.Combine(ProjectRoot, dst));
                 AssetDatabase.ImportAsset(dst, ImportAssetOptions.ForceSynchronousImport);
                 var imp = (TextureImporter)AssetImporter.GetAtPath(dst);
@@ -416,12 +463,17 @@ namespace FlowLegend.EditorTools
         }
 
         // ---------- meshes ----------
-        static Dictionary<string, Mesh> BuildMeshes(SegData seg, List<string> log)
+        internal static Dictionary<string, Mesh> BuildMeshes(SegData seg, List<string> log, bool reimport = true)
         {
             var map = new Dictionary<string, Mesh>();
             foreach (var n in seg.nodes)
             {
                 if (string.IsNullOrEmpty(n.mesh) || map.ContainsKey(n.mesh)) continue;
+                if (!reimport)
+                {
+                    var have = AssetDatabase.LoadAssetAtPath<Mesh>($"{MeshDir}/{n.mesh}.asset");
+                    if (have) { map[n.mesh] = have; continue; }
+                }
                 string src = Path.Combine(ProjectRoot, ExportDir, "unity/meshes", n.mesh + ".json");
                 if (!File.Exists(src)) { log.Add("missing mesh " + n.mesh); continue; }
                 var d = JsonUtility.FromJson<MeshData>(File.ReadAllText(src));
@@ -489,10 +541,20 @@ namespace FlowLegend.EditorTools
         }
 
         // ---------- segment hierarchy ----------
-        static GameObject BuildSegment(SegData seg, AssetsData assets, Dictionary<int, Texture2D> tex, Dictionary<int, Material> mats,
-                                       Dictionary<string, Mesh> meshes, List<string> log, out FLLevelSegment level)
+        /// <summary>Level editor: one segment from in-memory data with the given build assets (null = logic only: no meshes,
+        /// renderers, VFX, hose particles, mask effects). gos[i] = GameObject of node i. Created in the active scene.</summary>
+        internal static GameObject BuildSegmentFromData(SegData seg, BuildAssets ba, List<string> log, out FLLevelSegment level, out GameObject[] gos)
         {
-            var gos = new GameObject[seg.nodes.Length];
+            bool logicOnly = ba == null;
+            var meshes = logicOnly ? new Dictionary<string, Mesh>() : BuildMeshes(seg, log, ba.reimport);
+            return BuildSegment(seg, ba?.assets, ba != null ? ba.tex : new Dictionary<int, Texture2D>(), ba != null ? ba.mats : new Dictionary<int, Material>(),
+                meshes, logicOnly, log, out level, out gos);
+        }
+
+        static GameObject BuildSegment(SegData seg, AssetsData assets, Dictionary<int, Texture2D> tex, Dictionary<int, Material> mats,
+                                       Dictionary<string, Mesh> meshes, bool logicOnly, List<string> log, out FLLevelSegment level, out GameObject[] nodeObjects)
+        {
+            var gos = nodeObjects = new GameObject[seg.nodes.Length];
             for (int i = 0; i < seg.nodes.Length; i++)
             {
                 var n = seg.nodes[i];
@@ -520,7 +582,7 @@ namespace FlowLegend.EditorTools
                 }
             }
             // particle nodes cut out of the segment prefab (RECOVERED: Segment_P_* VFX_Bubbles_Water/Tank_Left/Tank_Right)
-            for (int i = 0; i < seg.nodes.Length; i++)
+            for (int i = 0; i < seg.nodes.Length && !logicOnly; i++)
             {
                 var nm = seg.nodes[i].name;
                 if (nm != "VFX_Bubbles_Water" && nm != "VFX_Bubbles_Tank_Left" && nm != "VFX_Bubbles_Tank_Right") continue;
@@ -530,11 +592,10 @@ namespace FlowLegend.EditorTools
                 inst.transform.localPosition = Vector3.zero; inst.transform.localRotation = Quaternion.identity; inst.transform.localScale = Vector3.one;
             }
             // ThemeInfluencedObject per node (RECOVERED: type/isNoMaterial decoded from each component, tools/theme/*.py)
-            var themePath = Path.Combine(ProjectRoot, ExportDir, $"unity/themes/{seg.name.ToLowerInvariant()}_theme.json");
-            if (File.Exists(themePath))
+            var themes = ResolveThemes(seg);
+            if (themes != null)
             {
-                var th = JsonUtility.FromJson<ThemeObjects>(File.ReadAllText(themePath));
-                foreach (var o in th.objects)
+                foreach (var o in themes)
                 {
                     if (o.node < 0 || o.node >= gos.Length) continue;
                     var tio = gos[o.node].AddComponent<FLThemeInfluencedObject>();
@@ -556,7 +617,7 @@ namespace FlowLegend.EditorTools
             }
             // pipes
             var waves = new Dictionary<int, WaveData>();
-            foreach (var w in assets.waves) waves[w.pid] = w;
+            if (assets?.waves != null) foreach (var w in assets.waves) waves[w.pid] = w;
             var pipes = new List<FLPipe>();
             var pipeByNode = new Dictionary<int, FLPipe>();
             foreach (var p in seg.pipes)
@@ -569,7 +630,7 @@ namespace FlowLegend.EditorTools
                     connectors = Array.ConvertAll(m.connectorNodes, k => k >= 0 && conns.TryGetValue(k, out var cc) ? cc : null),
                     maskTex = m.maskTex != 0 && tex.TryGetValue(m.maskTex, out var mt) ? mt : null,
                     // PipeMaskInfo.effect = VFX_Bubbles_*_Pipe_* prefab root ParticleSystem (RECOVERED, tools/export_pipe_effects.py)
-                    effect = string.IsNullOrEmpty(m.effect) ? null : LoadVfx(m.effect)?.GetComponent<ParticleSystem>()
+                    effect = logicOnly || string.IsNullOrEmpty(m.effect) ? null : LoadVfx(m.effect)?.GetComponent<ParticleSystem>()
                 });
                 if (p.waveSettings != 0 && waves.TryGetValue(p.waveSettings, out var wv))
                 {
@@ -611,11 +672,11 @@ namespace FlowLegend.EditorTools
                     if (r.transform.parent.name == "Connector_Default_Static") fh.startConnectorMesh = r;
                     else if (r.transform.parent.name == "Connector_Default_Movable") fh.movableConnectorMesh = r;
                 }
-                if (fh.startConnectorMesh && fh.startConnectorMesh.sharedMaterial)
+                if (!logicOnly && fh.startConnectorMesh && fh.startConnectorMesh.sharedMaterial)
                     fh.connectedMaterial = ConnectedVariant(fh.startConnectorMesh.sharedMaterial, tex);
                 if (seg.movement != null)
                     foreach (var mv in seg.movement) if (mv.node == h.lastPoint) { fh.returnTime = mv.returnTime; fh.boundAngle = mv.boundAngle; }
-                AddHoseParticles(go, log);
+                if (!logicOnly) AddHoseParticles(go, log);
                 go.SetActive(seg.nodes[h.node].active);
                 hoses.Add(fh);
             }

@@ -1,0 +1,139 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fc279d2f9fb81904bb58c889c0d5f63b, type: 3}
+  m_Name: Shower_00
+  m_EditorClassIdentifier: Assembly-CSharp::FlowLegend.LevelDesign.FLPieceDefinition
+  id: Shower_00
+  displayName: "V\xF2i sen"
+  category: 7
+  showInPalette: 1
+  uniqueName: 1
+  defaultName: Shower_00
+  icon: {fileID: 2800000, guid: 0d342fd657d2b5d43a46662c2107bde4, type: 3}
+  prefab3D: {fileID: 5415546599221834029, guid: 6abe967935f2f4a4dabbf6828eba6bf5, type: 3}
+  prefab2D: {fileID: 0}
+  allowFlip: 0
+  rotationNode: 0
+  defaultPosition: {x: -1.91, y: 14.75238, z: 0}
+  defaultRotation: {x: 0, y: 0, z: 0, w: 1}
+  defaultScale: {x: 1, y: 1, z: 1}
+  defaultLiquid: 0
+  defaultHose:
+    restLength: 2
+    maxDragDistance: 6
+    boundAngle: 0
+    finishDirectionX: -0.05
+    minOffsetFromStart: 1.2
+    returnTime: 0.6
+    isLengthDynamic: 1
+    dynamicLengthMultiplier: 0.45
+    meshSegmentsCount: 130
+    nodesCount: 8
+    splinePrecission: 30
+    materialPid: 160
+    stepLength: 0.001
+    inertiaCoeff: 0.9
+    largeRadius: 0.65
+    smallRadius: 0.45
+    realToAverageLerpCoeff: 1
+    blowLerpCoeff: 0.95
+    maxStartDirectionOffset: 3.5
+  nodes:
+  - name: Shower_00
+    parent: -1
+    active: 1
+    layer: 0
+    pos: {x: -1.748, y: 12.127, z: 0}
+    rot: {x: -0, y: -0, z: -0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts: []
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: root
+    parent: 0
+    active: 1
+    layer: 0
+    pos: {x: 0, y: 0, z: 0}
+    rot: {x: 0, y: 0, z: 0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts: []
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: Shower
+    parent: 1
+    active: 1
+    layer: 0
+    pos: {x: 0, y: 0.13, z: 0}
+    rot: {x: -0, y: -0, z: 0.707106, w: 0.707108}
+    scale: {x: 1.1283, y: 1.1283, z: 1.1283}
+    mesh: Shower__2128
+    hasRenderer: 1
+    rendererEnabled: 1
+    mats: e6000000
+    scripts:
+    - ThemeInfluencedObject
+    themeType: 7
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  pipe:
+    enabled: 0
+    node: 0
+    isHose: 0
+    pipeLength: 0
+    connectionNodes: 
+    masks: []
+    waveSettingsPid: 0
+  hose:
+    enabled: 0
+    node: 0
+    firstPoint: 0
+    firstDirection: 0
+    lastPoint: 0
+    lastDirection: 0
+    finishNode: 0
+    finishDirectionNode: 0
+    rotationRootNode: 0
+    movementNode: 0
+  connectors: []
+  ports: []
+  footprint:
+    serializedVersion: 2
+    x: -1.2252231
+    y: -0.619691
+    width: 2.4504442
+    height: 0.8045523
+  hoseRootLocal: {x: 0, y: 0}

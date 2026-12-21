@@ -1,0 +1,361 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fc279d2f9fb81904bb58c889c0d5f63b, type: 3}
+  m_Name: Room_Bathroom_Thin
+  m_EditorClassIdentifier: Assembly-CSharp::FlowLegend.LevelDesign.FLPieceDefinition
+  id: Room_Bathroom_Thin
+  displayName: "Ph\xF2ng t\u1EAFm"
+  category: 6
+  showInPalette: 1
+  uniqueName: 0
+  defaultName: Room_Bathroom_Thin
+  icon: {fileID: 2800000, guid: d285a38a275f536488b97688bda1fa37, type: 3}
+  prefab3D: {fileID: 57320677296558269, guid: e7441b72cc932514cb24db498e12c98c, type: 3}
+  prefab2D: {fileID: 0}
+  allowFlip: 0
+  rotationNode: 0
+  defaultPosition: {x: -2, y: 5.07, z: 0}
+  defaultRotation: {x: 0, y: 0, z: 0, w: 1}
+  defaultScale: {x: 1, y: 1, z: 1}
+  defaultLiquid: 0
+  defaultHose:
+    restLength: 2
+    maxDragDistance: 6
+    boundAngle: 0
+    finishDirectionX: -0.05
+    minOffsetFromStart: 1.2
+    returnTime: 0.6
+    isLengthDynamic: 1
+    dynamicLengthMultiplier: 0.45
+    meshSegmentsCount: 130
+    nodesCount: 8
+    splinePrecission: 30
+    materialPid: 160
+    stepLength: 0.001
+    inertiaCoeff: 0.9
+    largeRadius: 0.65
+    smallRadius: 0.45
+    realToAverageLerpCoeff: 1
+    blowLerpCoeff: 0.95
+    maxStartDirectionOffset: 3.5
+  nodes:
+  - name: Room_Bathroom_Thin
+    parent: -1
+    active: 1
+    layer: 0
+    pos: {x: -1.688, y: 2.7, z: 0}
+    rot: {x: -0, y: -0, z: -0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts:
+    - RoomMarker
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: Root
+    parent: 0
+    active: 1
+    layer: 0
+    pos: {x: 0, y: 0, z: 0}
+    rot: {x: -0, y: -0, z: -0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts: []
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: Room_Bathroom_Thin
+    parent: 1
+    active: 1
+    layer: 0
+    pos: {x: 0, y: 4.99, z: 19.38}
+    rot: {x: 0, y: 0.707107, z: 0, w: 0.707107}
+    scale: {x: 4.33327, y: 1, z: 1}
+    mesh: Bath_room__1653
+    hasRenderer: 1
+    rendererEnabled: 1
+    mats: 050100002d010000
+    scripts:
+    - ThemeInfluencedObject
+    themeType: 4
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: Water_Collider
+    parent: 1
+    active: 1
+    layer: 0
+    pos: {x: 0, y: 0, z: 0}
+    rot: {x: -0, y: -0, z: -0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts: []
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 1
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: -0.029582977, y: -0.044377327}
+    colliderSize: {x: 8.567831, y: 0.7337322}
+  - name: Water_Collider (1)
+    parent: 1
+    active: 1
+    layer: 0
+    pos: {x: 0, y: 10.12, z: 0}
+    rot: {x: -0, y: -0, z: -0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts: []
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 1
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: -0.029582977, y: -0.044377327}
+    colliderSize: {x: 8.567831, y: 0.7337322}
+  - name: Water_Collider (2)
+    parent: 1
+    active: 1
+    layer: 0
+    pos: {x: 3.93, y: 5.03, z: 0}
+    rot: {x: -0, y: -0, z: -0.706231, w: 0.707982}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts: []
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 1
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0.02929473, y: -0.044377327}
+    colliderSize: {x: 10.941563, y: 0.7337322}
+  - name: Water_Collider (3)
+    parent: 1
+    active: 1
+    layer: 0
+    pos: {x: -3.87, y: 5.03, z: 0}
+    rot: {x: -0, y: -0, z: -0.706231, w: 0.707982}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts: []
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 1
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0.02929473, y: -0.044377327}
+    colliderSize: {x: 10.941563, y: 0.7337322}
+  - name: Ducky
+    parent: 1
+    active: 1
+    layer: 0
+    pos: {x: -2.53, y: 1.3, z: -15.1}
+    rot: {x: -0, y: -0.979903, z: -0, w: 0.199476}
+    scale: {x: 1.01916, y: 1.01916, z: 1.01916}
+    mesh: Ducky__1513
+    hasRenderer: 1
+    rendererEnabled: 1
+    mats: ca000000
+    scripts: []
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: ShampooTwo
+    parent: 1
+    active: 1
+    layer: 0
+    pos: {x: 2.88, y: 0.65, z: -14.7}
+    rot: {x: -0, y: -0.979903, z: -0, w: 0.199476}
+    scale: {x: 1.33156, y: 1.33156, z: 1.33156}
+    mesh: ShampooTwo__2083
+    hasRenderer: 1
+    rendererEnabled: 1
+    mats: f6000000
+    scripts: []
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: ShampooOne
+    parent: 1
+    active: 1
+    layer: 0
+    pos: {x: 2.43, y: 0.62, z: -15.1}
+    rot: {x: -0, y: -0.979903, z: -0, w: 0.199476}
+    scale: {x: 1.15855, y: 1.15855, z: 1.15855}
+    mesh: ShampooOne__1465
+    hasRenderer: 1
+    rendererEnabled: 1
+    mats: f6000000
+    scripts: []
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: Curtains
+    parent: 1
+    active: 1
+    layer: 0
+    pos: {x: 0, y: 0, z: 0}
+    rot: {x: -0, y: -0, z: -0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts:
+    - ThemeInfluencedObject
+    themeType: 18
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: Curtains_Bathroom_Yellow_Thin
+    parent: 10
+    active: 1
+    layer: 0
+    pos: {x: 0, y: 0, z: 0}
+    rot: {x: 0, y: 0, z: 0, w: 1}
+    scale: {x: 1, y: 1, z: 1}
+    mesh: 
+    hasRenderer: 0
+    rendererEnabled: 1
+    mats: 
+    scripts: []
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: Curtain_Left
+    parent: 11
+    active: 1
+    layer: 0
+    pos: {x: -2.29, y: 5.28, z: 0}
+    rot: {x: -0, y: -0, z: -0, w: 1}
+    scale: {x: 3.26424, y: 9.04377, z: 9.04377}
+    mesh: Quad__10210
+    hasRenderer: 1
+    rendererEnabled: 1
+    mats: c7000000
+    scripts: []
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  - name: Curtain_Left (1)
+    parent: 11
+    active: 1
+    layer: 0
+    pos: {x: 2.33, y: 5.28, z: 0}
+    rot: {x: -0, y: -0, z: -0, w: 1}
+    scale: {x: -3.26424, y: 9.04377, z: 9.04377}
+    mesh: Quad__10210
+    hasRenderer: 1
+    rendererEnabled: 1
+    mats: c7000000
+    scripts: []
+    themeType: -1
+    themeNoMaterial: 0
+    hasCollider: 0
+    colliderLayer: 0
+    colliderEnabled: 1
+    colliderTrigger: 0
+    colliderOffset: {x: 0, y: 0}
+    colliderSize: {x: 0, y: 0}
+  pipe:
+    enabled: 0
+    node: 0
+    isHose: 0
+    pipeLength: 0
+    connectionNodes: 
+    masks: []
+    waveSettingsPid: 0
+  hose:
+    enabled: 0
+    node: 0
+    firstPoint: 0
+    firstDirection: 0
+    lastPoint: 0
+    lastDirection: 0
+    finishNode: 0
+    finishDirectionNode: 0
+    rotationRootNode: 0
+    movementNode: 0
+  connectors: []
+  ports: []
+  footprint:
+    serializedVersion: 2
+    x: -4.284683
+    y: -0.47418022
+    width: 8.569365
+    height: 10.92836
+  hoseRootLocal: {x: 0, y: 0}

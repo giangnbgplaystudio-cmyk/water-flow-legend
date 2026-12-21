@@ -60,6 +60,21 @@ namespace FlowLegend
             _emitTween = DOVirtual.DelayedCall(1f / Mathf.Max(0.01f, particleSystemInfo.rate) + Random.value * 0.02f, EmitParticle, true);
         }
 
+        /// <summary>2D scene (hose.render2D): bubbles go into the hose's sorting block, just above its caps, instead of
+        /// the Default layer (over every hose / character). 3D: untouched.</summary>
+        void ApplySorting2D(Renderer r)
+        {
+            if (!r || !_hose || !_hose.render2D) return;
+            string layer = _hose.sortingLayerName2D;
+            int order = _hose.sortingOrder2D;
+            foreach (var cap in new[] { _hose.startConnectorMesh, _hose.movableConnectorMesh })
+                if (cap && (SortingLayer.GetLayerValueFromID(cap.sortingLayerID) > SortingLayer.GetLayerValueFromName(layer)
+                            || (cap.sortingLayerName == layer && cap.sortingOrder > order)))
+                { layer = cap.sortingLayerName; order = cap.sortingOrder; }
+            r.sortingLayerName = layer;
+            r.sortingOrder = order + 1;
+        }
+
         void OnParticleComplete(Particle p) { if (_particles.Contains(p)) _free.Push(p); }   // @0x106C5CC
 
         /// <summary>HoseParticleSystem.Update @0x106C044 (called by FLCorrugatedHose after its spline update).</summary>
@@ -104,6 +119,7 @@ namespace FlowLegend
                 float sc = info.scale + (0.5f - Random.value) * 0.1f;
                 transform.localScale = new Vector3(sc, sc, sc);
                 _sprite.color = new Color(1f, 1f, 1f, info.opacity);
+                sys.ApplySorting2D(_sprite);
             }
 
             /// <summary>Emit @0x106B5D4.</summary>
@@ -188,6 +204,7 @@ namespace FlowLegend
                 _line.useWorldSpace = true;
                 _line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 _line.receiveShadows = false;
+                sys.ApplySorting2D(_line);
                 transform.localPosition = Vector3.zero;
             }
 

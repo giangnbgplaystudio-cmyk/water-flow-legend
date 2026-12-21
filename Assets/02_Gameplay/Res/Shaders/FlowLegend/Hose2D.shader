@@ -1,0 +1,162 @@
+// 2D (sprite-sorted) twin of Playgendary/TubeShader for the flat hose ribbon FLCorrugatedHose builds when render2D is on.
+// Same property names as TubeShader so the material copied from TubeMaterial and the per-frame MaterialPropertyBlock
+// (_VisiblePart, _WaterStart/_WaterEnd, _WaterColor, _WaterBorderColor, _IsFilling) drive it unchanged.
+//
+// Mesh contract (FLCorrugatedHose.Build2DMesh):
+//   uv0.x = t, 0..1 along the visible spline (exactly TubeShader's fill coordinate y = (x - 1) / _VisiblePart + 1)
+//   uv0.y = 0..1 across the ribbon (0 = left edge, 1 = right edge)
+//   uv1.x = ring radius r (largeRadius / smallRadius corrugation, linear ramp between rings exactly like TubeMesh)
+//   uv1.y = H, nominal half width of the ribbon geometry (>= max radius + _OutlineRange)
+// Per pixel, y = (2 uv0.y - 1) H is the offset from the hose axis in hose units. The front view of the 3D tube is then
+// reproduced analytically, layer by layer, as TubeShader's depth order shows it from the camera:
+//   |y| < r + _OutlineRange : outline hull   (pass 0: far wall pushed out by _OutlineRange, z + 0.2 behind the skin)
+//   |y| < r                 : corrugated skin (pass 2: far wall, s = outward n.z = sqrt(1 - (y/r)^2), Disolve ramp)
+//   |y| < 0.35              : liquid core    (pass 3: near wall of the r = 0.35 core, n.z = cos(asin(y/0.35)) / |n|)
+// _Hose2DShadow = 1 (set per renderer by the shadow child) draws only the skin silhouette in _ShadowColor, moved by
+// -_ShadowRange in object y (pass 1). Edges are anti-aliased with fwidth, so the ribbon blends like a sprite.
+Shader "FlowLegend/Hose2D"
+{
+    Properties
+    {
+        _MainTex ("Texture", 2D) = "white" {}
+        _DisolveTexture ("Disolve", 2D) = "white" {}
+        _Color1 ("Color 1", Color) = (0,0.46,0,1)
+        _Color2 ("Color 2", Color) = (0.26,1,0,1)
+        _ColorLerp ("Color Lerp", Float) = 1
+        _TintColor ("Tint", Color) = (1,1,1,1)
+        _ShadingValue ("Shading Value", Float) = 0
+        _OutlineColor ("Outline Color", Color) = (0,0,0,1)
+        _OutlineRange ("Outline Range", Float) = 0.1
+        _ShadowColor ("Shadow Color", Color) = (0,0,0,1)
+        _ShadowRange ("Shadow Range", Float) = 0.5
+        _ShadowRangeZ ("Shadow Range Z", Float) = 6
+        _EmptyColor ("Empty Color", Color) = (0.16,0.3,0.69,1)
+        _WaterColor ("Water Color", Color) = (0.2,0.8,1,1)
+        _WaterBorderColor ("Water Border Color", Color) = (0.1,0.5,1,1)
+        _WaveColor ("Wave Color", Color) = (1,1,1,1)
+        _WaterStart ("Water Start", Float) = 0
+        _WaterEnd ("Water End", Float) = 0
+        _VisiblePart ("Visible Part", Float) = 1
+        _StepsCount ("Steps Count", Int) = 2
+        _ShouldUseMultipleColors ("Multiple Colors", Int) = 0
+        _IsFilling ("Is Filling", Int) = 0
+        _IsEmptying ("Is Emptying", Int) = 0
+        _CoreRadius ("Core Radius", Float) = 0.35
+        _Hose2DShadow ("Shadow Mode (per renderer)", Float) = 0
+    }
+    SubShader
+    {
+        Tags { "Queue" = "Transparent" "RenderType" = "Transparent" "IgnoreProjector" = "True" "PreviewType" = "Plane" "CanUseSpriteAtlas" = "False" }
+        Cull Off
+        ZWrite Off
+        Lighting Off
+        Blend SrcAlpha OneMinusSrcAlpha
+        Pass
+        {
+            CGPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma target 3.0
+            #include "UnityCG.cginc"
+
+            sampler2D _DisolveTexture;
+            half4 _TintColor; float _ShadingValue; float _ColorLerp; half4 _Color1; half4 _Color2;
+            float _OutlineRange; half4 _OutlineColor;
+            float _ShadowRange; half4 _ShadowColor;
+            float _VisiblePart;
+            float _WaterEnd; float _WaterStart; half4 _WaterColor; half4 _WaterBorderColor; half4 _EmptyColor; half4 _WaveColor;
+            int _ShouldUseMultipleColors; int _IsFilling; int _IsEmptying; float4 _WaterColors[6];
+            float _CoreRadius; float _Hose2DShadow;
+
+            struct appdata { float4 vertex : POSITION; float2 uv : TEXCOORD0; float2 rh : TEXCOORD1; };
+            struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float2 rh : TEXCOORD1; float sz : TEXCOORD2; };
+
+            v2f vert (appdata v)
+            {
+                v2f o;
+                float4 p = v.vertex;
+                // TubeShader pass 1: p.y - _ShadowRange in object space (z + _ShadowRangeZ is replaced by sorting order)
+                if (_Hose2DShadow > 0.5) p.y -= _ShadowRange;
+                o.pos = UnityObjectToClipPos(p);
+                o.uv = v.uv;
+                o.rh = v.rh;
+                // TubeShader pass 2: s = (ObjectToWorld * outward n).z, not normalized -> carries the object z scale
+                o.sz = unity_ObjectToWorld._m22;
+                return o;
+            }
+
+            // smooth coverage of |y| < edge, one pixel wide
+            float Inside(float ay, float edge, float aa) { return saturate((edge - ay) / aa + 0.5); }
+
+            half4 frag (v2f i) : SV_Target
+            {
+                float r = max(i.rh.x, 1e-4);
+                float H = i.rh.y;
+                float y = (i.uv.y * 2.0 - 1.0) * H;
+                float ay = abs(y);
+                float aa = max(fwidth(y), 1e-5);
+
+                if (_Hose2DShadow > 0.5)
+                {
+                    float sa = Inside(ay, r, aa);
+                    clip(sa - 0.001);
+                    return half4(_ShadowColor.rgb, sa * _ShadowColor.a);
+                }
+
+                float outA = Inside(ay, r + _OutlineRange, aa);
+                clip(outA - 0.001);
+
+                // ---- skin (TubeShader pass 2) ----
+                float w = saturate(ay / r);
+                float s = sqrt(saturate(1.0 - w * w)) * i.sz;
+                s = max(s, _ShadingValue);
+                float3 d = saturate(_ColorLerp.xxx - tex2D(_DisolveTexture, s.xx).xyz);
+                float3 skin = (d * (_Color2.xyz - _Color1.xyz) + _Color1.xyz) * _TintColor.xyz;
+
+                // ---- liquid core (TubeShader pass 3) ----
+                float wc = clamp(y / _CoreRadius, -1.0, 1.0);
+                // template uv.x = angle / 2PI around the core; front wall angle = asin(y / 0.35) (period-equivalent)
+                float ux = asin(wc) * 0.159154937;
+                // inward normal (+-0.25, -sin, cos) normalized: z = cos / sqrt(1.0625)
+                float nz = sqrt(saturate(1.0 - wc * wc)) * 0.970142484;
+                float t = i.uv.x;   // == TubeShader's y = (uv.y - 1) / _VisiblePart + 1
+                float edge = 0.00700000022 / max(_VisiblePart, 1e-4);
+                if (_IsFilling == 0 && _IsEmptying == 0) edge = 0.0;
+                float wv = sin((ux * 3.14159989 + t) * 4.0) * 0.00999999978;
+                float we = wv + _WaterEnd; float ws = wv + _WaterStart;
+                bool inside = (t < we) && (ws < t);
+                bool waveEnd = ((we - edge) < t) && (t < we);
+                bool waveStart = (ws < t) && (t < ws + edge);
+                float3 core;
+                if (waveEnd || waveStart) core = _WaveColor.xyz;
+                else if (inside)
+                {
+                    if (_ShouldUseMultipleColors != 0)
+                    {
+                        float3 q = t.xxx * float3(12.5, 75.0, 2.08333349);
+                        float2 k = (q.y >= -q.y) ? float2(6.0, 0.166666672) : float2(-6.0, -0.166666672);
+                        float fi = frac(k.y * q.x) * k.x;
+                        int idx = (int)fi;
+                        float fr = q.x - floor(q.z) * 6.0 - trunc(fi);
+                        float3 cc = (idx == 5) ? lerp(_WaterColors[idx].xyz, _WaterColors[0].xyz, fr)
+                                               : lerp(_WaterColors[idx].xyz, _WaterColors[idx + 1].xyz, fr);
+                        core = (nz * nz) * (cc * 1.10000002 - _WaterBorderColor.xyz) + _WaterBorderColor.xyz;
+                    }
+                    else
+                    {
+                        float nz3 = nz * nz * nz;
+                        core = nz3 * (_WaterColor.xyz - _WaterBorderColor.xyz) + _WaterBorderColor.xyz;
+                    }
+                }
+                else core = (nz * 0.699999988 + 0.300000012) * _EmptyColor.xyz;
+
+                // depth order of the 3D tube seen from the camera: outline < skin < core
+                float3 c = lerp(_OutlineColor.xyz, skin, Inside(ay, r, aa));
+                c = lerp(c, core, Inside(ay, _CoreRadius, aa));
+                return half4(c, outA);
+            }
+            ENDCG
+        }
+    }
+    Fallback Off
+}
