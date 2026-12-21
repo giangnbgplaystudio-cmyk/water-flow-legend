@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc1d927c2a0b41e4b30f620b5a1f3249, type: 3}
+  m_Name: PRElement_tank_liquid_paint_3out
+  m_EditorClassIdentifier: Assembly-CSharp::FlowLegend.PlumberRush.PRElementDefinition
+  id: tank_liquid_paint_3out
+  displayName: "B\xECnh s\u01A1n 3 c\u1EEDa ra"
+  category: 2
+  rules: 1
+  fromLevel: 0
+  states:
+  - default
+  prefab2D: {fileID: 3073626125642011874, guid: 6a1abc15c87e4bb48ac5bb045728e541, type: 3}
+  icon: {fileID: 21300000, guid: e256a2936bd01004cbc635ad5f545637, type: 3}
+  notes: 
+  rotations: 
+  perLiquid: 1
+  liquids:
+  - paint

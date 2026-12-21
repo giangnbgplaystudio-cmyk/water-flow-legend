@@ -16,6 +16,9 @@ namespace FlowLegend.LevelDesign.EditorTools
     /// The FLLevelData asset is the only source of truth: every edit goes through Mutate (Undo on the asset), then the
     /// view is resynced from the data. Nothing of the level is ever saved into LevelEditor.unity.
     /// </summary>
+    /// <summary>B9 state of one tầng (chip icon): Unknown = not checked yet.</summary>
+    public enum FLSegState { Unknown, Ok, Warn, Error }
+
     [InitializeOnLoad]
     public static class FLLevelEditSession
     {
@@ -90,6 +93,9 @@ namespace FlowLegend.LevelDesign.EditorTools
             SceneView.duringSceneGui += OnSceneGUI;
             UnityEditor.Selection.selectionChanged += OnUnitySelectionChanged;
             AssemblyReloadEvents.beforeAssemblyReload += SaveSelectionState;
+            // B8 auto-save: quitting Unity, and pressing Unity's own Play button (the Chơi thử path saves by itself)
+            EditorApplication.quitting += () => SaveIfDirty();
+            EditorApplication.playModeStateChanged += s => { if (s == PlayModeStateChange.ExitingEditMode) SaveIfDirty(); };
             // Not EditorApplication.delayCall: it is one multicast delegate, so an exception in any other package's
             // delayCall handler skips ours and the view stayed empty after a recompile. Retried from OnUpdate instead.
             _restorePending = true;
@@ -116,8 +122,20 @@ namespace FlowLegend.LevelDesign.EditorTools
             }
             else if (!Root) new GameObject(RootName);
             bool sameLevel = Level == level;
+            // B8: switching level saves the previous one (+ the level list: GD never loses work by switching)
+            if (!sameLevel && Level) SaveIfDirty();
+            int prevSeg = SegmentIndex;
+            bool prevFresh = ReportFresh && LastReport != null;
             Level = level;
             SegmentIndex = level.segments.Count == 0 ? -1 : Mathf.Clamp(segIndex, 0, level.segments.Count - 1);
+            if (!sameLevel) InvalidateSegmentStates();
+            else if (prevSeg != SegmentIndex && prevSeg >= 0)
+            {
+                // B9: the tầng we leave keeps its chip state only if its report matched the data; otherwise re-check it
+                if (prevFresh) _segStates[prevSeg] = StateOf(LastReport);
+                else { _segStates.Remove(prevSeg); QueueSegmentState(prevSeg); }
+                SegmentStatesChanged?.Invoke();
+            }
             if (!sameLevel || Segment == null) _selection.Clear();
             else _selection.RemoveAll(u => Segment.Find(u) == null);
             PersistSession();
@@ -142,6 +160,7 @@ namespace FlowLegend.LevelDesign.EditorTools
 
         public static void Close()
         {
+            SaveIfDirty();   // B8
             ClearView();
             Level = null; SegmentIndex = -1; _selection.Clear();
             LastReport = null; ReportFresh = false;
@@ -176,7 +195,8 @@ namespace FlowLegend.LevelDesign.EditorTools
             SessionState.SetString(KeySession, FLLevelAssetsGuid(Level) + "|" + SegmentIndex);
         }
 
-        static string FLLevelAssetsGuid(FLLevelData l) => AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(l));
+        /// <summary>Session key of a level: FLLevelStore key of a text level (else the asset GUID of a legacy .asset).</summary>
+        static string FLLevelAssetsGuid(FLLevelData l) => FLLevelAssets.LevelGuid(l);
 
         static void SaveSelectionState() => SessionState.SetString(KeySelection, string.Join("|", _selection));
 
@@ -186,7 +206,7 @@ namespace FlowLegend.LevelDesign.EditorTools
             string s = SessionState.GetString(KeySession, "");
             if (string.IsNullOrEmpty(s) || !IsEditSceneActive) return;
             var parts = s.Split('|');
-            var lvl = AssetDatabase.LoadAssetAtPath<FLLevelData>(AssetDatabase.GUIDToAssetPath(parts[0]));
+            var lvl = FLLevelAssets.FindLevel(parts[0]);
             if (!lvl) return;
             int seg = parts.Length > 1 && int.TryParse(parts[1], out int k) ? k : 0;
             Level = lvl;
@@ -418,10 +438,11 @@ namespace FlowLegend.LevelDesign.EditorTools
         {
             var seg = Segment;
             if (seg == null || action == null) return;
+            if (GuardLocked(undoName)) return;   // B7: Level mẫu
             Undo.RecordObject(Level, undoName);
             try { action(seg); }
             catch (NotImplementedException) { FLLevelEditorUtil.Notify(undoName + ": " + FLLevelEditorUtil.NotReady); }
-            catch (Exception e) { Debug.LogException(e); FLLevelEditorUtil.Notify(undoName + ": lỗi (" + e.Message + ")"); }
+            catch (Exception e) { Debug.LogException(e); FLLevelEditorUtil.Notify(undoName + ": có lỗi. " + FLGlossary.ReportToProgrammer); }
             AfterDataChanged();
         }
 
@@ -429,6 +450,8 @@ namespace FlowLegend.LevelDesign.EditorTools
         public static void MutateLevel(FLLevelData level, string undoName, Action<FLLevelData> action)
         {
             if (!level || action == null) return;
+            // B7: the open Level mẫu (GuardLocked), and a Level mẫu edited from the level manager while another level is open
+            if (GuardLocked(level, undoName)) return;
             var openSeg = Level == level ? Segment : null;
             Undo.RecordObject(level, undoName);
             try { action(level); }
@@ -444,9 +467,11 @@ namespace FlowLegend.LevelDesign.EditorTools
                 SegmentIndex = idx;
                 PersistSession();
                 if (changedSeg) { _selection.Clear(); if (IsEditSceneActive) Resync(); }
-                MarkStale();
+                InvalidateSegmentStates();   // B9: indices / names may have changed
+                MarkStale(true);
                 SessionChanged?.Invoke();
             }
+            else ClearTested(level, -1);   // B10
             Changed?.Invoke();
         }
 
@@ -455,11 +480,13 @@ namespace FlowLegend.LevelDesign.EditorTools
         {
             if (Level) EditorUtility.SetDirty(Level);
             SyncIncremental();
-            MarkStale();
+            MarkStale(false);
         }
 
-        static void MarkStale()
+        /// <summary>allTang: the change may touch any tầng (level op, undo); false: only the open tầng changed.</summary>
+        static void MarkStale(bool allTang = false)
         {
+            ClearTested(Level, allTang ? -1 : SegmentIndex);   // B10
             ReportFresh = false;
             if (AutoValidate) RequestValidation(false);
             ReportChanged?.Invoke();
@@ -469,8 +496,9 @@ namespace FlowLegend.LevelDesign.EditorTools
         {
             if (!Level) return;
             if (SegmentIndex >= Level.segments.Count) SegmentIndex = Level.segments.Count - 1;
+            InvalidateSegmentStates();   // B9: an undo may touch any tầng
             if (IsEditSceneActive) Resync();
-            MarkStale();
+            MarkStale(true);
             SessionChanged?.Invoke();
         }
 
@@ -502,6 +530,7 @@ namespace FlowLegend.LevelDesign.EditorTools
                 try { Resync(); RequestValidation(true); }
                 catch (Exception e) { FLLevelEditorUtil.LogOnce(e); }
             }
+            if (!Interacting && !EditorApplication.isPlayingOrWillChangePlaymode && !EditorApplication.isCompiling) TickSegmentStates();   // B9
             if (_validateAt < 0 || Interacting || EditorApplication.isPlayingOrWillChangePlaymode) return;
             if (EditorApplication.timeSinceStartup < _validateAt) return;
             _validateAt = -1;
@@ -519,6 +548,15 @@ namespace FlowLegend.LevelDesign.EditorTools
             catch (NotImplementedException) { LastReport = null; ValidationStatus = "Kiểm tra: " + FLLevelEditorUtil.NotReady; }
             catch (Exception e) { LastReport = null; ValidationStatus = "Lỗi khi kiểm tra: " + e.Message; Debug.LogException(e); }
             ReportFresh = true;
+            if (LastReport != null && Level && SegmentIndex >= 0)   // B9
+            {
+                if (_segStatesLevel != Level) { _segStates.Clear(); _segStateQueue.Clear(); _segStatesLevel = Level; }
+                var st = StateOf(LastReport);
+                bool changed = !_segStates.TryGetValue(SegmentIndex, out var old) || old != st;
+                _segStates[SegmentIndex] = st;
+                _segStateQueue.Remove(SegmentIndex);
+                if (changed) SegmentStatesChanged?.Invoke();
+            }
             ReportChanged?.Invoke();
             SceneView.RepaintAll();
         }
@@ -531,6 +569,232 @@ namespace FlowLegend.LevelDesign.EditorTools
             foreach (var m in LastReport.messages)
                 if (m.pieceUid == uid && (int)m.severity > s) s = (int)m.severity;
             return s;
+        }
+
+        // ================================================================== UX redesign state (B7-B10)
+        // Owner: S6. Signatures frozen (CONTRACT.md); members marked "additive" are S6 additions.
+
+        // ---------------- B7 template lock
+        const string KeyUnlocked = "FL_LE_Unlocked";   // SessionState: level guids unlocked for this editor session, '|' joined
+        static double _lockNoticeAt = -10;
+
+        /// <summary>Template ("Level mẫu"): FLLevelData.isTemplate (the migration sets it on the exported Level_001_Original),
+        /// or the legacy Level_001_Original.asset by path.</summary>
+        public static bool IsTemplate(FLLevelData level) =>
+            level && (level.isTemplate || AssetDatabase.GetAssetPath(level) == FL2DLevelBuilder.Level1Path);
+
+        /// <summary>True while the open level is a template that was not unlocked in this editor session.</summary>
+        public static bool IsLocked => IsLockedLevel(Level);
+
+        /// <summary>Additive: any level (level manager rows). True for a template not unlocked in this editor session.</summary>
+        public static bool IsLockedLevel(FLLevelData level) => level && IsTemplate(level) && !IsUnlocked(level);
+
+        static bool IsUnlocked(FLLevelData level)
+        {
+            string g = FLLevelAssetsGuid(level);
+            return !string.IsNullOrEmpty(g) && Array.IndexOf(SessionState.GetString(KeyUnlocked, "").Split('|'), g) >= 0;
+        }
+
+        /// <summary>"Vẫn mở khoá để sửa": unlocks the open level until the editor restarts (session only, not saved).</summary>
+        public static void Unlock() => Unlock(Level);
+
+        /// <summary>Additive: unlock a given level for this editor session.</summary>
+        public static void Unlock(FLLevelData level)
+        {
+            if (!level || !IsLockedLevel(level)) return;
+            string cur = SessionState.GetString(KeyUnlocked, "");
+            string g = FLLevelAssetsGuid(level);
+            SessionState.SetString(KeyUnlocked, string.IsNullOrEmpty(cur) ? g : cur + "|" + g);
+            SessionChanged?.Invoke();
+            SceneView.RepaintAll();
+        }
+
+        /// <summary>Guard for every editing entry point: true (and a notice) when the open level is locked, so the caller returns.
+        /// Called at the top of Mutate / MutateLevel; the tool's direct-Undo paths (CommitMove, hose handles, nudges) call it
+        /// too (S5a). The notice is a toast with the "Tạo bản sao để sửa" button (at most one per second).</summary>
+        public static bool GuardLocked(string what = null) => GuardLocked(Level, what);
+
+        /// <summary>Additive: guard for a given level (MutateLevel on a level that is not the open one).</summary>
+        public static bool GuardLocked(FLLevelData level, string what)
+        {
+            if (!IsLockedLevel(level)) return false;
+            double now = EditorApplication.timeSinceStartup;
+            if (now - _lockNoticeAt > 1.0)
+            {
+                _lockNoticeAt = now;
+                if (FLLevelEditorUtil.ToastHosted)
+                    FLLevelEditorUtil.Toast(FLGlossary.LockedShort + ": không sửa được.", FLGlossary.MakeCopy, () => MakeEditableCopy(level));
+                else FLLevelEditorUtil.Notify(FLGlossary.LockedHint);
+            }
+            return true;
+        }
+
+        /// <summary>Additive: "Tạo bản sao để sửa". Saves, duplicates the level (the copy is not a template, inserted after
+        /// it in the level list), opens the copy at the same tầng and toasts. Returns the copy (null if it failed).</summary>
+        public static FLLevelData MakeEditableCopy(FLLevelData level = null)
+        {
+            level = level ? level : Level;
+            if (!level) return null;
+            SaveIfDirty();
+            var list = FLLevelEditorUtil.LoadList(true);
+            var copy = FLLevelEditorUtil.Try(() => FLLevelAssets.DuplicateLevel(list, level), FLGlossary.MakeCopy, null);
+            if (!copy) return null;
+            int seg = Level == level ? Mathf.Max(0, SegmentIndex) : 0;
+            if (Level == level || Level == null) FLLevelEditorWindow.OpenLevel(copy, seg, true);
+            FLLevelEditorUtil.Toast("Đã tạo bản sao: " + FLFriendlyNames.Level(copy));
+            return copy;
+        }
+
+        /// <summary>Additive: sets / clears the Level mẫu flag (level manager). Bypasses the lock on purpose (it is how a
+        /// programmer turns a template back into a normal level); Level_001_Original stays a template by path anyway.</summary>
+        public static void SetTemplate(FLLevelData level, bool on)
+        {
+            if (!level || level.isTemplate == on) return;
+            Undo.RecordObject(level, on ? "Đặt làm level mẫu" : "Bỏ level mẫu");
+            level.isTemplate = on;
+            EditorUtility.SetDirty(level);
+            SessionChanged?.Invoke();
+            SceneView.RepaintAll();
+        }
+
+        // ---------------- B8 dirty / save
+        /// <summary>True when the open level's text differs from its file, or the level order differs from the file numbers
+        /// (FLLevelStore). A legacy .asset level: Unity's dirty flag.</summary>
+        public static bool IsDirty
+        {
+            get
+            {
+                if (Level && !FLLevelStore.Owns(Level)) return EditorUtility.IsDirty(Level);
+                return (Level && FLLevelStore.IsDirty(Level)) || FLLevelStore.IsListDirty;
+            }
+        }
+
+        /// <summary>Saves the open level and the level order: Assets/Resources/Levels/Level_{n}.txt (FLLevelStore.SaveAll, which
+        /// writes only files whose text changed). Also invalidates the tầng state cache (B9: re-check after save).</summary>
+        public static void Save()
+        {
+            if (Level && !FLLevelStore.Owns(Level)) AssetDatabase.SaveAssetIfDirty(Level);
+            else FLLevelStore.SaveAll();
+            InvalidateSegmentStates();
+            SessionChanged?.Invoke();
+        }
+
+        /// <summary>Additive (B8 auto-save): Save() only when something is unsaved. Called on level switch, Close, Unity quit,
+        /// entering Play, and by the window on close (S1: call it from FLLevelEditorWindow.OnDisable). True if it saved.</summary>
+        public static bool SaveIfDirty()
+        {
+            if (!IsDirty) return false;
+            try { Save(); }
+            catch (Exception e) { Debug.LogException(e); return false; }
+            return true;
+        }
+
+        // ---------------- B9 per-tầng state cache
+        static readonly Dictionary<int, FLSegState> _segStates = new Dictionary<int, FLSegState>();
+        static readonly List<int> _segStateQueue = new List<int>();
+        static FLLevelData _segStatesLevel;
+
+        /// <summary>Raised when a tầng state arrives (lazy check, or the open tầng's report) or the cache is cleared
+        /// (repaint the tầng chips).</summary>
+        public static event Action SegmentStatesChanged;
+
+        public static FLSegState StateOf(FLValidationReport r) =>
+            r == null ? FLSegState.Unknown : r.HasErrors ? FLSegState.Error : r.Count(FLSeverity.Warning) > 0 ? FLSegState.Warn : FLSegState.Ok;
+
+        /// <summary>State of tầng <paramref name="index"/> of the open level: the open tầng from LastReport, others from a cache
+        /// filled lazily (one validation per editor tick, all tầng queued when the level opens / after a save). Unknown until known.</summary>
+        public static FLSegState SegmentState(int index)
+        {
+            if (!Level || index < 0 || index >= Level.segments.Count) return FLSegState.Unknown;
+            if (_segStatesLevel != Level) { _segStates.Clear(); _segStateQueue.Clear(); _segStatesLevel = Level; QueueAllSegmentStates(); }
+            if (index == SegmentIndex && LastReport != null) return StateOf(LastReport);
+            if (_segStates.TryGetValue(index, out var st)) return st;
+            QueueSegmentState(index);
+            return FLSegState.Unknown;
+        }
+
+        public static void InvalidateSegmentStates()
+        {
+            _segStates.Clear(); _segStateQueue.Clear();
+            _segStatesLevel = Level;
+            QueueAllSegmentStates();
+            SegmentStatesChanged?.Invoke();
+        }
+
+        static void QueueSegmentState(int index)
+        {
+            if (index != SegmentIndex && !_segStateQueue.Contains(index)) _segStateQueue.Add(index);
+        }
+
+        static void QueueAllSegmentStates()
+        {
+            if (!Level) return;
+            for (int i = 0; i < Level.segments.Count; i++) QueueSegmentState(i);
+        }
+
+        static void TickSegmentStates()
+        {
+            if (_segStateQueue.Count == 0 || !Level || _segStatesLevel != Level) return;
+            int i = _segStateQueue[0];
+            _segStateQueue.RemoveAt(0);
+            if (i < 0 || i >= Level.segments.Count || i == SegmentIndex || _segStates.ContainsKey(i)) return;
+            try { _segStates[i] = StateOf(FLLevelValidator.ValidateSegment(Level, i, new FLValidationOptions())); }
+            catch (Exception e) { FLLevelEditorUtil.LogOnce(e); _segStates[i] = FLSegState.Unknown; }
+            SegmentStatesChanged?.Invoke();
+        }
+
+        // ---------------- B10 tested since last change
+        // SessionState "<levelGuid>|<i>|<j>..." = tầng of that level played with Chơi thử and not changed since (survives the
+        // Play domain reload). A whole-level test marks every tầng; a change of one tầng clears only that tầng.
+        const string KeyTested = "FL_LE_Tested";
+
+        /// <summary>True when the open tầng was played with Chơi thử (alone or with the whole level) and not changed since.</summary>
+        public static bool TestedSinceChange => IsTested(SegmentIndex);
+
+        /// <summary>Additive: same for any tầng of the open level (tầng chips).</summary>
+        public static bool IsTested(int segIndex)
+        {
+            if (!Level || segIndex < 0) return false;
+            var set = ReadTested(Level, out bool same);
+            return same && set.Contains(segIndex);
+        }
+
+        /// <summary>Called by FLLevelTestRunner when Play starts. segIndex -1 = the whole level.</summary>
+        public static void MarkTested(FLLevelData level, int segIndex)
+        {
+            if (!level) return;
+            var set = ReadTested(level, out bool same);
+            if (!same) set.Clear();
+            if (segIndex < 0) for (int i = 0; i < level.segments.Count; i++) set.Add(i);
+            else set.Add(segIndex);
+            WriteTested(level, set);
+        }
+
+        /// <summary>segIndex -1 = every tầng of the level.</summary>
+        static void ClearTested(FLLevelData level, int segIndex)
+        {
+            if (!level) return;
+            var set = ReadTested(level, out bool same);
+            if (!same || set.Count == 0) return;
+            if (segIndex < 0) set.Clear(); else set.Remove(segIndex);
+            WriteTested(level, set);
+        }
+
+        static HashSet<int> ReadTested(FLLevelData level, out bool sameLevel)
+        {
+            var set = new HashSet<int>();
+            var parts = SessionState.GetString(KeyTested, "").Split('|');
+            sameLevel = parts.Length > 0 && parts[0] == FLLevelAssetsGuid(level);
+            if (!sameLevel) return set;
+            for (int k = 1; k < parts.Length; k++) if (int.TryParse(parts[k], out int i)) set.Add(i);
+            return set;
+        }
+
+        static void WriteTested(FLLevelData level, HashSet<int> set)
+        {
+            if (set.Count == 0) { SessionState.EraseString(KeyTested); return; }
+            var l = new List<int>(set); l.Sort();
+            SessionState.SetString(KeyTested, FLLevelAssetsGuid(level) + "|" + string.Join("|", l));
         }
 
         // ------------------------------------------------------------------ scene GUI (drag & drop, gizmos)

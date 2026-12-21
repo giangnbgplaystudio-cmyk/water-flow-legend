@@ -188,5 +188,231 @@ namespace FlowLegend.LevelDesign.EditorTools
             foreach (var p in seg.pieces)
                 if (p?.piece && (p.piece.id == "GirlTransform" || p.piece.id == "GirlSpawnPoint")) p.position += delta;
         }
+
+        // ================================================================== UX redesign backend (B3-B6), frozen in S0
+        // Owner after S0: S6. Signatures are frozen (CONTRACT.md); bodies may be improved. All are pure data ops:
+        // the caller wraps them in FLLevelEditSession.Mutate (one Undo step).
+
+        /// <summary>B3. Ports of the piece that are not joined to anything (FLLevelGeometry.PreviewLinks) and that carry a
+        /// connector node (so SetFinal accepts them). These are the candidate "đầu ra" of an ống đích. Empty if none.</summary>
+        public static List<int> FindOutletPorts(FLSegmentData seg, string uid)
+        {
+            var res = new List<int>();
+            var p = seg?.Find(uid);
+            if (p == null || !p.piece || p.piece.ports == null) return res;
+            var linked = new HashSet<int>();
+            foreach (var l in FLLevelGeometry.PreviewLinks(seg))
+            {
+                if (l.aUid == uid) linked.Add(l.aPort);
+                if (l.bUid == uid) linked.Add(l.bPort);
+            }
+            for (int k = 0; k < p.piece.ports.Count; k++)
+            {
+                var d = p.piece.ports[k];
+                if (linked.Contains(k) || d.isHoseFixed || d.isHoseFree) continue;
+                if (d.couplerConnectorNode < 0 && d.jointConnectorNode < 0) continue;
+                res.Add(k);
+            }
+            return res;
+        }
+
+        /// <summary>B3. SetFinal on the only outlet (FindOutletPorts) and, if <paramref name="placeShower"/>, PlaceShowerUnder it.
+        /// Returns the chosen port, or -1 when there is no outlet or several (the caller then asks with a worded menu and calls
+        /// SetFinal + PlaceShowerUnder itself).</summary>
+        public static int SetFinalAuto(FLSegmentData seg, string uid, FLPieceLibrary lib, bool placeShower)
+        {
+            var p = seg?.Find(uid);
+            if (p == null || !p.piece || p.piece.IsHose || !p.piece.HasPipe) return -1;   // E012: ống đích must be a rigid pipe
+            var outs = FindOutletPorts(seg, uid);
+            if (outs.Count != 1) return -1;
+            int port = outs[0];
+            SetFinal(seg, uid, port);
+            if (placeShower) PlaceShowerUnder(seg, uid, port, lib);
+            return port;
+        }
+
+        /// <summary>B4. "Bắt dính lại": end-to-end snap of the piece at its current position (no grid). True if it moved
+        /// (position and, for hoses, rotation applied).</summary>
+        public static bool ResnapPiece(FLSegmentData seg, string uid)
+        {
+            var p = seg?.Find(uid);
+            if (p == null || !p.piece) return false;
+            var pos = FLLevelGeometry.Snap(seg, p, p.position, 0f, new List<string> { uid }, out var info);
+            if (!info.snapped) return false;
+            bool moved = (pos - p.position).sqrMagnitude > 1e-10f;
+            p.position = pos;
+            if (p.piece.IsHose && info.rotationSteps >= 0 && info.rotationSteps != FLLevelGeometry.RotationSteps(p.rotation))
+            {
+                p.rotation = FLLevelGeometry.FromSteps(info.rotationSteps);
+                moved = true;
+            }
+            return moved;
+        }
+
+        /// <summary>B5. New uids for empty / duplicate uids (first occurrence keeps its uid, so orders and refs that point at it
+        /// stay valid), then SyncOrders. Returns the number of pieces that got a new uid.</summary>
+        public static int RepairUids(FLSegmentData seg)
+        {
+            if (seg == null) return 0;
+            int n = 0;
+            var seen = new HashSet<string>();
+            foreach (var p in seg.pieces)
+            {
+                if (p == null) continue;
+                if (!string.IsNullOrEmpty(p.uid) && seen.Add(p.uid)) continue;
+                string u;
+                do u = Guid.NewGuid().ToString("N").Substring(0, 12); while (seen.Contains(u) || seg.Find(u) != null);
+                p.uid = u;
+                seen.Add(u);
+                n++;
+            }
+            seg.pieces.RemoveAll(p => p == null);
+            SyncOrders(seg);
+            return n;
+        }
+
+        /// <summary>B6. Creates (or moves) the GirlTransform piece to the room + FLLevelGeometry.GirlFromRoom. False without a room
+        /// or without the piece definition.</summary>
+        public static bool PlaceGirlInRoom(FLSegmentData seg, FLPieceLibrary lib)
+        {
+            if (seg == null) return false;
+            FLPlacedPiece room = null, girl = null;
+            foreach (var p in seg.pieces)
+            {
+                if (!p?.piece) continue;
+                if (room == null && p.piece.category == FLPieceCategory.Room) room = p;
+                if (girl == null && p.piece.id == "GirlTransform") girl = p;
+            }
+            if (room == null) return false;
+            if (girl == null)
+            {
+                var d = lib ? lib.Get("GirlTransform") : null;
+                if (!d) return false;
+                girl = AddPiece(seg, d, Vector3.zero, 0);
+                if (girl == null) return false;
+            }
+            Vector2 g = (Vector2)room.position + FLLevelGeometry.GirlFromRoom;
+            girl.position = new Vector3(g.x, g.y, girl.position.z);
+            return true;
+        }
+
+        // ================================================================== fix-action backends (S6, additive)
+        // One pure data op per FLFixActions id of the catalog, so every "Sửa giúp" button is one Mutate:
+        //   delete_broken -> RemovePiece / DeleteBrokenPieces      repair_uids -> RepairUids       sync_orders -> SyncOrders
+        //   make_bounds   -> EnsureCameraBoundsMarkers             clear_tutorial -> ClearTutorialText
+        //   resnap        -> ResnapPiece / ResnapJoint             rename_auto -> RenameSegmentAuto (level op, MutateLevel)
+        //   place_shower  -> PlaceShowerAuto (FinalOutlet + PlaceShowerUnder)                  place_girl -> PlaceGirlInRoom
+        //   pick_final    -> SetFinalAuto (one outlet) else the tool's pick mode;  E003 dead refs -> CleanDeadRefs
+
+        /// <summary>Removes every piece whose definition is missing (E001). Returns how many were removed.</summary>
+        public static int DeleteBrokenPieces(FLSegmentData seg)
+        {
+            if (seg == null) return 0;
+            var dead = new List<string>();
+            foreach (var p in seg.pieces) if (p != null && !p.piece) dead.Add(p.uid);
+            foreach (var u in dead) RemovePiece(seg, u);
+            return dead.Count;
+        }
+
+        /// <summary>"Bỏ chữ hướng dẫn" (E003 ref_tutorial). True if there was one.</summary>
+        public static bool ClearTutorialText(FLSegmentData seg)
+        {
+            if (seg == null || string.IsNullOrEmpty(seg.tutorialTextPiece)) return false;
+            seg.tutorialTextPiece = "";
+            return true;
+        }
+
+        /// <summary>Drops references to pieces that no longer exist (ống đích, khung màn hình points, chữ hướng dẫn) and
+        /// resyncs the pipe / hose orders. Returns the number of references removed. E003 then becomes E011 / E090 with a
+        /// direct fix button.</summary>
+        public static int CleanDeadRefs(FLSegmentData seg)
+        {
+            if (seg == null) return 0;
+            int n = seg.finalConnectors.RemoveAll(f => f == null || seg.Find(f.pieceUid) == null);
+            n += seg.cameraBounds.RemoveAll(u => seg.Find(u) == null);
+            if (!string.IsNullOrEmpty(seg.tutorialTextPiece) && seg.Find(seg.tutorialTextPiece) == null) { seg.tutorialTextPiece = ""; n++; }
+            SyncOrders(seg);
+            return n;
+        }
+
+        /// <summary>Piece + port of the ống đích's đầu ra: the port that owns the final connector node, else the only free end.</summary>
+        public static bool FinalOutlet(FLSegmentData seg, out string uid, out int port)
+        {
+            uid = null; port = -1;
+            if (seg == null || seg.finalConnectors.Count == 0 || seg.finalConnectors[0] == null) return false;
+            var f = seg.finalConnectors[0];
+            var p = seg.Find(f.pieceUid);
+            if (p == null || !p.piece || p.piece.ports == null) return false;
+            uid = p.uid;
+            for (int k = 0; k < p.piece.ports.Count; k++)
+                if (p.piece.ports[k].couplerConnectorNode == f.localNode || p.piece.ports[k].jointConnectorNode == f.localNode) { port = k; return true; }
+            var outs = FindOutletPorts(seg, uid);
+            if (outs.Count == 1) { port = outs[0]; return true; }
+            return false;
+        }
+
+        /// <summary>"Đặt giúp" of W080 shower / room and I081: PlaceShowerUnder at the ống đích's đầu ra. False without an
+        /// ống đích (or with an ambiguous đầu ra).</summary>
+        public static bool PlaceShowerAuto(FLSegmentData seg, FLPieceLibrary lib)
+        {
+            if (!lib || !FinalOutlet(seg, out string uid, out int port)) return false;
+            PlaceShowerUnder(seg, uid, port, lib);
+            return true;
+        }
+
+        /// <summary>"Bắt dính lại" of a joint message (W052 / W054, W021 with the pipe as other): snaps one piece of the pair
+        /// onto the other one (only that partner is a snap target). The piece with fewer other joints moves, so a chain is
+        /// not torn apart; if it cannot, the other one. Without a partner: ResnapPiece. True if something moved.</summary>
+        public static bool ResnapJoint(FLSegmentData seg, string uid, string otherUid)
+        {
+            if (seg == null) return false;
+            if (string.IsNullOrEmpty(otherUid) || seg.Find(otherUid) == null) return ResnapPiece(seg, uid);
+            if (seg.Find(uid) == null) return ResnapPiece(seg, otherUid);
+            var links = FLLevelGeometry.PreviewLinks(seg);
+            int LinksOf(string u, string except)
+            {
+                int c = 0;
+                foreach (var l in links)
+                    if ((l.aUid == u && l.bUid != except) || (l.bUid == u && l.aUid != except)) c++;
+                return c;
+            }
+            var a = seg.Find(uid); var b = seg.Find(otherUid);
+            // a hose always moves (it hangs on the pipe end); otherwise the freer piece
+            bool aMoves = a.piece && a.piece.IsHose || !(b.piece && b.piece.IsHose) && LinksOf(uid, otherUid) <= LinksOf(otherUid, uid);
+            return aMoves ? SnapOnto(seg, uid, otherUid) || SnapOnto(seg, otherUid, uid)
+                          : SnapOnto(seg, otherUid, uid) || SnapOnto(seg, uid, otherUid);
+        }
+
+        /// <summary>Snap of piece <paramref name="uid"/> with <paramref name="targetUid"/> as the only target (grid off).</summary>
+        static bool SnapOnto(FLSegmentData seg, string uid, string targetUid)
+        {
+            var p = seg.Find(uid);
+            if (p == null || !p.piece) return false;
+            var ignore = new HashSet<string>();
+            foreach (var o in seg.pieces) if (o != null && o.uid != targetUid) ignore.Add(o.uid);
+            var pos = FLLevelGeometry.Snap(seg, p, p.position, 0f, ignore, out var info);
+            if (!info.snapped || info.targetUid != targetUid) return false;
+            bool moved = (pos - p.position).sqrMagnitude > 1e-10f;
+            p.position = pos;
+            if (p.piece.IsHose && info.rotationSteps >= 0 && info.rotationSteps != FLLevelGeometry.RotationSteps(p.rotation))
+            {
+                p.rotation = FLLevelGeometry.FromSteps(info.rotationSteps);
+                moved = true;
+            }
+            return moved;
+        }
+
+        /// <summary>"Đổi tên tự động" (W070): gives tầng <paramref name="index"/> a name no other tầng uses. Level op: wrap in
+        /// MutateLevel. Returns the new name (null if nothing to do).</summary>
+        public static string RenameSegmentAuto(FLLevelData level, int index)
+        {
+            if (!level || index < 0 || index >= level.segments.Count || level.segments[index] == null) return null;
+            var seg = level.segments[index];
+            var used = new HashSet<string>();
+            for (int i = 0; i < level.segments.Count; i++) if (i != index && level.segments[i] != null) used.Add(level.segments[i].name ?? "");
+            string b = string.IsNullOrEmpty(seg.name) ? FLGlossary.Tang + " " + (index + 1) : seg.name;   // shown in the fix toast
+            if (!used.Contains(b)) return null;
+            for (int n = 2; ; n++) { string s = b + "_" + n; if (!used.Contains(s)) { seg.name = s; return s; } }
+        }
     }
 }

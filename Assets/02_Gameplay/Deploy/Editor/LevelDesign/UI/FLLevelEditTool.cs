@@ -8,10 +8,16 @@ using Object = UnityEngine.Object;
 
 namespace FlowLegend.LevelDesign.EditorTools
 {
+    /// <summary>B13: the 3 modes of the Scene tool (mode toolbar overlay).</summary>
+    public enum FLEditMode { Select, Place, PickFinal }
+
     /// <summary>
     /// Scene view tool of the Level Editor: pick / multi-select / move (end-to-end snap, then grid), rotate 90,
     /// delete, duplicate, nudge, placing from the palette (ghost + click or drag &amp; drop), hose handles and final pick.
     /// All edits are data ops on the FLLevelData asset (FLLevelEdit / FLLevelGeometry from lane 1) through the session.
+    /// UX (S5a): hover (MouseMove, 30 Hz), right-click menu (ContextClick), double-click = frame, Alt = no snap (also when
+    /// held at mouse-down), R / G / [ ] / arrows / F only while this tool is active. The help text lives in the Scene
+    /// overlays (FLSceneOverlays: status bar, mode toolbar, legend), fed by <see cref="CurrentHint"/> / <see cref="HintChanged"/>.
     /// </summary>
     [EditorTool("FlowLegend Level Edit")]
     public class FLLevelEditTool : EditorTool
@@ -20,10 +26,14 @@ namespace FlowLegend.LevelDesign.EditorTools
         static readonly float[] GridSteps = { 1f, 0.5f, 0.25f };
         static readonly int ToolHash = "FLLevelEditTool".GetHashCode();
         const string GhostUid = "__ghost__";
+        const double HoverInterval = 1.0 / 30.0;
+
+        // white "chấm trắng" handle of the hose rest length (spec §4.8 / §4.12)
+        static Color HoseRestHandle => FLEditorColors.HoseHandle;
 
         GUIContent _icon;
         public override GUIContent toolbarIcon =>
-            _icon ??= new GUIContent("LE", "FlowLegend Level Edit: xếp mảnh (R xoay, G lưới, Alt không bắt dính)");
+            _icon ??= new GUIContent("LE", "Level Editor: xếp mảnh (bấm chọn, kéo di chuyển, R xoay, G lưới, giữ Alt: không bắt dính, chuột phải: menu)");
 
         // ---------------- settings
         public static bool GridOn { get => EditorPrefs.GetBool(PrefGridOn, true); set => EditorPrefs.SetBool(PrefGridOn, value); }
@@ -47,9 +57,10 @@ namespace FlowLegend.LevelDesign.EditorTools
         // ---------------- drag
         enum DragKind { None, Pending, Move, Rect }
         static DragKind _drag;
-        static Vector2 _downGui, _rectNow;
+        static Vector2 _downGui, _rectNow, _lastMouse;
         static Vector3 _downWorld;
         static string _primary;
+        static bool _noSnap;
         static readonly Dictionary<string, Vector3> _starts = new Dictionary<string, Vector3>();
         static Quaternion _primaryStartRot;
         /// <summary>Snap of the current drag / ghost (gizmos draw the candidate line + gap).</summary>
@@ -57,7 +68,25 @@ namespace FlowLegend.LevelDesign.EditorTools
         public static string LastSnapMovingUid;
         public static bool IsDragging => _drag == DragKind.Move;
 
+        // ---------------- hover
+        static double _lastHoverTime;
+
         // =================================================================== activation
+
+        [InitializeOnLoadMethod]
+        static void InitHooks()
+        {
+            FLLevelEditSession.SelectionChanged += RaiseHintChanged;
+            FLLevelEditSession.ReportChanged += RaiseHintChanged;
+            FLLevelEditSession.SessionChanged += OnSessionChanged;
+            ToolManager.activeToolChanged += RaiseHintChanged;
+        }
+
+        static void OnSessionChanged()
+        {
+            if (HoverUid != null && FLLevelEditSession.PieceOf(HoverUid) == null) HoverUid = null;
+            RaiseHintChanged();
+        }
 
         public static void Activate()
         {
@@ -70,23 +99,28 @@ namespace FlowLegend.LevelDesign.EditorTools
             PickingFinal = false;
             _drag = DragKind.None;
             FLLevelEditSession.Interacting = false;
+            SetHover(null);
         }
 
         public static void BeginPlacing(FLPieceDefinition def)
         {
-            if (!FLLevelEditSession.IsOpen) { FLLevelEditorUtil.Notify("Mở một đoạn trong Level Editor trước."); return; }
+            if (!FLLevelEditSession.IsOpen) { FLLevelEditorUtil.Notify("Mở một tầng trong cửa sổ Level Editor trước."); return; }
+            if (FLLevelEditSession.GuardLocked()) return;
             CancelPlacing();
             PickingFinal = false;
             Placing = def;
             _placingSteps = 0;
+            RememberRecent(def);
             Activate();
             var sv = SceneView.lastActiveSceneView;
             if (sv) sv.Focus();
             SceneView.RepaintAll();
+            RaiseHintChanged();
         }
 
         public static void CancelPlacing()
         {
+            bool was = Placing;
             Placing = null;
             _ghostPiece = null;
             if (_ghostView) Object.DestroyImmediate(_ghostView);
@@ -94,36 +128,197 @@ namespace FlowLegend.LevelDesign.EditorTools
             _ghostVisible = false;
             LastSnapMovingUid = null;
             SceneView.RepaintAll();
+            if (was) RaiseHintChanged();
         }
 
         public static void BeginPickFinal()
         {
             if (!FLLevelEditSession.IsOpen) return;
+            if (FLLevelEditSession.GuardLocked()) return;
             CancelPlacing();
             PickingFinal = true;
             Activate();
-            FLLevelEditorUtil.Notify("Bấm vào ống sẽ là ống đích (Esc để huỷ).");
+            FLLevelEditorUtil.Notify("Bấm vào một ống cứng: ống đó sẽ là ống đích (Esc: thôi).");
+            RaiseHintChanged();
+        }
+
+        /// <summary>Mode "Chọn &amp; kéo" (mode toolbar, S5a addition): stops placing / picking and activates the tool.</summary>
+        public static void SetSelectMode()
+        {
+            bool changed = Placing || PickingFinal;
+            CancelPlacing();
+            PickingFinal = false;
+            Activate();
+            if (changed) RaiseHintChanged();
+            SceneView.RepaintAll();
+        }
+
+        // =================================================================== B13 (frozen in S0, owner S5a): API for the overlays
+
+        /// <summary>Exactly 3 modes (mode toolbar overlay): Chọn & kéo, Đặt mảnh, Chọn ống đích.</summary>
+        public static FLEditMode Mode => Placing ? FLEditMode.Place : PickingFinal ? FLEditMode.PickFinal : FLEditMode.Select;
+
+        /// <summary>Uid of the piece under the mouse (null = none). Set from MouseMove (throttled 30 Hz) via SetHover.</summary>
+        public static string HoverUid { get; private set; }
+
+        /// <summary>Raised when Mode, hover, selection-dependent hint or drag snap changes (status bar overlay repaints).</summary>
+        public static event Action HintChanged;
+
+        static void RaiseHintChanged()
+        {
+            try { HintChanged?.Invoke(); }
+            catch (Exception e) { FLLevelEditorUtil.LogOnce(e); }
+        }
+
+        /// <summary>Called from MouseMove with PickUid(mouse, true) (backdrops included so the lock hint can show).</summary>
+        public static void SetHover(string uid)
+        {
+            if (HoverUid == uid) return;
+            HoverUid = uid;
+            RaiseHintChanged();
+            SceneView.RepaintAll();
+        }
+
+        static readonly List<FLPieceDefinition> _recent = new List<FLPieceDefinition>();
+        /// <summary>Last 5 placed definitions, newest first ("Đặt mảnh ▾" in the mode toolbar).</summary>
+        public static IReadOnlyList<FLPieceDefinition> RecentPieces { get { _recent.RemoveAll(d => !d); return _recent; } }
+
+        static void RememberRecent(FLPieceDefinition def)
+        {
+            if (!def) return;
+            _recent.Remove(def);
+            _recent.Insert(0, def);
+            while (_recent.Count > 5) _recent.RemoveAt(_recent.Count - 1);
+        }
+
+        /// <summary>True while a drag holds Alt (no snap): the status bar says so.</summary>
+        public static bool NoSnapHeld => _drag == DragKind.Move && _noSnap;
+
+        /// <summary>Status bar text for the current state (UX spec §4.12 table). Computed on read.</summary>
+        public static string CurrentHint
+        {
+            get
+            {
+                if (!FLLevelEditSession.IsOpen) return "Chưa mở tầng nào. Mở cửa sổ Level Editor (Ctrl+Alt+L).";
+                var seg = FLLevelEditSession.Segment;
+                if (FLLevelEditSession.IsLocked) return FLGlossary.LockedHint;
+                if (!IsActiveTool)
+                    return "Công cụ Level Editor đang tắt: bấm chuột, R, G, mũi tên đang là của Unity. Bấm [Bật] hoặc \"Chọn & kéo\" để dùng lại.";
+                if (Placing)
+                    return $"ĐANG ĐẶT {FLGlossary.PieceName(Placing)} · bấm: đặt · R: xoay · giữ Shift: đặt nhiều · Esc / chuột phải: thôi";
+                if (PickingFinal) return "CHỌN ỐNG ĐÍCH · bấm vào một ống cứng · Esc: thôi";
+                if (_drag == DragKind.Move)
+                {
+                    var prim = seg.Find(_primary);
+                    bool hose = prim != null && prim.piece && prim.piece.IsHose;
+                    if (_noSnap) return "Thả để đặt · không bắt dính (đang giữ Alt) · thả Alt để bắt dính lại";
+                    if (LastSnap.snapped)
+                    {
+                        string t = FLFriendlyNames.PieceEnd(seg, LastSnap.targetUid, LastSnap.targetPort);
+                        if (hose) return $"Thả để đặt · gốc sẽ gắn vào {t}";
+                        return $"Thả để đặt · sẽ nối với {t} khe {LastSnap.gap:0.00} · giữ Alt: không bắt dính";
+                    }
+                    if (hose) return "Thả để đặt · ✕ gốc chưa chạm đầu ống nào";
+                    return GridOn ? $"Thả để đặt · bắt theo lưới {GridStepValue:0.##}" : "Thả để đặt · lưới đang tắt";
+                }
+                var sel = FLLevelEditSession.Selection;
+                if (sel.Count == 1)
+                {
+                    var p = seg.Find(sel[0]);
+                    if (p != null && p.piece && p.piece.IsHose) return "Kéo chấm trắng: độ dài lúc thả · kéo vòng xanh ngọc: tầm kéo";
+                    return $"{FLFriendlyNames.Piece(p)} · R xoay · Ctrl+D nhân bản · Del xoá · mũi tên dịch (Shift ×5) · bấm đúp: tới mảnh";
+                }
+                if (sel.Count > 1) return $"{FLFriendlyNames.Count(seg, sel)} · R xoay cả nhóm · Ctrl+D nhân bản · Del xoá";
+                var hover = HoverUid != null ? seg.Find(HoverUid) : null;
+                if (hover != null)
+                {
+                    if (hover.piece && IsBackdrop(hover.piece.category) && !PickBackdrop)
+                        return $"{FLFriendlyNames.Piece(hover)} đang khoá. Bấm [mở] ở thanh dưới để chọn được.";
+                    return $"{FLFriendlyNames.Piece(hover)} : bấm để chọn · kéo để di chuyển (tự bắt dính)";
+                }
+                return "Bấm mảnh để chọn · kéo chỗ trống để chọn nhiều · chuột phải vào mảnh: menu";
+            }
+        }
+
+        /// <summary>Other slices add items to the right-click menu here (args: menu, piece uid or null for empty space).</summary>
+        public static event Action<GenericMenu, string> ContextMenuBuilding;
+
+        /// <summary>Right-click menu of a piece (uid) or of empty space (null), shown on EventType.ContextClick when not
+        /// placing / picking.</summary>
+        public static GenericMenu BuildContextMenu(string uid)
+        {
+            var menu = new GenericMenu();
+            var seg = FLLevelEditSession.Segment;
+            var p = uid != null ? seg?.Find(uid) : null;
+            bool locked = FLLevelEditSession.IsLocked;
+            void Item(string label, bool enabled, GenericMenu.MenuFunction f)
+            {
+                if (enabled) menu.AddItem(new GUIContent(label), false, f); else menu.AddDisabledItem(new GUIContent(label));
+            }
+            if (p != null)
+            {
+                menu.AddDisabledItem(new GUIContent(FLFriendlyNames.Piece(p)));
+                menu.AddSeparator("");
+                void SelectIt() { if (!FLLevelEditSession.IsSelected(uid)) FLLevelEditSession.Select(uid, false, false); }
+                Item("Xoay ↶ 90°\tR", !locked, () => { SelectIt(); RotateSelection(+1); });
+                Item("Xoay ↷ 90°\tShift+R", !locked, () => { SelectIt(); RotateSelection(-1); });
+                Item("Nhân bản\tCtrl+D", !locked, () => { SelectIt(); DuplicateSelection(); });
+                Item("Xoá\tDel", !locked, () => { SelectIt(); DeleteSelection(); });
+                bool rigid = p.piece && p.piece.HasPipe && !p.piece.IsHose;
+                bool isFinal = seg.finalConnectors.Exists(f => f != null && f.pieceUid == uid);
+                bool hose = p.piece && p.piece.IsHose;
+                if (rigid || hose) menu.AddSeparator("");
+                if (rigid && !isFinal)
+                    Item(FLEditorColors.GlyphTarget + " Đặt làm ống đích", !locked, () => ChooseOutlet(p, null));
+                if (isFinal)
+                    Item("Đặt vòi sen dưới đầu ra", !locked, PlaceShowerUnderFinal);
+                if (hose)
+                    Item("Hiện vùng với tới", true, () => { FLLevelGizmos.ShowAllHoseReach = true; SceneView.RepaintAll(); });
+                menu.AddSeparator("");
+                Item("Tới mảnh\tF", true, () => FLLevelEditorUtil.FrameUid(uid));
+            }
+            else
+            {
+                var recent = RecentPieces;
+                if (recent.Count == 0) menu.AddDisabledItem(new GUIContent("Đặt mảnh gần đây (chưa có)"));
+                foreach (var d in recent)
+                {
+                    var dd = d;
+                    Item("Đặt mảnh gần đây/" + FLGlossary.PieceName(dd), !locked, () => BeginPlacing(dd));
+                }
+                Item("Bật/tắt lưới\tG", true, ToggleGrid);
+                Item(PickBackdrop ? "Khoá nền" : "Mở khoá nền", true, TogglePickBackdrop);
+                Item("Chú thích màu", true, FLEditorHooks.ShowLegend);
+            }
+            try { ContextMenuBuilding?.Invoke(menu, p != null ? uid : null); }
+            catch (Exception e) { FLLevelEditorUtil.LogOnce(e); }
+            return menu;
+        }
+
+        /// <summary>"Nền: khoá [mở]" chip / menu: backdrop, floor and room clickable or not.</summary>
+        public static void TogglePickBackdrop()
+        {
+            PickBackdrop = !PickBackdrop;
+            SceneView.RepaintAll();
+            RaiseHintChanged();
         }
 
         // =================================================================== shortcuts
+        // All in FLLevelEditShortcutContext: active only while this tool is the active tool, a tầng is open and a Scene view
+        // has focus. Outside it Unity keeps its own keys (R = Scale tool, G, [ ], arrows, F), so the keys never do something
+        // half-way (F33). The status bar says when the tool is off.
 
-        [Shortcut("FlowLegend/Level Editor/Rotate +90", typeof(SceneView), KeyCode.R)]
-        static void ShortcutRotateCcw(ShortcutArguments a)
+        [Shortcut("FlowLegend/Level Editor/Rotate +90", typeof(FLLevelEditShortcutContext), KeyCode.R)]
+        static void ShortcutRotateCcw(ShortcutArguments a) => RotateSelection(+1);
+
+        [Shortcut("FlowLegend/Level Editor/Rotate -90", typeof(FLLevelEditShortcutContext), KeyCode.R, ShortcutModifiers.Shift)]
+        static void ShortcutRotateCw(ShortcutArguments a) => RotateSelection(-1);
+
+        [Shortcut("FlowLegend/Level Editor/Frame Selection", typeof(FLLevelEditShortcutContext), KeyCode.F)]
+        static void ShortcutFrame(ShortcutArguments a)
         {
-            if (!IsActiveTool || !FLLevelEditSession.IsOpen) { Tools.current = UnityEditor.Tool.Scale; return; }   // keep Unity's R
-            RotateSelection(+1);
+            if (!FrameSelection()) { var sv = SceneView.lastActiveSceneView; if (sv) sv.FrameSelected(); }
         }
-
-        [Shortcut("FlowLegend/Level Editor/Rotate -90", typeof(SceneView), KeyCode.R, ShortcutModifiers.Shift)]
-        static void ShortcutRotateCw(ShortcutArguments a)
-        {
-            if (!IsActiveTool || !FLLevelEditSession.IsOpen) return;
-            RotateSelection(-1);
-        }
-
-        // G / [ ] / arrows are bound by Unity itself (Tools/Cycle Tool Modes, Fly Mode) and the shortcut manager eats
-        // them before OnToolGUI's KeyDown. They are registered in FLLevelEditShortcutContext, active only while this
-        // tool is the active tool, a segment is open and a Scene view has focus, so Unity's bindings work elsewhere.
 
         [Shortcut("FlowLegend/Level Editor/Toggle Grid", typeof(FLLevelEditShortcutContext), KeyCode.G)]
         static void ShortcutToggleGrid(ShortcutArguments a) => ToggleGrid();
@@ -156,6 +351,7 @@ namespace FlowLegend.LevelDesign.EditorTools
             GridOn = !GridOn;
             FLLevelEditorUtil.Notify(GridOn ? $"Lưới: {GridStepValue}" : "Lưới: tắt");
             SceneView.RepaintAll();
+            RaiseHintChanged();
         }
 
         public static void StepGrid(int dir)
@@ -165,12 +361,14 @@ namespace FlowLegend.LevelDesign.EditorTools
             GridStepValue = GridSteps[i]; GridOn = true;
             FLLevelEditorUtil.Notify($"Lưới: {GridStepValue}");
             SceneView.RepaintAll();
+            RaiseHintChanged();
         }
 
         /// <summary>Moves the selection by one grid step (0.5 when the grid is off) times <paramref name="mult"/>.</summary>
         public static bool NudgeSelection(Vector2 dir, float mult)
         {
             if (FLLevelEditSession.Selection.Count == 0 || GUIUtility.hotControl != 0 || _drag != DragKind.None) return false;
+            if (FLLevelEditSession.GuardLocked()) return true;
             float step = (GridStepValue > 0 ? GridStepValue : 0.5f) * mult;
             var uids = new List<string>(FLLevelEditSession.Selection);
             FLLevelEditSession.Mutate("Dịch mảnh", s =>
@@ -180,18 +378,34 @@ namespace FlowLegend.LevelDesign.EditorTools
             return true;
         }
 
+        /// <summary>Frames the Scene view on the selection footprints ("Tới mảnh", F). False when nothing is selected.</summary>
+        public static bool FrameSelection()
+        {
+            var sel = FLLevelEditSession.Selection;
+            if (!FLLevelEditSession.IsOpen || sel.Count == 0) return false;
+            if (sel.Count == 1) { FLLevelEditorUtil.FrameUid(sel[0]); return true; }
+            bool any = false; var b = new Bounds();
+            foreach (var u in sel)
+            {
+                var p = FLLevelEditSession.PieceOf(u); if (p == null) continue;
+                var r = FLLevelEditorUtil.Quiet(() => FLLevelGeometry.WorldFootprint(p), Rect.zero);
+                if (r.width <= 0f && r.height <= 0f) r = new Rect((Vector2)p.position - Vector2.one, Vector2.one * 2f);
+                var rb = new Bounds(new Vector3(r.center.x, r.center.y, 0f), new Vector3(r.width, r.height, 1f));
+                if (!any) { b = rb; any = true; } else b.Encapsulate(rb);
+            }
+            if (!any) return false;
+            b.Expand(new Vector3(2f, 2f, 0f));
+            var sv = SceneView.lastActiveSceneView;
+            if (sv) sv.Frame(b, false);
+            return true;
+        }
+
         // =================================================================== GUI
 
         public override void OnToolGUI(EditorWindow window)
         {
             if (!(window is SceneView sv)) return;
-            if (!FLLevelEditSession.IsOpen)
-            {
-                Handles.BeginGUI();
-                GUI.Label(new Rect(10, 10, 420, 22), "Level Editor: chưa mở đoạn nào (FlowLegend > Level Editor > Open).", EditorStyles.helpBox);
-                Handles.EndGUI();
-                return;
-            }
+            if (!FLLevelEditSession.IsOpen) return;   // the status bar overlay says "Chưa mở tầng nào"
             var e = Event.current;
             int id = GUIUtility.GetControlID(ToolHash, FocusType.Passive);
 
@@ -205,19 +419,28 @@ namespace FlowLegend.LevelDesign.EditorTools
                     break;
 
                 case EventType.MouseMove:
-                    if (Placing) { UpdateGhost(e.mousePosition, e.alt); e.Use(); }
+                    _lastMouse = e.mousePosition;
+                    if (Placing) { UpdateGhost(e.mousePosition, e.alt); SetHover(null); e.Use(); break; }
+                    UpdateHover(e.mousePosition, false);
+                    break;
+
+                case EventType.MouseLeaveWindow:
+                    SetHover(null);
                     break;
 
                 case EventType.MouseDown:
-                    if (e.button == 1 && (Placing || PickingFinal)) { CancelPlacing(); PickingFinal = false; e.Use(); break; }
-                    if (e.button != 0 || e.alt) break;
-                    if (HandleUtility.nearestControl != id) break;
+                    if (e.button == 1 && (Placing || PickingFinal)) { CancelPlacing(); PickingFinal = false; RaiseHintChanged(); e.Use(); break; }
+                    if (e.button != 0) break;
+                    if (HandleUtility.nearestControl != id) break;   // a handle / an error pin is under the mouse
+                    // Alt + click on empty space stays Unity navigation; Alt + click on a piece = drag without snapping (F32)
+                    if (e.alt && !Placing && !PickingFinal && PickUid(e.mousePosition, PickBackdrop) == null) break;
                     OnMouseDown(e, id);
                     break;
 
                 case EventType.MouseDrag:
+                    _lastMouse = e.mousePosition;
                     if (GUIUtility.hotControl != id) { if (Placing) UpdateGhost(e.mousePosition, e.alt); break; }
-                    OnMouseDrag(e);
+                    OnMouseDrag(e.mousePosition, e.alt);
                     e.Use();
                     break;
 
@@ -228,8 +451,19 @@ namespace FlowLegend.LevelDesign.EditorTools
                     e.Use();
                     break;
 
+                case EventType.ContextClick:
+                    if (Placing || PickingFinal) { e.Use(); break; }
+                    if (_drag != DragKind.None) break;
+                    BuildContextMenu(PickUid(e.mousePosition, PickBackdrop)).ShowAsContext();
+                    e.Use();
+                    break;
+
                 case EventType.KeyDown:
                     OnKeyDown(e);
+                    break;
+
+                case EventType.KeyUp:
+                    if (e.keyCode == KeyCode.LeftAlt || e.keyCode == KeyCode.RightAlt) OnAltChanged(false);
                     break;
 
                 case EventType.ValidateCommand:
@@ -244,17 +478,29 @@ namespace FlowLegend.LevelDesign.EditorTools
                     if (_drag == DragKind.Rect) DrawRect();
                     break;
             }
-
-            DrawOverlay(sv);
         }
 
         static bool IsOurCommand(string c) =>
-            FLLevelEditSession.Selection.Count > 0 && (c == "Delete" || c == "SoftDelete" || c == "Duplicate");
+            FLLevelEditSession.Selection.Count > 0 && (c == "Delete" || c == "SoftDelete" || c == "Duplicate" || c == "FrameSelected");
 
         static void ExecuteCommand(string c)
         {
             if (c == "Delete" || c == "SoftDelete") DeleteSelection();
             else if (c == "Duplicate") DuplicateSelection();
+            else if (c == "FrameSelected") FrameSelection();
+        }
+
+        // ------------------------------------------------------------------- hover
+
+        static void UpdateHover(Vector2 guiPos, bool force)
+        {
+            if (_drag != DragKind.None) return;
+            double now = EditorApplication.timeSinceStartup;
+            if (!force && now - _lastHoverTime < HoverInterval) return;
+            _lastHoverTime = now;
+            // first what a click would pick, then (to explain the lock) a backdrop under the mouse
+            string uid = PickUid(guiPos, PickBackdrop) ?? (PickBackdrop ? null : PickUid(guiPos, true));
+            SetHover(uid);
         }
 
         // ------------------------------------------------------------------- mouse
@@ -263,7 +509,7 @@ namespace FlowLegend.LevelDesign.EditorTools
         {
             if (Placing)
             {
-                UpdateGhost(e.mousePosition, false);
+                UpdateGhost(e.mousePosition, e.alt);
                 PlaceGhost();
                 if (!e.shift) CancelPlacing();
                 e.Use();
@@ -275,15 +521,29 @@ namespace FlowLegend.LevelDesign.EditorTools
                 var p = FLLevelEditSession.PieceOf(uid);
                 if (p == null || !p.piece || !p.piece.HasPipe || p.piece.IsHose)
                     FLLevelEditorUtil.Notify("Hãy bấm vào một ống cứng (không phải ống mềm).");
-                else { ShowFinalPortMenu(p, FLLevelEditorUtil.MouseOnPlane(e.mousePosition)); PickingFinal = false; }
+                else
+                {
+                    PickingFinal = false;
+                    RaiseHintChanged();
+                    ChooseOutlet(p, FLLevelEditorUtil.MouseOnPlane(e.mousePosition));
+                }
                 e.Use();
                 return;
             }
 
             string hit = PickUid(e.mousePosition, PickBackdrop);
             bool ctrl = e.control || e.command;
+            if (e.clickCount == 2 && hit != null && !ctrl && !e.shift)
+            {
+                // double-click: select + frame ("Tới mảnh"; the hint of a selected piece says "bấm đúp: tới mảnh")
+                FLLevelEditorUtil.FrameUid(hit);
+                _drag = DragKind.None;
+                e.Use();
+                return;
+            }
             _downGui = e.mousePosition;
             _downWorld = FLLevelEditorUtil.MouseOnPlane(e.mousePosition);
+            _noSnap = e.alt;
             if (hit != null)
             {
                 if (ctrl) FLLevelEditSession.Select(hit, false, true);
@@ -302,29 +562,36 @@ namespace FlowLegend.LevelDesign.EditorTools
                 _drag = DragKind.Rect;
                 _rectNow = e.mousePosition;
             }
+            SetHover(null);
             GUIUtility.hotControl = id;
             e.Use();
         }
 
-        static void OnMouseDrag(Event e)
+        static void OnMouseDrag(Vector2 mouse, bool alt)
         {
-            if (_drag == DragKind.Rect) { _rectNow = e.mousePosition; SceneView.RepaintAll(); return; }
+            if (_drag == DragKind.Rect) { _rectNow = mouse; SceneView.RepaintAll(); return; }
             if (_drag == DragKind.Pending)
             {
-                if ((e.mousePosition - _downGui).magnitude < 3f) return;
+                if ((mouse - _downGui).magnitude < 3f) return;
                 BeginMove();
             }
             if (_drag != DragKind.Move) return;
+            ApplyMove(mouse, alt);
+        }
 
+        static void ApplyMove(Vector2 mouse, bool alt)
+        {
             var seg = FLLevelEditSession.Segment;
             var prim = seg?.Find(_primary);
             if (prim == null) { _drag = DragKind.None; return; }
-            Vector3 w = FLLevelEditorUtil.MouseOnPlane(e.mousePosition);
+            bool hadSnap = LastSnap.snapped; string hadTarget = LastSnap.targetUid; int hadPort = LastSnap.targetPort; bool hadNoSnap = _noSnap;
+            _noSnap = alt;
+            Vector3 w = FLLevelEditorUtil.MouseOnPlane(mouse);
             Vector3 delta = w - _downWorld; delta.z = 0f;
             Vector3 start = _starts[_primary];
             Vector3 proposed = start + delta;
             prim.rotation = _primaryStartRot;
-            Vector3 target = SnapPosition(seg, prim, proposed, e.alt, _starts.Keys, out var info);
+            Vector3 target = SnapPosition(seg, prim, proposed, alt, _starts.Keys, out var info);
             LastSnap = info; LastSnapMovingUid = _primary;
             if (info.snapped && prim.piece && prim.piece.IsHose && _starts.Count == 1 && info.rotationSteps >= 0
                 && info.rotationSteps != FLLevelGeometryQuiet.RotationSteps(prim.rotation))
@@ -336,10 +603,22 @@ namespace FlowLegend.LevelDesign.EditorTools
                 if (p != null) p.position = kv.Value + d;
             }
             FLLevelEditSession.RePose(_starts.Keys);
+            bool rigidSnap = info.snapped && !(prim.piece && prim.piece.IsHose);   // its gap number changes along the snap
+            if (rigidSnap || hadSnap != info.snapped || hadTarget != info.targetUid || hadPort != info.targetPort || hadNoSnap != _noSnap)
+                RaiseHintChanged();
+            SceneView.RepaintAll();
+        }
+
+        /// <summary>Alt pressed / released during a drag or while placing: re-evaluate the snap at the last mouse position.</summary>
+        static void OnAltChanged(bool alt)
+        {
+            if (_drag == DragKind.Move) ApplyMove(_lastMouse, alt);
+            else if (Placing && _ghostVisible) UpdateGhost(_lastMouse, alt);
         }
 
         static void BeginMove()
         {
+            if (FLLevelEditSession.GuardLocked()) { _drag = DragKind.None; return; }
             var seg = FLLevelEditSession.Segment;
             _starts.Clear();
             foreach (var u in FLLevelEditSession.Selection)
@@ -352,17 +631,23 @@ namespace FlowLegend.LevelDesign.EditorTools
             _primaryStartRot = prim.rotation;
             _drag = DragKind.Move;
             FLLevelEditSession.Interacting = true;
+            RaiseHintChanged();
         }
 
         static void OnMouseUp(Event e)
         {
+            var was = _drag;
             if (_drag == DragKind.Move) CommitMove();
             else if (_drag == DragKind.Pending && !e.shift && !(e.control || e.command))
                 FLLevelEditSession.Select(_primary, false, false);   // click on an already selected piece: select only it
             else if (_drag == DragKind.Rect) FinishRect(e.shift || e.control || e.command);
             _drag = DragKind.None;
+            _noSnap = false;
+            LastSnap = default;
             LastSnapMovingUid = null;
             FLLevelEditSession.Interacting = false;
+            if (was == DragKind.Move) RaiseHintChanged();
+            UpdateHover(e.mousePosition, true);
         }
 
         static void CommitMove()
@@ -378,7 +663,7 @@ namespace FlowLegend.LevelDesign.EditorTools
             // revert, record, re-apply: Undo sees exactly one change for the whole drag
             foreach (var kv in _starts) { var p = seg.Find(kv.Key); if (p != null) p.position = kv.Value; }
             prim.rotation = _primaryStartRot;
-            if (!moved) { FLLevelEditSession.RePose(_starts.Keys); return; }
+            if (!moved || FLLevelEditSession.GuardLocked()) { FLLevelEditSession.RePose(_starts.Keys); return; }
             Undo.RecordObject(FLLevelEditSession.Level, "Di chuyển mảnh");
             foreach (var kv in finals) seg.Find(kv.Key).position = kv.Value;
             prim.rotation = finalRot;
@@ -407,8 +692,9 @@ namespace FlowLegend.LevelDesign.EditorTools
         {
             Handles.BeginGUI();
             var r = GuiRect(_downGui, _rectNow);
-            EditorGUI.DrawRect(r, new Color(0.3f, 0.6f, 1f, 0.12f));
-            Handles.color = new Color(0.4f, 0.7f, 1f, 0.9f);
+            var c = FLEditorColors.Selected;   // rectangle selection = "Đang chọn"
+            EditorGUI.DrawRect(r, new Color(c.r, c.g, c.b, 0.12f));
+            Handles.color = new Color(c.r, c.g, c.b, 0.9f);
             Handles.DrawPolyLine(new Vector3(r.xMin, r.yMin), new Vector3(r.xMax, r.yMin), new Vector3(r.xMax, r.yMax),
                                  new Vector3(r.xMin, r.yMax), new Vector3(r.xMin, r.yMin));
             Handles.EndGUI();
@@ -420,8 +706,12 @@ namespace FlowLegend.LevelDesign.EditorTools
         {
             switch (e.keyCode)
             {
+                case KeyCode.LeftAlt:
+                case KeyCode.RightAlt:
+                    OnAltChanged(true);
+                    return;
                 case KeyCode.Escape:
-                    if (Placing || PickingFinal) { CancelPlacing(); PickingFinal = false; }
+                    if (Placing || PickingFinal) { CancelPlacing(); PickingFinal = false; RaiseHintChanged(); }
                     else FLLevelEditSession.SetSelection(null);
                     e.Use();
                     return;
@@ -495,15 +785,21 @@ namespace FlowLegend.LevelDesign.EditorTools
         static bool IsLinked(FLSegmentData s, string uid) =>
             FLLevelEditorUtil.Quiet(() => FLLevelGeometry.PreviewLinks(s).Exists(l => l.aUid == uid || l.bUid == uid), false);
 
-        public static void DeleteSelection()
+        /// <summary>Del / context menu "Xoá". <paramref name="toast"/> false: the caller toasts itself (the inspector's
+        /// "Xoá" button says which piece), so the GD sees one toast per action.</summary>
+        public static void DeleteSelection() => DeleteSelection(true);
+
+        public static void DeleteSelection(bool toast)
         {
             var uids = new List<string>(FLLevelEditSession.Selection);
             if (uids.Count == 0) return;
+            if (FLLevelEditSession.GuardLocked()) return;
             FLLevelEditSession.Mutate(uids.Count == 1 ? "Xoá mảnh" : $"Xoá {uids.Count} mảnh", s =>
             {
                 foreach (var u in uids) FLLevelEdit.RemovePiece(s, u);
             });
             FLLevelEditSession.SetSelection(null);
+            if (toast) FLLevelEditorUtil.Toast((uids.Count == 1 ? "Đã xoá 1 mảnh" : $"Đã xoá {uids.Count} mảnh") + " · " + FLGlossary.UndoHint);
         }
 
         public static void DuplicateSelection()
@@ -574,6 +870,7 @@ namespace FlowLegend.LevelDesign.EditorTools
             // hoses snapped onto a pipe end turn their RotationRoot to the end's outward (FLSnapInfo.rotationSteps is absolute)
             if (info.snapped && def.IsHose && info.rotationSteps >= 0)
                 _ghostPiece.rotation = FLLevelGeometryQuiet.FromSteps(info.rotationSteps, _ghostBaseRot);
+            bool snapChanged = info.snapped != LastSnap.snapped || info.targetUid != LastSnap.targetUid;
             LastSnap = info; LastSnapMovingUid = GhostUid;
             if (!_ghostView)
             {
@@ -590,6 +887,7 @@ namespace FlowLegend.LevelDesign.EditorTools
             }
             if (_ghostView) FLLevelEditSession.PoseView(_ghostView, _ghostPiece);
             _ghostVisible = true;
+            if (snapChanged) RaiseHintChanged();
             SceneView.RepaintAll();
         }
 
@@ -599,11 +897,12 @@ namespace FlowLegend.LevelDesign.EditorTools
         {
             var def = Placing;
             if (!def || _ghostPiece == null) return;
+            if (FLLevelEditSession.GuardLocked()) return;
             Vector3 pos = _ghostPiece.position;
             Quaternion rot = _ghostPiece.rotation;
             int steps = _placingSteps;
             string uid = null;
-            FLLevelEditSession.Mutate("Đặt " + (string.IsNullOrEmpty(def.displayName) ? def.id : def.displayName), s =>
+            FLLevelEditSession.Mutate("Đặt " + FLGlossary.PieceName(def), s =>
             {
                 var np = FLLevelEdit.AddPiece(s, def, pos, steps);
                 if (np == null) return;
@@ -622,7 +921,8 @@ namespace FlowLegend.LevelDesign.EditorTools
             if (!def) foreach (var o in DragAndDrop.objectReferences) if (o is FLPieceDefinition d) { def = d; break; }
             if (!def) return;
             if (e.type == EventType.DragExited) { if (Placing == def && _drag == DragKind.None) CancelPlacing(); return; }
-            if (Placing != def) { CancelPlacing(); Placing = def; _placingSteps = 0; }
+            if (FLLevelEditSession.IsLocked) { DragAndDrop.visualMode = DragAndDropVisualMode.Rejected; e.Use(); return; }
+            if (Placing != def) { CancelPlacing(); Placing = def; _placingSteps = 0; RememberRecent(def); RaiseHintChanged(); }
             UpdateGhost(e.mousePosition, e.alt);
             DragAndDrop.visualMode = DragAndDropVisualMode.Copy;
             if (e.type == EventType.DragPerform)
@@ -637,7 +937,7 @@ namespace FlowLegend.LevelDesign.EditorTools
 
         // ------------------------------------------------------------------- picking
 
-        static bool IsBackdrop(FLPieceCategory c) =>
+        public static bool IsBackdrop(FLPieceCategory c) =>
             c == FLPieceCategory.Backdrop || c == FLPieceCategory.Floor || c == FLPieceCategory.Room;
 
         static bool Pickable(FLPlacedPiece p, bool allowBackdrop) =>
@@ -726,37 +1026,70 @@ namespace FlowLegend.LevelDesign.EditorTools
             return r.width > 0 || r.height > 0 ? r.center : (Vector2)p.position;
         }
 
-        // ------------------------------------------------------------------- final pick
+        // ------------------------------------------------------------------- ống đích (A12: never port numbers)
 
-        static void ShowFinalPortMenu(FLPlacedPiece p, Vector3 click)
+        /// <summary>"🎯 Đặt làm ống đích" on <paramref name="p"/>: one free end = set it (+ vòi sen) in one Undo step; several =
+        /// a menu worded with directions ("Đầu ra ở bên phải"), nearest to <paramref name="click"/> first.</summary>
+        static void ChooseOutlet(FLPlacedPiece p, Vector3? click)
         {
-            var def = p.piece;
-            var ports = FLLevelEditorUtil.Quiet(() => FLLevelGeometry.WorldPorts(p), null);
-            var menu = new GenericMenu();
+            var seg = FLLevelEditSession.Segment;
+            if (seg == null || p == null || !p.piece) return;
             string uid = p.uid;
-            int nearest = -1; float nd = float.MaxValue;
-            if (ports != null)
-                foreach (var wp in ports)
-                {
-                    float d = Vector2.Distance(wp.position, click);
-                    if (d < nd) { nd = d; nearest = wp.index; }
-                }
-            int count = def.ports != null ? def.ports.Count : 0;
-            if (nearest >= 0) menu.AddItem(new GUIContent($"Cổng gần nhất ({nearest})"), false, () => SetFinal(uid, nearest));
-            for (int k = 0; k < count; k++)
+            var free = FLLevelEditorUtil.Quiet(() => FLLevelEdit.FindOutletPorts(seg, uid), null) ?? new List<int>();
+            if (free.Count == 1) { SetFinal(uid, free[0]); return; }
+            var ports = FLLevelEditorUtil.Quiet(() => FLLevelGeometry.WorldPorts(p), null);
+            var candidates = new List<int>(free);
+            if (candidates.Count == 0 && ports != null)
+                foreach (var wp in ports) if (!wp.isHoseFixed && !wp.isHoseFree) candidates.Add(wp.index);
+            if (candidates.Count == 0) { FLLevelEditorUtil.Notify("Ống này không có đầu nào làm đầu ra được."); return; }
+            if (candidates.Count == 1) { SetFinal(uid, candidates[0]); return; }
+            if (click.HasValue && ports != null)
             {
-                int kk = k;
-                var pd = def.ports[k];
-                string tag = pd.hasCoupler ? "đầu nối ống mềm" : pd.hasJoint ? "khớp ống" : "đầu ống";
-                menu.AddItem(new GUIContent($"Cổng {k} ({tag})"), false, () => SetFinal(uid, kk));
+                Vector2 c = click.Value;
+                float D(int k) { foreach (var wp in ports) if (wp.index == k) return Vector2.Distance(wp.position, c); return float.MaxValue; }
+                candidates.Sort((a, b) => D(a).CompareTo(D(b)));
             }
-            if (count == 0) menu.AddItem(new GUIContent("Cổng 0"), false, () => SetFinal(uid, 0));
+            var menu = new GenericMenu();
+            menu.AddDisabledItem(new GUIContent("Đầu nào đổ nước xuống vòi sen?"));
+            menu.AddSeparator("");
+            var used = new Dictionary<string, int>();
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                int k = candidates[i];
+                string label = FLFriendlyNames.OutletChoice(p, k);
+                used[label] = used.TryGetValue(label, out int n) ? n + 1 : 1;
+                if (used[label] > 1) label += $" (thứ {used[label]})";
+                if (i == 0 && click.HasValue) label += " · gần chỗ bấm";
+                menu.AddItem(new GUIContent(label), false, () => SetFinal(uid, k));
+            }
             menu.ShowAsContext();
         }
 
         static void SetFinal(string uid, int port)
         {
-            FLLevelEditSession.Mutate("Chọn ống đích", s => FLLevelEdit.SetFinal(s, uid, port));
+            if (FLLevelEditSession.GuardLocked()) return;
+            var lib = FLLevelEditSession.Library;
+            FLLevelEditSession.Mutate("Chọn ống đích", s =>
+            {
+                FLLevelEdit.SetFinal(s, uid, port);
+                if (lib) FLLevelEdit.PlaceShowerUnder(s, uid, port, lib);
+            });
+            var seg = FLLevelEditSession.Segment;
+            bool shower = seg != null && seg.pieces.Exists(q => q != null && q.piece && q.piece.category == FLPieceCategory.Shower);
+            FLLevelEditorUtil.Toast($"Đã chọn {FLFriendlyNames.Piece(seg, uid)} làm ống đích"
+                                    + (shower ? " · vòi sen đã dời tới dưới đầu ra" : "") + " · " + FLGlossary.UndoHint);
+        }
+
+        static void PlaceShowerUnderFinal()
+        {
+            if (FLLevelEditSession.GuardLocked()) return;
+            var seg = FLLevelEditSession.Segment; var lib = FLLevelEditSession.Library;
+            if (seg == null || !lib) return;
+            if (!FLLevelEditorUtil.Quiet(() => FLFixActions.FinalOutlet(seg, out _, out _), false))
+            { FLLevelEditorUtil.Notify("Chưa tìm thấy đầu ra của ống đích."); return; }
+            FLFixActions.FinalOutlet(seg, out string uid, out int port);
+            FLLevelEditSession.Mutate("Đặt vòi sen", s => FLLevelEdit.PlaceShowerUnder(s, uid, port, lib));
+            FLLevelEditorUtil.Toast("Đã dời vòi sen tới dưới đầu ra · " + FLGlossary.UndoHint);
         }
 
         // ------------------------------------------------------------------- hose handles
@@ -766,60 +1099,45 @@ namespace FlowLegend.LevelDesign.EditorTools
             var p = FLLevelEditSession.PieceOf(FLLevelEditSession.Primary);
             if (p == null || !p.piece || !p.piece.IsHose) return;
             var def = p.piece;
+            bool locked = FLLevelEditSession.IsLocked;
             Vector2 root2 = FLLevelGizmos.HoseRoot(p);
             Vector3 root = new Vector3(root2.x, root2.y, 0f);
             Vector2 wallOut = FLLevelEditorUtil.Quiet(() => FLLevelGeometry.HoseWallOut(p), Vector2.zero);
             if (wallOut.sqrMagnitude < 1e-6f) return;
             wallOut.Normalize();
 
-            // rest Finish dot: drag along the RotationRoot axis -> restLength (step 0.5)
+            // rest Finish dot ("chấm trắng"): drag along the RotationRoot axis -> restLength (step 0.5)
             Vector2 finish = FLLevelEditorUtil.Quiet(() => FLLevelGeometry.HoseRestFinish(p), root2);
             Vector2 rrOrigin = FLLevelEditorUtil.Quiet(() =>
                 (Vector2)FLLevelGeometry.NodeMatrix(p, def.hose.rotationRootNode).MultiplyPoint3x4(Vector3.zero), root2);
             float hs = HandleUtility.GetHandleSize(root) * 0.09f;
-            Handles.color = new Color(0.3f, 1f, 0.4f, 1f);
-            EditorGUI.BeginChangeCheck();
-            Vector3 nf = Handles.FreeMoveHandle(new Vector3(finish.x, finish.y, 0f), hs, Vector3.zero, Handles.DotHandleCap);
-            if (EditorGUI.EndChangeCheck())
-            {
-                float proj = Vector2.Dot((Vector2)nf - rrOrigin, wallOut);
-                float len = Mathf.Max(0.5f, Mathf.Round(proj / 0.5f) * 0.5f);
-                if (!Mathf.Approximately(len, p.hose.restLength))
-                    FLLevelEditSession.Mutate("Độ dài ống mềm", s => { var q = s.Find(p.uid); if (q != null) q.hose.restLength = len; });
-            }
-
-            // ring handle: maxDragDistance (step 0.5, 1..12)
             Vector2 ringPt = root2 + wallOut * p.hose.maxDragDistance;
-            Handles.color = new Color(0.3f, 0.9f, 1f, 1f);
-            EditorGUI.BeginChangeCheck();
-            Vector3 nr = Handles.FreeMoveHandle(new Vector3(ringPt.x, ringPt.y, 0f), hs * 1.2f, Vector3.zero, Handles.CircleHandleCap);
-            if (EditorGUI.EndChangeCheck())
+            if (!locked)
             {
-                float r = Mathf.Clamp(Mathf.Round(Vector2.Distance(nr, root2) / 0.5f) * 0.5f, 1f, 12f);
-                if (!Mathf.Approximately(r, p.hose.maxDragDistance))
-                    FLLevelEditSession.Mutate("Tầm kéo ống mềm", s => { var q = s.Find(p.uid); if (q != null) q.hose.maxDragDistance = r; });
+                Handles.color = HoseRestHandle;
+                EditorGUI.BeginChangeCheck();
+                Vector3 nf = Handles.FreeMoveHandle(new Vector3(finish.x, finish.y, 0f), hs, Vector3.zero, Handles.DotHandleCap);
+                if (EditorGUI.EndChangeCheck())
+                {
+                    float proj = Vector2.Dot((Vector2)nf - rrOrigin, wallOut);
+                    float len = Mathf.Max(0.5f, Mathf.Round(proj / 0.5f) * 0.5f);
+                    if (!Mathf.Approximately(len, p.hose.restLength))
+                        FLLevelEditSession.Mutate("Độ dài lúc thả", s => { var q = s.Find(p.uid); if (q != null) q.hose.restLength = len; });
+                }
+
+                // ring handle ("vòng xanh ngọc"): maxDragDistance (step 0.5, 1..12)
+                Handles.color = FLEditorColors.Hose;
+                EditorGUI.BeginChangeCheck();
+                Vector3 nr = Handles.FreeMoveHandle(new Vector3(ringPt.x, ringPt.y, 0f), hs * 1.2f, Vector3.zero, Handles.CircleHandleCap);
+                if (EditorGUI.EndChangeCheck())
+                {
+                    float r = Mathf.Clamp(Mathf.Round(Vector2.Distance(nr, root2) / 0.5f) * 0.5f, 1f, 12f);
+                    if (!Mathf.Approximately(r, p.hose.maxDragDistance))
+                        FLLevelEditSession.Mutate("Tầm kéo", s => { var q = s.Find(p.uid); if (q != null) q.hose.maxDragDistance = r; });
+                }
             }
-            Handles.Label(new Vector3(ringPt.x, ringPt.y, 0f), $"  tầm {p.hose.maxDragDistance:0.#}", EditorStyles.whiteMiniLabel);
+            Handles.Label(new Vector3(ringPt.x, ringPt.y, 0f), $"  tầm kéo {p.hose.maxDragDistance:0.#}", EditorStyles.whiteMiniLabel);
             Handles.Label(new Vector3(finish.x, finish.y, 0f), $"  dài {p.hose.restLength:0.##}", EditorStyles.whiteMiniLabel);
-        }
-
-        // ------------------------------------------------------------------- overlay
-
-        static GUIStyle _overlayStyle;
-        static void DrawOverlay(SceneView sv)
-        {
-            if (Event.current.type != EventType.Repaint) return;
-            _overlayStyle ??= new GUIStyle(EditorStyles.helpBox) { fontSize = 11, richText = true };
-            string mode = Placing ? $"Đang đặt: <b>{(string.IsNullOrEmpty(Placing.displayName) ? Placing.id : Placing.displayName)}</b> (R xoay, Shift+click đặt tiếp, Esc huỷ)"
-                        : PickingFinal ? "<b>Chọn ống đích</b>: bấm vào một ống (Esc huỷ)"
-                        : $"{FLLevelEditSession.Selection.Count} mảnh được chọn";
-            var seg = FLLevelEditSession.Segment;
-            string text = $"<b>{seg.name}</b>  |  {mode}\nLưới: {(GridOn ? GridStepValue.ToString("0.##") : "tắt")} (G, [ ])  |  R / Shift+R xoay  |  Alt: không bắt dính  |  Ctrl+D nhân bản  |  Del xoá";
-            if (_drag == DragKind.Move && LastSnap.snapped) text += $"\nBắt dính khe {LastSnap.gap:0.00}";
-            Handles.BeginGUI();
-            var size = _overlayStyle.CalcSize(new GUIContent(text));
-            GUI.Label(new Rect(8, 8, Mathf.Min(size.x + 8, sv.position.width - 16), size.y + 4), text, _overlayStyle);
-            Handles.EndGUI();
         }
     }
 
@@ -843,8 +1161,8 @@ namespace FlowLegend.LevelDesign.EditorTools
     }
 
     /// <summary>Shortcut context of the Level Editor tool: active only while FLLevelEditTool is the active tool,
-    /// a segment is open and a Scene view has keyboard focus. Being a registered (tool) context it takes the key
-    /// before Unity's own window/tool bindings of the same key (G, [ ], arrows).</summary>
+    /// a tầng is open and a Scene view has keyboard focus. Being a registered (tool) context it takes the key
+    /// before Unity's own window/tool bindings of the same key (R, G, [ ], arrows, F); elsewhere Unity keeps them.</summary>
     [InitializeOnLoad]
     public class FLLevelEditShortcutContext : IShortcutContext
     {

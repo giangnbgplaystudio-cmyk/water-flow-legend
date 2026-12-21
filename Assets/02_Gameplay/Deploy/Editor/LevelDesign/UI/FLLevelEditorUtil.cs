@@ -112,12 +112,9 @@ namespace FlowLegend.LevelDesign.EditorTools
             return lib;
         }
 
-        public static FLLevelList LoadList(bool create)
-        {
-            var list = AssetDatabase.LoadAssetAtPath<FLLevelList>("Assets/02_Gameplay/Res/Levels/FLLevelList.asset");
-            if (!list && create) list = Try(FLLevelAssets.LoadOrCreateList, "Tạo danh sách level", null);
-            return list;
-        }
+        /// <summary>The level list = the text level files Assets/Resources/Levels/Level_{n}.txt (FLLevelStore, in memory,
+        /// ordered by number). <paramref name="create"/> is kept for callers: the list always exists (empty without files).</summary>
+        public static FLLevelList LoadList(bool create) => Quiet(() => FLLevelStore.List, null);
 
         public static string LevelLabel(FLLevelData l)
         {
@@ -190,6 +187,103 @@ namespace FlowLegend.LevelDesign.EditorTools
             var plane = new Plane(Vector3.forward, new Vector3(0, 0, z));
             if (plane.Raycast(ray, out float d)) return ray.GetPoint(d);
             var o = ray.origin; o.z = z; return o;
+        }
+
+        // ================================================================== B14 (S0): framing + toasts
+        // Shared by the checklist (S4), inspector (S3), Scene pins (S5b) and the window (S1).
+
+        /// <summary>Pulsing pin drawn by FLLevelGizmos (S5b) after "Tới chỗ lỗi": segment-local position, valid until PinUntil.</summary>
+        public static Vector3 PinPosition { get; private set; }
+        public static double PinUntil { get; private set; } = -1;
+        public static bool PinActive => PinUntil > EditorApplication.timeSinceStartup;
+
+        /// <summary>"Tới chỗ lỗi": selects the message's pieces (piece + other piece), frames the Scene view on the message
+        /// position (or the piece) and starts a 2 s pin at that spot. Was FLValidationPanel.Frame (double-click).</summary>
+        public static void FrameMessage(FLValidationMessage m)
+        {
+            if (m == null) return;
+            var uids = new List<string>();
+            if (!string.IsNullOrEmpty(m.pieceUid)) uids.Add(m.pieceUid);
+            if (!string.IsNullOrEmpty(m.otherPieceUid) && !uids.Contains(m.otherPieceUid)) uids.Add(m.otherPieceUid);
+            if (uids.Count > 0 && FLLevelEditSession.IsOpen) FLLevelEditSession.SetSelection(uids);
+            var sv = SceneView.lastActiveSceneView;
+            Vector3 at;
+            if (m.hasPosition)
+            {
+                at = new Vector3(m.position.x, m.position.y, 0f);
+                if (sv) sv.Frame(new Bounds(at, new Vector3(6f, 6f, 1f)), false);
+            }
+            else if (!string.IsNullOrEmpty(m.pieceUid) && FrameUidNoSelect(m.pieceUid, out at)) { }
+            else return;
+            PinPosition = at;
+            PinUntil = EditorApplication.timeSinceStartup + 2.0;
+            SceneView.RepaintAll();
+        }
+
+        /// <summary>Selects the piece and frames the Scene view on its footprint ("Tới mảnh", F).</summary>
+        public static void FrameUid(string uid)
+        {
+            if (string.IsNullOrEmpty(uid)) return;
+            if (FLLevelEditSession.IsOpen) FLLevelEditSession.SetSelection(new[] { uid });
+            FrameUidNoSelect(uid, out _);
+        }
+
+        static bool FrameUidNoSelect(string uid, out Vector3 center)
+        {
+            center = Vector3.zero;
+            var p = FLLevelEditSession.PieceOf(uid);
+            if (p == null) return false;
+            var r = Quiet(() => FLLevelGeometry.WorldFootprint(p), new Rect((Vector2)p.position - Vector2.one * 2f, Vector2.one * 4f));
+            if (r.width <= 0f && r.height <= 0f) r = new Rect((Vector2)p.position - Vector2.one * 2f, Vector2.one * 4f);
+            center = new Vector3(r.center.x, r.center.y, 0f);
+            var sv = SceneView.lastActiveSceneView;
+            if (sv) sv.Frame(new Bounds(center, new Vector3(Mathf.Max(4f, r.width * 1.5f), Mathf.Max(4f, r.height * 1.5f), 1f)), false);
+            return true;
+        }
+
+        /// <summary>One toast: text, optional action button, absolute expiry (EditorApplication.timeSinceStartup).</summary>
+        public sealed class FLToast
+        {
+            public string text, actionLabel;
+            public Action action;
+            public double expires;
+        }
+
+        public const double ToastSeconds = 5.0;
+        const int MaxToasts = 4;
+        static readonly List<FLToast> _toasts = new List<FLToast>();
+
+        /// <summary>Set true by the window that draws the toast list (S1, OnEnable / false in OnDisable). While false, Toast
+        /// falls back to a Scene / window notification so nothing is lost before S1 lands.</summary>
+        public static bool ToastHosted { get; set; }
+        public static event Action ToastsChanged;
+
+        /// <summary>Live toasts, oldest first (expired ones are dropped on read).</summary>
+        public static IReadOnlyList<FLToast> Toasts
+        {
+            get
+            {
+                double now = EditorApplication.timeSinceStartup;
+                if (_toasts.RemoveAll(t => t.expires <= now) > 0) ToastsChanged?.Invoke();
+                return _toasts;
+            }
+        }
+
+        /// <summary>Window-level persistent message (5 s), optionally with one action button ("Hoàn tác", "Mở Console").
+        /// Undoable actions say "Ctrl+Z để hoàn tác" (FLGlossary.UndoHint).</summary>
+        public static void Toast(string text, string actionLabel = null, Action action = null)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            _toasts.Add(new FLToast { text = text, actionLabel = actionLabel, action = action, expires = EditorApplication.timeSinceStartup + ToastSeconds });
+            while (_toasts.Count > MaxToasts) _toasts.RemoveAt(0);
+            if (!ToastHosted) Notify(text);
+            else Debug.Log("[LevelEditor] " + text);
+            ToastsChanged?.Invoke();
+        }
+
+        public static void DismissToast(FLToast t)
+        {
+            if (t != null && _toasts.Remove(t)) ToastsChanged?.Invoke();
         }
     }
 }

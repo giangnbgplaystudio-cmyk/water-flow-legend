@@ -1,0 +1,828 @@
+{
+    "version": 1,
+    "displayName": "Level test GD (tool)",
+    "levelNumber": 2,
+    "nextSegmentDelay": 1.5,
+    "levelObjectName": "Level_1",
+    "isTemplate": false,
+    "designerNotes": "",
+    "segments": [
+        {
+            "name": "Segment_1",
+            "orthoSizeMode": 0,
+            "cameraOrthosize": 24.0,
+            "menuCameraOrthosizeOffset": 5.0,
+            "startLiquidType": 0,
+            "segmentRootScripts": [
+                "LevelSegment",
+                "WaterFlowController"
+            ],
+            "pieces": [
+                {
+                    "uid": "aa34acda3e60",
+                    "piece": "Background",
+                    "nodeName": "Background",
+                    "parent": 0,
+                    "position": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 15.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 1.0,
+                        "z": 0.0,
+                        "w": 0.0
+                    },
+                    "scale": {
+                        "x": 1.2000000476837159,
+                        "y": 1.2000000476837159,
+                        "z": 1.0
+                    },
+                    "liquidConverter": 0,
+                    "hasHose": false,
+                    "hose": {
+                        "restLength": 2.0,
+                        "maxDragDistance": 6.0,
+                        "boundAngle": 0.0,
+                        "finishDirectionX": -0.05000000074505806,
+                        "minOffsetFromStart": 1.2000000476837159,
+                        "returnTime": 0.6000000238418579,
+                        "isLengthDynamic": true,
+                        "dynamicLengthMultiplier": 0.44999998807907107,
+                        "meshSegmentsCount": 130,
+                        "nodesCount": 8,
+                        "splinePrecission": 30,
+                        "materialPid": 160,
+                        "stepLength": 0.0010000000474974514,
+                        "inertiaCoeff": 0.8999999761581421,
+                        "largeRadius": 0.6499999761581421,
+                        "smallRadius": 0.44999998807907107,
+                        "realToAverageLerpCoeff": 1.0,
+                        "blowLerpCoeff": 0.949999988079071,
+                        "maxStartDirectionOffset": 3.5
+                    },
+                    "overrides": []
+                },
+                {
+                    "uid": "b859c8d3a1ca",
+                    "piece": "Floor_Basement",
+                    "nodeName": "Floor_Basement",
+                    "parent": 0,
+                    "position": {
+                        "x": -25.600000381469728,
+                        "y": -17.0,
+                        "z": 13.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "liquidConverter": 0,
+                    "hasHose": false,
+                    "hose": {
+                        "restLength": 2.0,
+                        "maxDragDistance": 6.0,
+                        "boundAngle": 0.0,
+                        "finishDirectionX": -0.05000000074505806,
+                        "minOffsetFromStart": 1.2000000476837159,
+                        "returnTime": 0.6000000238418579,
+                        "isLengthDynamic": true,
+                        "dynamicLengthMultiplier": 0.44999998807907107,
+                        "meshSegmentsCount": 130,
+                        "nodesCount": 8,
+                        "splinePrecission": 30,
+                        "materialPid": 160,
+                        "stepLength": 0.0010000000474974514,
+                        "inertiaCoeff": 0.8999999761581421,
+                        "largeRadius": 0.6499999761581421,
+                        "smallRadius": 0.44999998807907107,
+                        "realToAverageLerpCoeff": 1.0,
+                        "blowLerpCoeff": 0.949999988079071,
+                        "maxStartDirectionOffset": 3.5
+                    },
+                    "overrides": []
+                },
+                {
+                    "uid": "f12ed2401bb0",
+                    "piece": "Floor_Basement",
+                    "nodeName": "Floor_Basement (1)",
+                    "parent": 0,
+                    "position": {
+                        "x": 0.0,
+                        "y": -17.0,
+                        "z": 13.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "liquidConverter": 0,
+                    "hasHose": false,
+                    "hose": {
+                        "restLength": 2.0,
+                        "maxDragDistance": 6.0,
+                        "boundAngle": 0.0,
+                        "finishDirectionX": -0.05000000074505806,
+                        "minOffsetFromStart": 1.2000000476837159,
+                        "returnTime": 0.6000000238418579,
+                        "isLengthDynamic": true,
+                        "dynamicLengthMultiplier": 0.44999998807907107,
+                        "meshSegmentsCount": 130,
+                        "nodesCount": 8,
+                        "splinePrecission": 30,
+                        "materialPid": 160,
+                        "stepLength": 0.0010000000474974514,
+                        "inertiaCoeff": 0.8999999761581421,
+                        "largeRadius": 0.6499999761581421,
+                        "smallRadius": 0.44999998807907107,
+                        "realToAverageLerpCoeff": 1.0,
+                        "blowLerpCoeff": 0.949999988079071,
+                        "maxStartDirectionOffset": 3.5
+                    },
+                    "overrides": []
+                },
+                {
+                    "uid": "f198cfda31c2",
+                    "piece": "Floor_Basement",
+                    "nodeName": "Floor_Basement (2)",
+                    "parent": 0,
+                    "position": {
+                        "x": 25.600000381469728,
+                        "y": -17.0,
+                        "z": 13.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "liquidConverter": 0,
+                    "hasHose": false,
+                    "hose": {
+                        "restLength": 2.0,
+                        "maxDragDistance": 6.0,
+                        "boundAngle": 0.0,
+                        "finishDirectionX": -0.05000000074505806,
+                        "minOffsetFromStart": 1.2000000476837159,
+                        "returnTime": 0.6000000238418579,
+                        "isLengthDynamic": true,
+                        "dynamicLengthMultiplier": 0.44999998807907107,
+                        "meshSegmentsCount": 130,
+                        "nodesCount": 8,
+                        "splinePrecission": 30,
+                        "materialPid": 160,
+                        "stepLength": 0.0010000000474974514,
+                        "inertiaCoeff": 0.8999999761581421,
+                        "largeRadius": 0.6499999761581421,
+                        "smallRadius": 0.44999998807907107,
+                        "realToAverageLerpCoeff": 1.0,
+                        "blowLerpCoeff": 0.949999988079071,
+                        "maxStartDirectionOffset": 3.5
+                    },
+                    "overrides": []
+                },
+                {
+                    "uid": "b1acd41ce818",
+                    "piece": "Tank_Water",
+                    "nodeName": "Tank_Water",
+                    "parent": 0,
+                    "position": {
+                        "x": -6.0,
+                        "y": -16.600000381469728,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "liquidConverter": 1,
+                    "hasHose": false,
+                    "hose": {
+                        "restLength": 2.0,
+                        "maxDragDistance": 6.0,
+                        "boundAngle": 0.0,
+                        "finishDirectionX": -0.05000000074505806,
+                        "minOffsetFromStart": 1.2000000476837159,
+                        "returnTime": 0.6000000238418579,
+                        "isLengthDynamic": true,
+                        "dynamicLengthMultiplier": 0.44999998807907107,
+                        "meshSegmentsCount": 130,
+                        "nodesCount": 8,
+                        "splinePrecission": 30,
+                        "materialPid": 160,
+                        "stepLength": 0.0010000000474974514,
+                        "inertiaCoeff": 0.8999999761581421,
+                        "largeRadius": 0.6499999761581421,
+                        "smallRadius": 0.44999998807907107,
+                        "realToAverageLerpCoeff": 1.0,
+                        "blowLerpCoeff": 0.949999988079071,
+                        "maxStartDirectionOffset": 3.5
+                    },
+                    "overrides": []
+                },
+                {
+                    "uid": "5f142dac1325",
+                    "piece": "PlumberSpawnPoint",
+                    "nodeName": "PlumberSpawnPoint",
+                    "parent": 0,
+                    "position": {
+                        "x": -0.11999999731779099,
+                        "y": -16.68000030517578,
+                        "z": 3.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.37897199392318728,
+                        "z": 0.0,
+                        "w": -0.9254080057144165
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "liquidConverter": 0,
+                    "hasHose": false,
+                    "hose": {
+                        "restLength": 2.0,
+                        "maxDragDistance": 6.0,
+                        "boundAngle": 0.0,
+                        "finishDirectionX": -0.05000000074505806,
+                        "minOffsetFromStart": 1.2000000476837159,
+                        "returnTime": 0.6000000238418579,
+                        "isLengthDynamic": true,
+                        "dynamicLengthMultiplier": 0.44999998807907107,
+                        "meshSegmentsCount": 130,
+                        "nodesCount": 8,
+                        "splinePrecission": 30,
+                        "materialPid": 160,
+                        "stepLength": 0.0010000000474974514,
+                        "inertiaCoeff": 0.8999999761581421,
+                        "largeRadius": 0.6499999761581421,
+                        "smallRadius": 0.44999998807907107,
+                        "realToAverageLerpCoeff": 1.0,
+                        "blowLerpCoeff": 0.949999988079071,
+                        "maxStartDirectionOffset": 3.5
+                    },
+                    "overrides": []
+                },
+                {
+                    "uid": "ef77152e0811",
+                    "piece": "Room_Bathroom_Thin",
+                    "nodeName": "Room_Bathroom_Thin",
+                    "parent": 0,
+                    "position": {
+                        "x": -2.679999828338623,
+                        "y": -4.470002174377441,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "liquidConverter": 0,
+                    "hasHose": false,
+                    "hose": {
+                        "restLength": 2.0,
+                        "maxDragDistance": 6.0,
+                        "boundAngle": 0.0,
+                        "finishDirectionX": -0.05000000074505806,
+                        "minOffsetFromStart": 1.2000000476837159,
+                        "returnTime": 0.6000000238418579,
+                        "isLengthDynamic": true,
+                        "dynamicLengthMultiplier": 0.44999998807907107,
+                        "meshSegmentsCount": 130,
+                        "nodesCount": 8,
+                        "splinePrecission": 30,
+                        "materialPid": 160,
+                        "stepLength": 0.0010000000474974514,
+                        "inertiaCoeff": 0.8999999761581421,
+                        "largeRadius": 0.6499999761581421,
+                        "smallRadius": 0.44999998807907107,
+                        "realToAverageLerpCoeff": 1.0,
+                        "blowLerpCoeff": 0.949999988079071,
+                        "maxStartDirectionOffset": 3.5
+                    },
+                    "overrides": []
+                },
+                {
+                    "uid": "879fb88a87a9",
+                    "piece": "Shower_00",
+                    "nodeName": "Shower_00",
+                    "parent": 0,
+                    "position": {
+                        "x": -2.679999828338623,
+                        "y": 5.029997825622559,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "liquidConverter": 0,
+                    "hasHose": false,
+                    "hose": {
+                        "restLength": 2.0,
+                        "maxDragDistance": 6.0,
+                        "boundAngle": 0.0,
+                        "finishDirectionX": -0.05000000074505806,
+                        "minOffsetFromStart": 1.2000000476837159,
+                        "returnTime": 0.6000000238418579,
+                        "isLengthDynamic": true,
+                        "dynamicLengthMultiplier": 0.44999998807907107,
+                        "meshSegmentsCount": 130,
+                        "nodesCount": 8,
+                        "splinePrecission": 30,
+                        "materialPid": 160,
+                        "stepLength": 0.0010000000474974514,
+                        "inertiaCoeff": 0.8999999761581421,
+                        "largeRadius": 0.6499999761581421,
+                        "smallRadius": 0.44999998807907107,
+                        "realToAverageLerpCoeff": 1.0,
+                        "blowLerpCoeff": 0.949999988079071,
+                        "maxStartDirectionOffset": 3.5
+                    },
+                    "overrides": []
+                },
+                {
+                    "uid": "c598d94ec615",
+                    "piece": "GirlTransform",
+                    "nodeName": "GirlTransform",
+                    "parent": 0,
+                    "position": {
+                        "x": -2.6599998474121095,
+                        "y": -3.8500022888183595,
+                        "z": -2.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "liquidConverter": 0,
+                    "hasHose": false,
+                    "hose": {
+                        "restLength": 2.0,
+                        "maxDragDistance": 6.0,
+                        "boundAngle": 0.0,
+                        "finishDirectionX": -0.05000000074505806,
+                        "minOffsetFromStart": 1.2000000476837159,
+                        "returnTime": 0.6000000238418579,
+                        "isLengthDynamic": true,
+                        "dynamicLengthMultiplier": 0.44999998807907107,
+                        "meshSegmentsCount": 130,
+                        "nodesCount": 8,
+                        "splinePrecission": 30,
+                        "materialPid": 160,
+                        "stepLength": 0.0010000000474974514,
+                        "inertiaCoeff": 0.8999999761581421,
+                        "largeRadius": 0.6499999761581421,
+                        "smallRadius": 0.44999998807907107,
+                        "realToAverageLerpCoeff": 1.0,
+                        "blowLerpCoeff": 0.949999988079071,
+                        "maxStartDirectionOffset": 3.5
+                    },
+                    "overrides": []
+                },
+                {
+                    "uid": "30a71e66a550",
+                    "piece": "CorrugatedHose",
+                    "nodeName": "CorrugatedHose",
+                    "parent": 0,
+                    "position": {
+                        "x": 1.000000238418579,
+                        "y": -13.949997901916504,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "liquidConverter": 0,
+                    "hasHose": true,
+                    "hose": {
+                        "restLength": 2.0,
+                        "maxDragDistance": 6.0,
+                        "boundAngle": 0.0,
+                        "finishDirectionX": -0.10000000149011612,
+                        "minOffsetFromStart": 1.2000000476837159,
+                        "returnTime": 0.6000000238418579,
+                        "isLengthDynamic": true,
+                        "dynamicLengthMultiplier": 0.44999998807907107,
+                        "meshSegmentsCount": 210,
+                        "nodesCount": 8,
+                        "splinePrecission": 30,
+                        "materialPid": 160,
+                        "stepLength": 0.0010000000474974514,
+                        "inertiaCoeff": 0.8999999761581421,
+                        "largeRadius": 0.699999988079071,
+                        "smallRadius": 0.5,
+                        "realToAverageLerpCoeff": 0.699999988079071,
+                        "blowLerpCoeff": 0.949999988079071,
+                        "maxStartDirectionOffset": 2.5
+                    },
+                    "overrides": []
+                },
+                {
+                    "uid": "9f4976a8182a",
+                    "piece": "Pipe_angle_2x2_00",
+                    "nodeName": "Pipe_angle_2x2_00",
+                    "parent": 0,
+                    "position": {
+                        "x": 8.0,
+                        "y": -11.450000762939454,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.7071067690849304,
+                        "w": -0.7071067690849304
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "liquidConverter": 0,
+                    "hasHose": false,
+                    "hose": {
+                        "restLength": 2.0,
+                        "maxDragDistance": 6.0,
+                        "boundAngle": 0.0,
+                        "finishDirectionX": -0.05000000074505806,
+                        "minOffsetFromStart": 1.2000000476837159,
+                        "returnTime": 0.6000000238418579,
+                        "isLengthDynamic": true,
+                        "dynamicLengthMultiplier": 0.44999998807907107,
+                        "meshSegmentsCount": 130,
+                        "nodesCount": 8,
+                        "splinePrecission": 30,
+                        "materialPid": 160,
+                        "stepLength": 0.0010000000474974514,
+                        "inertiaCoeff": 0.8999999761581421,
+                        "largeRadius": 0.6499999761581421,
+                        "smallRadius": 0.44999998807907107,
+                        "realToAverageLerpCoeff": 1.0,
+                        "blowLerpCoeff": 0.949999988079071,
+                        "maxStartDirectionOffset": 3.5
+                    },
+                    "overrides": []
+                },
+                {
+                    "uid": "3d7543a7964f",
+                    "piece": "Pipe_1x5_00",
+                    "nodeName": "Pipe_1x5_00",
+                    "parent": 0,
+                    "position": {
+                        "x": 8.0,
+                        "y": -6.120001316070557,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.7071067690849304,
+                        "w": 0.7071067690849304
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "liquidConverter": 0,
+                    "hasHose": false,
+                    "hose": {
+                        "restLength": 2.0,
+                        "maxDragDistance": 6.0,
+                        "boundAngle": 0.0,
+                        "finishDirectionX": -0.05000000074505806,
+                        "minOffsetFromStart": 1.2000000476837159,
+                        "returnTime": 0.6000000238418579,
+                        "isLengthDynamic": true,
+                        "dynamicLengthMultiplier": 0.44999998807907107,
+                        "meshSegmentsCount": 130,
+                        "nodesCount": 8,
+                        "splinePrecission": 30,
+                        "materialPid": 160,
+                        "stepLength": 0.0010000000474974514,
+                        "inertiaCoeff": 0.8999999761581421,
+                        "largeRadius": 0.6499999761581421,
+                        "smallRadius": 0.44999998807907107,
+                        "realToAverageLerpCoeff": 1.0,
+                        "blowLerpCoeff": 0.949999988079071,
+                        "maxStartDirectionOffset": 3.5
+                    },
+                    "overrides": []
+                },
+                {
+                    "uid": "2a997457bead",
+                    "piece": "Pipe_1x5_00",
+                    "nodeName": "Pipe_1x5_00 (1)",
+                    "parent": 0,
+                    "position": {
+                        "x": 8.0,
+                        "y": -0.790001630783081,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.7071067690849304,
+                        "w": 0.7071067690849304
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "liquidConverter": 0,
+                    "hasHose": false,
+                    "hose": {
+                        "restLength": 2.0,
+                        "maxDragDistance": 6.0,
+                        "boundAngle": 0.0,
+                        "finishDirectionX": -0.05000000074505806,
+                        "minOffsetFromStart": 1.2000000476837159,
+                        "returnTime": 0.6000000238418579,
+                        "isLengthDynamic": true,
+                        "dynamicLengthMultiplier": 0.44999998807907107,
+                        "meshSegmentsCount": 130,
+                        "nodesCount": 8,
+                        "splinePrecission": 30,
+                        "materialPid": 160,
+                        "stepLength": 0.0010000000474974514,
+                        "inertiaCoeff": 0.8999999761581421,
+                        "largeRadius": 0.6499999761581421,
+                        "smallRadius": 0.44999998807907107,
+                        "realToAverageLerpCoeff": 1.0,
+                        "blowLerpCoeff": 0.949999988079071,
+                        "maxStartDirectionOffset": 3.5
+                    },
+                    "overrides": []
+                },
+                {
+                    "uid": "f5f6933202e0",
+                    "piece": "Pipe_1x5_00",
+                    "nodeName": "Pipe_1x5_00 (2)",
+                    "parent": 0,
+                    "position": {
+                        "x": 7.999998092651367,
+                        "y": 4.539999008178711,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.7071067690849304,
+                        "w": 0.7071067690849304
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "liquidConverter": 0,
+                    "hasHose": false,
+                    "hose": {
+                        "restLength": 2.0,
+                        "maxDragDistance": 6.0,
+                        "boundAngle": 0.0,
+                        "finishDirectionX": -0.05000000074505806,
+                        "minOffsetFromStart": 1.2000000476837159,
+                        "returnTime": 0.6000000238418579,
+                        "isLengthDynamic": true,
+                        "dynamicLengthMultiplier": 0.44999998807907107,
+                        "meshSegmentsCount": 130,
+                        "nodesCount": 8,
+                        "splinePrecission": 30,
+                        "materialPid": 160,
+                        "stepLength": 0.0010000000474974514,
+                        "inertiaCoeff": 0.8999999761581421,
+                        "largeRadius": 0.6499999761581421,
+                        "smallRadius": 0.44999998807907107,
+                        "realToAverageLerpCoeff": 1.0,
+                        "blowLerpCoeff": 0.949999988079071,
+                        "maxStartDirectionOffset": 3.5
+                    },
+                    "overrides": []
+                },
+                {
+                    "uid": "a4ba32a0636d",
+                    "piece": "Pipe_angle_2x2_00",
+                    "nodeName": "Pipe_angle_2x2_00 (1)",
+                    "parent": 0,
+                    "position": {
+                        "x": 5.5,
+                        "y": 7.369999885559082,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "liquidConverter": 0,
+                    "hasHose": false,
+                    "hose": {
+                        "restLength": 2.0,
+                        "maxDragDistance": 6.0,
+                        "boundAngle": 0.0,
+                        "finishDirectionX": -0.05000000074505806,
+                        "minOffsetFromStart": 1.2000000476837159,
+                        "returnTime": 0.6000000238418579,
+                        "isLengthDynamic": true,
+                        "dynamicLengthMultiplier": 0.44999998807907107,
+                        "meshSegmentsCount": 130,
+                        "nodesCount": 8,
+                        "splinePrecission": 30,
+                        "materialPid": 160,
+                        "stepLength": 0.0010000000474974514,
+                        "inertiaCoeff": 0.8999999761581421,
+                        "largeRadius": 0.6499999761581421,
+                        "smallRadius": 0.44999998807907107,
+                        "realToAverageLerpCoeff": 1.0,
+                        "blowLerpCoeff": 0.949999988079071,
+                        "maxStartDirectionOffset": 3.5
+                    },
+                    "overrides": []
+                },
+                {
+                    "uid": "9c532b8288b4",
+                    "piece": "Pipe_1x5_00",
+                    "nodeName": "Pipe_1x5_00 (3)",
+                    "parent": 0,
+                    "position": {
+                        "x": 5.170000076293945,
+                        "y": 7.369997501373291,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.0,
+                        "w": 1.0
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "liquidConverter": 0,
+                    "hasHose": false,
+                    "hose": {
+                        "restLength": 2.0,
+                        "maxDragDistance": 6.0,
+                        "boundAngle": 0.0,
+                        "finishDirectionX": -0.05000000074505806,
+                        "minOffsetFromStart": 1.2000000476837159,
+                        "returnTime": 0.6000000238418579,
+                        "isLengthDynamic": true,
+                        "dynamicLengthMultiplier": 0.44999998807907107,
+                        "meshSegmentsCount": 130,
+                        "nodesCount": 8,
+                        "splinePrecission": 30,
+                        "materialPid": 160,
+                        "stepLength": 0.0010000000474974514,
+                        "inertiaCoeff": 0.8999999761581421,
+                        "largeRadius": 0.6499999761581421,
+                        "smallRadius": 0.44999998807907107,
+                        "realToAverageLerpCoeff": 1.0,
+                        "blowLerpCoeff": 0.949999988079071,
+                        "maxStartDirectionOffset": 3.5
+                    },
+                    "overrides": []
+                },
+                {
+                    "uid": "5f9c6a7d29da",
+                    "piece": "Pipe_angle_2x2_00",
+                    "nodeName": "Pipe_angle_2x2_00 (2)",
+                    "parent": 0,
+                    "position": {
+                        "x": -2.6599998474121095,
+                        "y": 4.869997978210449,
+                        "z": 0.0
+                    },
+                    "rotation": {
+                        "x": 0.0,
+                        "y": 0.0,
+                        "z": 0.7071067690849304,
+                        "w": 0.7071067690849304
+                    },
+                    "scale": {
+                        "x": 1.0,
+                        "y": 1.0,
+                        "z": 1.0
+                    },
+                    "liquidConverter": 0,
+                    "hasHose": false,
+                    "hose": {
+                        "restLength": 2.0,
+                        "maxDragDistance": 6.0,
+                        "boundAngle": 0.0,
+                        "finishDirectionX": -0.05000000074505806,
+                        "minOffsetFromStart": 1.2000000476837159,
+                        "returnTime": 0.6000000238418579,
+                        "isLengthDynamic": true,
+                        "dynamicLengthMultiplier": 0.44999998807907107,
+                        "meshSegmentsCount": 130,
+                        "nodesCount": 8,
+                        "splinePrecission": 30,
+                        "materialPid": 160,
+                        "stepLength": 0.0010000000474974514,
+                        "inertiaCoeff": 0.8999999761581421,
+                        "largeRadius": 0.6499999761581421,
+                        "smallRadius": 0.44999998807907107,
+                        "realToAverageLerpCoeff": 1.0,
+                        "blowLerpCoeff": 0.949999988079071,
+                        "maxStartDirectionOffset": 3.5
+                    },
+                    "overrides": []
+                }
+            ],
+            "pipeOrder": [
+                "b1acd41ce818",
+                "30a71e66a550",
+                "9f4976a8182a",
+                "3d7543a7964f",
+                "2a997457bead",
+                "f5f6933202e0",
+                "a4ba32a0636d",
+                "9c532b8288b4",
+                "5f9c6a7d29da"
+            ],
+            "hoseOrder": [
+                "30a71e66a550"
+            ],
+            "finalConnectors": [
+                {
+                    "pieceUid": "5f9c6a7d29da",
+                    "localNode": 12
+                }
+            ],
+            "cameraBounds": [],
+            "tutorialTextPiece": ""
+        }
+    ]
+}

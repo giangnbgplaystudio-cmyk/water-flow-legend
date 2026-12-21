@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc1d927c2a0b41e4b30f620b5a1f3249, type: 3}
+  m_Name: PRElement_joint_i_rot
+  m_EditorClassIdentifier: Assembly-CSharp::FlowLegend.PlumberRush.PRElementDefinition
+  id: joint_i_rot
+  displayName: "Kh\u1EDBp I xoay"
+  category: 0
+  rules: 0
+  fromLevel: 1
+  states:
+  - empty
+  - filled
+  prefab2D: {fileID: 4932013374671462979, guid: f962c3e5a9d1d064384c1c78bbf8a528, type: 3}
+  icon: {fileID: 21300000, guid: 78f2b558c66171f49981685d7b9255df, type: 3}
+  notes: 
+  rotations: 000000005a000000
+  perLiquid: 0
+  liquids: []

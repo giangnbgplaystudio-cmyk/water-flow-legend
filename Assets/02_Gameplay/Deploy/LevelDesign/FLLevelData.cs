@@ -14,6 +14,9 @@ namespace FlowLegend.LevelDesign
         public string levelObjectName = "Level_1";  // name of the FLLevel GameObject (legacy builder uses "Level_1")
         public List<FLSegmentData> segments = new List<FLSegmentData>();
         [TextArea] public string designerNotes = "";
+        /// <summary>Template level ("Level mẫu"): the Level Editor opens it locked (read-only until unlocked for the session).
+        /// Level_001_Original.asset is also treated as a template by path (FLLevelEditSession.IsTemplate), so no migration.</summary>
+        public bool isTemplate;
     }
 
     public enum FLParentSlot { Root = 0, SegmentRoot = 1 }   // under "<Segment>/Root" (normal) or directly under the segment (P2 quirk)
@@ -55,7 +58,10 @@ namespace FlowLegend.LevelDesign
     {
         public string uid;                    // unique within the segment (12 hex chars); duplicates of a segment keep uids
         public FLPieceDefinition piece;
-        public string nodeName;               // instance root name, e.g. "Pipe_1x5_00 (3)"
+        /// <summary>Text levels (FLLevelJson): the piece id read from the file when no FLPieceDefinition has it (piece == null),
+        /// so saving the level again keeps the id instead of dropping it. Empty whenever piece resolved.</summary>
+        [HideInInspector] public string missingPieceId = "";
+        public string nodeName;              // instance root name, e.g. "Pipe_1x5_00 (3)"
         public FLParentSlot parent = FLParentSlot.Root;
         public Vector3 position;              // piece-root localPosition under its parent (Root is identity), exact floats
         /// <summary>Rotation of piece.rotationNode (0 = piece root; hoses: RotationRoot). Exact for imports; 90-degree z steps for new pieces.</summary>

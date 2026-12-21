@@ -92,8 +92,12 @@ namespace FlowLegend
                 var s = _seq;
                 s.OnComplete(() => { s.Kill(); if (_seq == s) _seq = null; });
             }
+            // RECOVERED call is Stop(true) (stop emitting). The Stars particle lives 2 s (size 0 -> 1 at 35 % -> 0 at 84 %),
+            // so the last star kept twinkling beside the coupler for up to ~1.7 s, i.e. still on the clamps when the
+            // shower starts (~1 s after the last connect). MEASURED vid2 frames 298-325: no star left after frame 312 and
+            // none at the shower. ESTIMATED: the live stars are cleared with the stop.
             var ps = _star ? _star.GetComponentInChildren<ParticleSystem>() : null;
-            if (ps) ps.Stop(true);
+            if (ps) ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         }
 
         void OnDisable()

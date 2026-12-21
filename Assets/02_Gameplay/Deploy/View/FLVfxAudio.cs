@@ -126,11 +126,13 @@ namespace FlowLegend
         public AudioClip buttonClick;           // Click01 (UiSoundSettings.DefaultButton)          RECOVERED
 
         // ------------------------------------------------------------------ runtime state
-        class Stream { public Transform emitter; public LiquidStreamSettings s; public float acc; public GameObject owner; public bool emitting; }
+        // front: shower stream drops, drawn by the metaball front band (over the girl); the others go behind the pipe art
+        class Stream { public Transform emitter; public LiquidStreamSettings s; public float acc; public GameObject owner; public bool emitting, front; }
         class Particle
         {
             public GameObject go; public Rigidbody2D rb; public SpriteRenderer[] renderers; public Transform trail;
             public float life, infoLife, startScale, endScale, gravity;
+            public bool front;
         }
 
         readonly List<Stream> _streams = new List<Stream>();
@@ -303,15 +305,32 @@ namespace FlowLegend
         public void ResetPipeFilledSequence() => _pipeFilledIndex = 0;
 
         /// <summary>Final connector (shower head) gets water: spray particles + liquid stream + shower sound.</summary>
-        public GameObject PlayShower(Vector3 worldPos, Transform parent = null)
+        public GameObject PlayShower(Transform outlet, Renderer head = null)
         {
             StopShower();
             OneShot(shower, showerVolume);
-            if (!showerWater) return null;
-            // keep the prefab's authored orientation (root rot (0,270,90) points the spray down the screen)
-            _shower = Instantiate(showerWater, worldPos, showerWater.transform.rotation, parent);
+            if (!showerWater || !outlet) return null;
+            // RECOVERED WaterEffectsManager.CreateWaterEffect @0x10EA848: Instantiate(prefab, ConnectorsTransform[connector]),
+            // so the prefab sits at the outlet node's origin in its frame. P_1 outlet = Connector_Pipes (1), rot 180 deg Z:
+            // the prefab's +Y (muzzle cone r 0.54 across the head width, VFX_Liquid 'left', root 0.43 along it) points DOWN.
+            // The outlet node is hidden in the 2D build (an inactive parent would hide the FX), so the prefab takes its pose
+            // (world scale 1 in P_1-P_3) under the head's active parent instead.
+            _shower = Instantiate(showerWater, outlet.position, outlet.rotation, head ? head.transform.parent : null);
+            // MEASURED (vid2 frames 326-338, owner review): the muzzle streaks start under the head; the head mesh covers their base.
+            // In 2D that means the muzzle draws just behind the head sprite.
+            var muzzle = FindChild(_shower.transform, "muzzle");
+            if (muzzle && head)
+            {
+                var pr = muzzle.GetComponent<ParticleSystemRenderer>();
+                if (pr) { pr.sortingLayerID = head.sortingLayerID; pr.sortingOrder = head.sortingOrder - 1; }
+            }
+            // water_spheres (one burst, world velocityOverLifetime y +10) spawns 4.61 u off the emission axis along the
+            // root's local Y, i.e. off the view plane in 3D. MEASURED: vid2 frames 322-380 show no sphere burst at the
+            // shower; drawn as flat sprites it bursts big cyan circles over the head. ESTIMATED: hidden in 3D by depth.
+            var spheres = FindChild(_shower.transform, "water_spheres");
+            if (spheres) spheres.gameObject.SetActive(false);
             PlayAll(_shower);
-            AddStream(_shower, EmitterOf(_shower), showerStream);
+            AddStream(_shower, EmitterOf(_shower), showerStream, true);
             return _shower;
         }
 
@@ -341,8 +360,12 @@ namespace FlowLegend
         void StartLeak(Transform openEnd, GameObject prefab, LiquidStreamSettings s)
         {
             if (!openEnd || !prefab || _leaks.ContainsKey(openEnd)) return;
+            var owner = TopSprite(openEnd);
             var go = Instantiate(prefab, openEnd, false);
             _leaks[openEnd] = go;
+            // Like the shower muzzle: the burst draws just behind the open-end connector sprite, so the connector art
+            // covers its base. Every sub-system keeps its prefab order relative to the others (top one = owner - 1).
+            if (owner) SortBelow(go, owner);
             PlayAll(go);
             AddStream(go, EmitterOf(go), s);
             OneShot(waterDrip);
@@ -468,6 +491,32 @@ namespace FlowLegend
                 ps.Stop(false, ParticleSystemStopBehavior.StopEmitting);
         }
 
+        /// <summary>Front-most enabled sprite under t (by sorting layer, then order): the connector art of an open end.</summary>
+        static SpriteRenderer TopSprite(Transform t)
+        {
+            SpriteRenderer best = null;
+            foreach (var r in t.GetComponentsInChildren<SpriteRenderer>(false))
+            {
+                if (!r.enabled) continue;
+                if (!best) { best = r; continue; }
+                int lv = SortingLayer.GetLayerValueFromID(r.sortingLayerID), bv = SortingLayer.GetLayerValueFromID(best.sortingLayerID);
+                if (lv > bv || (lv == bv && r.sortingOrder > best.sortingOrder)) best = r;
+            }
+            return best;
+        }
+
+        static void SortBelow(GameObject go, Renderer owner)
+        {
+            var prs = go.GetComponentsInChildren<ParticleSystemRenderer>(true);
+            int maxOff = int.MinValue;
+            foreach (var pr in prs) maxOff = Mathf.Max(maxOff, pr.sortingOrder);
+            foreach (var pr in prs)
+            {
+                pr.sortingLayerID = owner.sortingLayerID;
+                pr.sortingOrder = owner.sortingOrder - 1 - (maxOff - pr.sortingOrder);
+            }
+        }
+
         static Transform EmitterOf(GameObject go)
         {
             var t = FindChild(go.transform, "VFX_Liquid");   // RECOVERED: LiquidSource lives on child "VFX_Liquid"
@@ -496,7 +545,7 @@ namespace FlowLegend
         const float MaxTrailScale = 5f, TrailLerp = 0.01f, TrailBase = 0.9f;
         float _clock; int _vframe;
 
-        void AddStream(GameObject owner, Transform emitter, LiquidStreamSettings s)
+        void AddStream(GameObject owner, Transform emitter, LiquidStreamSettings s, bool front = false)
         {
             if (!liquidParticle || !useLiquidStream) return;
             // RECOVERED LiquidSource.Play @0x10600C0: isEmitting only if the source is inside the camera viewport (0..1)
@@ -507,7 +556,21 @@ namespace FlowLegend
                 var v = cam.WorldToViewportPoint(emitter.position);
                 inView = v.x >= 0f && v.x <= 1f && v.y >= 0f && v.y <= 1f;
             }
-            _streams.Add(new Stream { owner = owner, emitter = emitter, s = s, emitting = inView });
+            _streams.Add(new Stream { owner = owner, emitter = emitter, s = s, emitting = inView, front = front });
+        }
+
+        void OnEnable() => FLLiquidComposite.FieldPass += OnLiquidFieldPass;
+        void OnDisable() => FLLiquidComposite.FieldPass -= OnLiquidFieldPass;
+
+        /// <summary>Metaball bands (FLLiquidComposite): pass 0 draws the back drops, 1 the front (shower) drops, 2 restores.</summary>
+        void OnLiquidFieldPass(int pass)
+        {
+            foreach (var p in _live)
+            {
+                bool show = pass == 2 || (pass == 1) == p.front;
+                foreach (var r in p.renderers)
+                    if (r && r.name != "Volume") r.enabled = show;   // Volume stays off (CreateParticle)
+            }
         }
 
         void RemoveStreams(GameObject owner) => _streams.RemoveAll(x => x.owner == owner);
@@ -586,6 +649,7 @@ namespace FlowLegend
             float r = st.s.spawnRadius * UnityEngine.Random.value, a = 2f * Mathf.PI * UnityEngine.Random.value;
             Vector3 pos = e.position + new Vector3(Mathf.Cos(a) * r, Mathf.Sin(a) * r, 0f);
             p.go.transform.SetPositionAndRotation(pos, Quaternion.identity);
+            p.front = st.front;
             p.life = 0f; p.infoLife = st.s.life; p.startScale = st.s.startScale; p.endScale = st.s.endScale; p.gravity = st.s.additionalGravity;
             // RECOVERED LiquidParticle.Initialize: localScale = startScale (absolute)
             p.go.transform.localScale = new Vector3(p.startScale, p.startScale, 1f);

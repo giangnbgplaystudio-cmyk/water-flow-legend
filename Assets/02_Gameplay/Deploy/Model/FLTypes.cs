@@ -25,7 +25,8 @@ namespace FlowLegend
         public const float HoseOffsetMaxStartAngle = 175f;
         public const float DragTouchDeadZone = 0.1f;
         public const float DragMinTargetMove = 0.05f;
-        // ESTIMATED  pipe length unit -> world units (Pipe_1x5 pipeLength 2.25 spans 5 world units)
+        // ESTIMATED  pipe length unit -> world units (Pipe_1x5 pipeLength 2.25 spans 5 world units). Geometry only:
+        // flow timing uses the raw pipeLength (RECOVERED WaterFlowController.FillPipe @0x10EBEF8, see FLPipe.FillDuration)
         public const float PipeLengthToWorld = 5f / 2.25f;
         // ESTIMATED  connect / link tolerances measured from Segment_P_1 geometry (pipe gaps 0.26-0.41, hose start gap 0.96-1.16)
         public const float PipeLinkDistance = 0.5f;

@@ -109,7 +109,8 @@ public class GameController : MonoBehaviour
 
     public void Init()
     {
-        Application.targetFrameRate = 120;
+        // RECOVERED Flow Legends GameManager.Awake @0x111062C: targetFrameRate = 60 (the hose rope and its bubbles step per frame)
+        Application.targetFrameRate = 60;
         Screen.sleepTimeout = SleepTimeout.NeverSleep;
 
         // ===== CORE 1-3: dữ liệu người chơi, data tĩnh, thông số segment (luôn chạy, trước mọi tính năng) =====

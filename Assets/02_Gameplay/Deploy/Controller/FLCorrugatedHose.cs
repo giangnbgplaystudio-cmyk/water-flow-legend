@@ -84,8 +84,11 @@ namespace FlowLegend
         const float NodeOffsetK = 0.25f, NodeOffsetMin = 0.001f, NodeOffsetMax = 1.2f;
         const float FirstHandleTurn = 0.5f, LastHandleTurn = 0.3f, CubicK1 = 0.5f, CubicK2 = 0.25f;
         // RECOVERED ElasticRopeNode.ApplyPrecalculations @0x10544D4: v = inertia + 0.15 (target - pos); pos += v;
-        // inertia = v * InertiaCoeff. Runs from ElasticRopeController.FixedUpdate (original fixed step 1/60).
-        const float RopeSpring = 0.15f, RopeStep = 1f / 60f;
+        // inertia = v * InertiaCoeff. Runs from ElasticRopeController.FixedUpdate. RECOVERED step: the original never sets
+        // Time.fixedDeltaTime (no caller of set_fixedDeltaTime in libil2cpp.so) and its TimeManager.asset Fixed Timestep is
+        // 0.02 s, so the rope stepped at 50 Hz. Replayed on a virtual clock; the drawn nodes are interpolated between the
+        // last two steps (ESTIMATED, smoothness only: adds at most one step of visual lag, the step physics is unchanged).
+        const float RopeSpring = 0.15f, RopeStep = 0.02f;
         // ESTIMATED: return ease is not serialized anywhere (CreateReturnSequence body not decoded)
         const Ease ReturnEase = Ease.OutCubic;
         // ESTIMATED: fade the idle sway in so it never jumps when the hose comes to rest
@@ -111,6 +114,12 @@ namespace FlowLegend
         /// <summary>Spline points in world space + their summed length (ElasticRopeController.splinePoints / splineLength).</summary>
         public readonly System.Collections.Generic.List<Vector3> SplineWorld = new System.Collections.Generic.List<Vector3>(40);
         public float SplineLength { get; private set; }
+        /// <summary>
+        /// RECOVERED CorrugatedHose.get_Length @0x10DA478: isLengthDynamic ? dynamicLengthMultiplier * elasticRope.splineLength
+        /// (+0x78, mesh-local like SplineLength) : pipeLength. Read by FLPipe.FillDuration once per fill / drain start.
+        /// ESTIMATED: before the first spline is built (SplineLength 0) the serialized pipeLength is used.
+        /// </summary>
+        public float FlowLength => isLengthDynamic && SplineLength > 0f ? dynamicLengthMultiplier * SplineLength : (pipe ? pipe.pipeLength : 1f);
         FLHoseParticleSystem[] _particleSystems;
 
         [System.NonSerialized] public FLEnd fixedEnd, freeEnd;
@@ -142,6 +151,7 @@ namespace FlowLegend
         static readonly int Hose2DShadowId = Shader.PropertyToID("_Hose2DShadow");
         // rope state
         Vector3[] _nodes, _target, _inertia, _ord, _line;
+        Vector3[] _prevNodes, _draw;   // nodes before the last rope step, and the interpolated nodes that are drawn
         readonly Vector3[] _cubic = new Vector3[16];
         bool _nodesInit;
         float _ropeClock;
@@ -216,7 +226,7 @@ namespace FlowLegend
         /// fill and bubbles line up with the original tube. Hose2D.shader draws outline / skin / core / shadow per pixel.
         /// The ribbon is sorted like a sprite (sortingLayerName2D / sortingOrder2D); the shadow is a second renderer.
         /// </summary>
-        void Setup2D(GameObject go)
+        void Setup2D(GameObject go, Transform shadowParent = null)
         {
             Material mat = material2D;
             if (!mat) Debug.LogError("[FLCorrugatedHose] material2D (FlowLegend/Hose2D) not set", this);
@@ -249,7 +259,8 @@ namespace FlowLegend
             if (shadow2D)
             {
                 var sgo = new GameObject("HoseMeshShadow");
-                sgo.transform.SetParent(transform, false);   // same local space as HoseMesh (both identity under the hose)
+                sgo.hideFlags = go.hideFlags;   // None at runtime; HideAndDontSave for the edit-mode preview
+                sgo.transform.SetParent(shadowParent ? shadowParent : transform, false);   // same local space as HoseMesh (both identity under the hose)
                 sgo.layer = gameObject.layer;
                 sgo.AddComponent<MeshFilter>().sharedMesh = m;
                 _shadowMr = sgo.AddComponent<MeshRenderer>();
@@ -260,6 +271,30 @@ namespace FlowLegend
                 _shadowMr.SetPropertyBlock(_shadowMpb);
             }
         }
+
+#if UNITY_EDITOR
+        /// <summary>
+        /// EDIT MODE ONLY (called by the editor's FLHoseEditPreview, never in Play): the hose body is a runtime mesh, so
+        /// an edit-mode view showed only the two end caps. Builds the rest-pose ribbon with the runtime spline + mesh
+        /// code (UpdateSpline / Build2DMesh, no fill) on a HideAndDontSave object at the hose's pose: never saved, never
+        /// pickable, never dirties the scene. The caller owns (and destroys) the returned object and its mesh.
+        /// </summary>
+        public GameObject BuildEditorPreview()
+        {
+            if (Application.isPlaying || !material2D || !firstPoint || !lastPoint || !firstDirection || !lastDirection) return null;
+            var go = UnityEditor.EditorUtility.CreateGameObjectWithHideFlags("HosePreview(EditMode) " + name, HideFlags.HideAndDontSave);
+            go.layer = gameObject.layer;
+            go.transform.SetPositionAndRotation(transform.position, transform.rotation);
+            go.transform.localScale = transform.lossyScale;
+            _mpb = new MaterialPropertyBlock();
+            _nodesInit = false;
+            Setup2D(go, go.transform);
+            UpdateSpline();
+            // drop the edit-mode references (runtime state is rebuilt by Awake in Play)
+            _mr = null; _shadowMr = null; _shadowMpb = null; _mesh = null; _v2d = null; _nodesInit = false;
+            return go;
+        }
+#endif
 
         static void ConfigureFlat(MeshRenderer r, string layer, int order)
         {
@@ -710,6 +745,7 @@ namespace FlowLegend
             {
                 _nodes = new Vector3[n]; _target = new Vector3[n]; _inertia = new Vector3[n];
                 _ord = new Vector3[n]; _line = new Vector3[n]; _nodesInit = false;
+                _prevNodes = new Vector3[n]; _draw = new Vector3[n];
             }
             if (_bern != null && _bernN == n && _bernPrec == prec) return;
             // RECOVERED Bezier.PrepareMullers @0x105AC6C: m[k, j] = C(n-1, k) t^k (1-t)^(n-1-k), t = j / (prec - 1)
@@ -761,17 +797,23 @@ namespace FlowLegend
         /// Middle targets (3 .. n-4) = GetCubicSpline(P0 = node[2], P1 = node[2] + 0.5 L (node[2] - node[1]),
         /// P2 = node[n-4].position + 0.25 L (node[n-3] - node[n-2]), P3 = node[n-3], n-4 points), L = |node[2]-node[n-3]|.
         /// </summary>
-        void ArrangeNodes(Vector3 first, Vector3 last, Vector3 dF, Vector3 dL, float z, int n)
+        static void HandleNodes(Vector3 first, Vector3 last, Vector3 dF, Vector3 dL, float z,
+            out Vector3 n1, out Vector3 n2, out Vector3 nm2, out Vector3 nm3)
         {
             float off = Mathf.Clamp(NodeOffsetK * Vector3.Distance(first, last), NodeOffsetMin, NodeOffsetMax);
-            _target[0] = first; _target[n - 1] = last;
-            Vector3 n1 = first + dF * off, nm2 = last + dL * off;
+            n1 = first + dF * off; nm2 = last + dL * off;
             Vector3 A = nm2 - n1;
             Vector3 hF = dF * off, hL = dL * off;
             Vector3 h1 = Quaternion.Euler(0f, 0f, Vector3.SignedAngle(hF, A, Vector3.forward) * FirstHandleTurn) * hF;
             Vector3 h2 = Quaternion.Euler(0f, 0f, Vector3.SignedAngle(hL, -A, Vector3.forward) * LastHandleTurn) * hL;
-            Vector3 n2 = n1 + h1, nm3 = nm2 + h2;
+            n2 = n1 + h1; nm3 = nm2 + h2;
             n1.z = nm2.z = n2.z = nm3.z = z;
+        }
+
+        void ArrangeNodes(Vector3 first, Vector3 last, Vector3 dF, Vector3 dL, float z, int n)
+        {
+            _target[0] = first; _target[n - 1] = last;
+            HandleNodes(first, last, dF, dL, z, out var n1, out var n2, out var nm2, out var nm3);
             _target[1] = _nodes[1] = n1; _target[n - 2] = _nodes[n - 2] = nm2;
             _target[2] = _nodes[2] = n2; _target[n - 3] = _nodes[n - 3] = nm3;
             if (n < 7) return;
@@ -798,7 +840,7 @@ namespace FlowLegend
             Vector3 dL = lastDirection.position - lastPoint.position; dL.z = 0f;
             dL = dL.sqrMagnitude > 1e-8f ? dL.normalized : Vector3.left;
             // RECOVERED ElasticRopeController.FixedUpdate -> UpdateSelf: ArrangeNodesBySpline + ApplyPrecalculations per
-            // node, on the original 60 Hz fixed step (replayed on a virtual clock so our frame rate does not matter).
+            // node, on the original 50 Hz fixed step (replayed on a virtual clock so our frame rate does not matter).
             if (!_nodesInit)
             {
                 for (int i = 0; i < n; i++) _nodes[i] = Vector3.Lerp(first, last, i / (float)(n - 1));
@@ -808,12 +850,14 @@ namespace FlowLegend
                     for (int i = 0; i < n; i++) { _nodes[i] = _target[i]; _inertia[i] = Vector3.zero; }
                 }
                 _nodesInit = true; _ropeClock = 0f;
+                System.Array.Copy(_nodes, _prevNodes, n);
             }
             _ropeClock += Mathf.Max(0f, Time.deltaTime);
             int guard = 0;
             while (_ropeClock >= RopeStep && guard++ < 8)
             {
                 _ropeClock -= RopeStep;
+                System.Array.Copy(_nodes, _prevNodes, n);
                 ArrangeNodes(first, last, dF, dL, z, n);
                 for (int i = 1; i < n - 1; i++)
                 {
@@ -825,10 +869,17 @@ namespace FlowLegend
             }
             if (guard >= 8) _ropeClock = 0f;
             _nodes[0] = first; _nodes[n - 1] = last;
+            // Render interpolation (ESTIMATED): inertial nodes are drawn between the last two 50 Hz steps; the ends
+            // follow the live pose and the four handle nodes (no inertia, pure functions of the ends) are rebuilt from it,
+            // so the tip never lags the finger more than the step physics itself.
+            float alpha = Mathf.Clamp01(_ropeClock / RopeStep);
+            for (int i = 1; i < n - 1; i++) _draw[i] = Vector3.LerpUnclamped(_prevNodes[i], _nodes[i], alpha);
+            _draw[0] = first; _draw[n - 1] = last;
+            HandleNodes(first, last, dF, dL, z, out _draw[1], out _draw[2], out _draw[n - 2], out _draw[n - 3]);
             // RECOVERED: ord = Uniform(pre); line = LerpLines(pre, ord, clamp01(realToAverageLerpCoeff))
-            Uniform(_nodes, _ord);
+            Uniform(_draw, _ord);
             float lc = Mathf.Clamp01(realToAverageLerpCoeff);
-            for (int i = 0; i < n; i++) _line[i] = _nodes[i] + lc * (_ord[i] - _nodes[i]);
+            for (int i = 0; i < n; i++) _line[i] = _draw[i] + lc * (_ord[i] - _draw[i]);
             float len = 0f;
             SplineWorld.Clear();
             for (int j = 0; j < steps; j++)

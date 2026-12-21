@@ -191,8 +191,8 @@ namespace FlowLegend.LevelDesign.EditorTools
         [MenuItem("FlowLegend/Level Editor/Build All Levels", false, 122)]
         static void BuildAll()
         {
-            var list = AssetDatabase.LoadAssetAtPath<FLLevelList>(LevelListPath);
-            if (!list || list.levels.Count == 0) { EditorUtility.DisplayDialog("Level Editor", "Chưa có FLLevelList / level nào.", "OK"); return; }
+            var list = FLLevelStore.List;   // the text levels Resources/Levels/Level_n.txt
+            if (!list || list.levels.Count == 0) { EditorUtility.DisplayDialog("Level Editor", "Chưa có level nào trong " + FLLevelStore.LevelsDir + ".", "OK"); return; }
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             int fail = 0;
             foreach (var l in list.levels)

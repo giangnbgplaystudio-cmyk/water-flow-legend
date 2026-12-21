@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc1d927c2a0b41e4b30f620b5a1f3249, type: 3}
+  m_Name: PRElement_valve_timer
+  m_EditorClassIdentifier: Assembly-CSharp::FlowLegend.PlumberRush.PRElementDefinition
+  id: valve_timer
+  displayName: "Van h\u1EB9n gi\u1EDD"
+  category: 3
+  rules: 1
+  fromLevel: 52
+  states:
+  - open
+  - locked
+  prefab2D: {fileID: 1727755217714383880, guid: 321fa99ed43b4084e9f46f0d49750cac, type: 3}
+  icon: {fileID: 21300000, guid: d9c04795d3bd9114f8c71428cfc0df8a, type: 3}
+  notes: "Planned after level 30 (d\u1EF1 ki\u1EBFn d\xF9ng sau m\xE0n 30). Ch\u01B0a
+    c\xF3 lu\u1EADt."
+  rotations: 
+  perLiquid: 0
+  liquids: []

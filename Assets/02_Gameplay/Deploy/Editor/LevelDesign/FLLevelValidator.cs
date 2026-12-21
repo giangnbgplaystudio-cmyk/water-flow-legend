@@ -17,6 +17,9 @@ namespace FlowLegend.LevelDesign.EditorTools
     {
         public FLSeverity severity;
         public string code;
+        /// <summary>Variant of a shared code ("" = the code alone). Additive (B2): codes and texts are unchanged.
+        /// Values: FLLevelValidator.Kind* constants. Catalog key = code or "code:kind" (FLMessageCatalog.Key).</summary>
+        public string kind = "";
         public string text;                 // Vietnamese, ready to show
         public int segmentIndex;
         public string pieceUid = "";        // "" = segment-level
@@ -39,6 +42,17 @@ namespace FlowLegend.LevelDesign.EditorTools
         public List<List<FLHoseAssignment>> solutions = new List<List<FLHoseAssignment>>();   // minimal first, max 20
         public List<string> hosesUnusedInAllSolutions = new List<string>();
         public List<FLHoseReach> reach = new List<FLHoseReach>();
+
+        // ---- B12: the ONE solution count every UI shows ("Giải được n cách", I032, checklist, top bar, Xem cách giải).
+        // solutionCount counts every winning hose combination (supersets of a minimal one included) and is NOT shown.
+
+        /// <summary>Number of cách giải shown to the GD: minimal solutions (no winning proper subset); 0 when not solvable.</summary>
+        public int ShownSolutionCount => solvable ? minimalSolutionCount : 0;
+        /// <summary>How many of the shown cách giải are listed in <see cref="solutions"/> (minimal first, list max 20):
+        /// the "Xem cách giải" picker cycles 0 .. ShownSolutionsListed - 1.</summary>
+        public int ShownSolutionsListed => Math.Min(ShownSolutionCount, solutions.Count);
+        /// <summary>True when the count may be too low (W034: the solver stopped early).</summary>
+        public bool CountMayBeLow => truncated;
     }
 
     public sealed class FLValidationReport
@@ -70,7 +84,7 @@ namespace FlowLegend.LevelDesign.EditorTools
             var rep = new FLValidationReport { segmentIndex = segmentIndex };
             if (!level || segmentIndex < 0 || segmentIndex >= level.segments.Count)
             {
-                Msg(rep, FLSeverity.Error, "E003", "Tham chiếu đoạn bị hỏng.");
+                Msg(rep, FLSeverity.Error, "E003", "Tham chiếu đoạn bị hỏng.", kind: KindRefSegment);
                 return rep;
             }
             var seg = level.segments[segmentIndex];
@@ -82,10 +96,10 @@ namespace FlowLegend.LevelDesign.EditorTools
                 try
                 {
                     b = FLLevelSceneBuilder.BuildLogicPreview(seg, log);
-                    if (b == null) Msg(rep, FLSeverity.Error, "E003", "Không dựng được đoạn: " + string.Join("; ", log.Where(l => l.StartsWith("ERROR")).Take(3)));
+                    if (b == null) Msg(rep, FLSeverity.Error, "E003", "Không dựng được đoạn: " + string.Join("; ", log.Where(l => l.StartsWith("ERROR")).Take(3)), kind: KindBuildFailed);
                     else rep.snapshot = FLSegmentSnapshot.Capture(b);
                 }
-                catch (Exception e) { Msg(rep, FLSeverity.Error, "E003", "Lỗi khi dựng đoạn: " + e.Message); Debug.LogException(e); }
+                catch (Exception e) { Msg(rep, FLSeverity.Error, "E003", "Lỗi khi dựng đoạn: " + e.Message, kind: KindBuildFailed); Debug.LogException(e); }
                 finally { b?.Dispose(); }
                 if (rep.snapshot != null) SnapshotRules(seg, rep, options);
             }
@@ -106,14 +120,37 @@ namespace FlowLegend.LevelDesign.EditorTools
             return l;
         }
 
+        /// <summary>B12: shown solution count of a report (FLSolveResult.ShownSolutionCount); -1 = not known (no report, build
+        /// failed or solver off).</summary>
+        public static int SolutionCount(FLValidationReport r) => r?.solve != null ? r.solve.ShownSolutionCount : -1;
+
+        /// <summary>B12: GD summary line of the solver, same count everywhere: "Giải được 2 cách · cần 1 ống mềm",
+        /// "Giải được ít nhất 20 cách · ..." (truncated), "Chưa có cách giải", "" when not known.</summary>
+        public static string SolutionSummary(FLValidationReport r) => SolutionSummary(r?.solve);
+
+        /// <summary>Same line for a solver result alone (integration: the checklist formats FLSolveResult).</summary>
+        public static string SolutionSummary(FLSolveResult s)
+        {
+            if (s == null) return "";
+            if (!s.solvable) return s.truncated ? "Chưa tìm thấy cách giải (máy chưa thử hết)" : "Chưa có cách giải";
+            string n = (s.truncated ? "ít nhất " : "") + s.ShownSolutionCount.ToString(Inv);
+            return $"Giải được {n} cách · cần {Math.Max(0, s.minHosesNeeded).ToString(Inv)} ống mềm";
+        }
+
         // ------------------------------------------------------------------ helpers
 
+        // B2 variant keys of shared codes (FLValidationMessage.kind)
+        public const string KindRefSegment = "ref_segment", KindBuildFailed = "build_failed", KindDupUid = "dup_uid", KindOrderMismatch = "order_mismatch",
+                            KindRefFinal = "ref_final", KindRefCamera = "ref_camera", KindRefTutorial = "ref_tutorial", KindRefOverride = "ref_override",
+                            KindDataOther = "data_other", KindMissingShower = "missing_shower", KindMissingRoom = "missing_room",
+                            KindMissingFloor = "missing_floor", KindMissingPlumber = "missing_plumber", KindMissingGirl = "missing_girl";
+
         static FLValidationMessage Msg(FLValidationReport r, FLSeverity s, string code, string text, string uid = "", int port = -1, Vector3? pos = null,
-                                       string other = "", int otherPort = -1)
+                                       string other = "", int otherPort = -1, string kind = "")
         {
             var m = new FLValidationMessage
             {
-                severity = s, code = code, text = text, segmentIndex = r.segmentIndex, pieceUid = uid ?? "", portIndex = port,
+                severity = s, code = code, kind = kind ?? "", text = text, segmentIndex = r.segmentIndex, pieceUid = uid ?? "", portIndex = port,
                 otherPieceUid = other ?? "", otherPortIndex = otherPort, hasPosition = pos.HasValue, position = pos ?? Vector3.zero
             };
             r.messages.Add(m);
@@ -138,39 +175,40 @@ namespace FlowLegend.LevelDesign.EditorTools
             {
                 if (p == null) continue;
                 if (!p.piece) { Msg(r, FLSeverity.Error, "E001", $"Mảnh {p.nodeName} mất định nghĩa (piece library).", p.uid, -1, p.position); fatal = true; }
-                if (string.IsNullOrEmpty(p.uid) || !uids.Add(p.uid)) { Msg(r, FLSeverity.Error, "E002", $"Mã mảnh trùng / rỗng: {p.nodeName}.", p.uid); fatal = true; }
+                if (string.IsNullOrEmpty(p.uid) || !uids.Add(p.uid)) { Msg(r, FLSeverity.Error, "E002", $"Mã mảnh trùng / rỗng: {p.nodeName}.", p.uid, kind: KindDupUid); fatal = true; }
             }
             if (!fatal)
             {
                 var errs = FLLevelExpander.Check(seg);
                 if (errs.Any(e => e.StartsWith("pipeOrder") || e.StartsWith("hoseOrder")))
                 {
-                    Msg(r, FLSeverity.Error, "E002", "Thứ tự ống không khớp danh sách mảnh.");
+                    Msg(r, FLSeverity.Error, "E002", "Thứ tự ống không khớp danh sách mảnh.", kind: KindOrderMismatch);
                     fatal = true;
                 }
                 foreach (var e in errs.Where(e => e.StartsWith("final") || e.StartsWith("camera bounds") || e.StartsWith("tutorial") || e.Contains("override")))
                 {
                     string what = e.StartsWith("final") ? "ống đích" : e.StartsWith("camera") ? "biên camera" : e.StartsWith("tutorial") ? "chữ hướng dẫn" : "override";
-                    Msg(r, FLSeverity.Error, "E003", $"Tham chiếu {what} bị hỏng.");
+                    string kind = e.StartsWith("final") ? KindRefFinal : e.StartsWith("camera") ? KindRefCamera : e.StartsWith("tutorial") ? KindRefTutorial : KindRefOverride;
+                    Msg(r, FLSeverity.Error, "E003", $"Tham chiếu {what} bị hỏng.", kind: kind);
                     fatal = true;
                 }
-                if (!fatal && errs.Count > 0) { foreach (var e in errs) Msg(r, FLSeverity.Error, "E003", e); fatal = true; }
+                if (!fatal && errs.Count > 0) { foreach (var e in errs) Msg(r, FLSeverity.Error, "E003", e, kind: KindDataOther); fatal = true; }
             }
             if (seg.orthoSizeMode == FLLevelSegment.OrthoSizeMode.Bounds && seg.cameraBounds.Count(u => seg.Find(u) != null) < 2)
             { Msg(r, FLSeverity.Error, "E090", "Chế độ camera Bounds cần 2 điểm CameraBounds."); fatal = true; }
 
             bool Has(Func<FLPlacedPiece, bool> f) => seg.pieces.Any(p => p?.piece && f(p));
-            if (!Has(p => p.piece.category == FLPieceCategory.Shower)) Msg(r, FLSeverity.Warning, "W080", "Thiếu vòi sen.");
-            if (!Has(p => p.piece.category == FLPieceCategory.Room)) Msg(r, FLSeverity.Warning, "W080", "Thiếu phòng tắm.");
-            if (!Has(p => p.piece.category == FLPieceCategory.Floor)) Msg(r, FLSeverity.Warning, "W080", "Thiếu sàn.");
-            if (!Has(p => p.piece.id == "PlumberSpawnPoint")) Msg(r, FLSeverity.Warning, "W082", "Thiếu nhân vật thợ.");
+            if (!Has(p => p.piece.category == FLPieceCategory.Shower)) Msg(r, FLSeverity.Warning, "W080", "Thiếu vòi sen.", kind: KindMissingShower);
+            if (!Has(p => p.piece.category == FLPieceCategory.Room)) Msg(r, FLSeverity.Warning, "W080", "Thiếu phòng tắm.", kind: KindMissingRoom);
+            if (!Has(p => p.piece.category == FLPieceCategory.Floor)) Msg(r, FLSeverity.Warning, "W080", "Thiếu sàn.", kind: KindMissingFloor);
+            if (!Has(p => p.piece.id == "PlumberSpawnPoint")) Msg(r, FLSeverity.Warning, "W082", "Thiếu nhân vật thợ.", kind: KindMissingPlumber);
             if (!Has(p => p.piece.id == "GirlTransform"))
             {
                 // P2 / P3 of the original game carry the older GirlSpawnPoint marker instead (kept 1:1 by the import)
                 var legacy = seg.pieces.FirstOrDefault(p => p?.piece && p.piece.id == "GirlSpawnPoint");
                 if (legacy != null)
                     Msg(r, FLSeverity.Info, "I083", "Cô gái dùng điểm cũ GirlSpawnPoint (như bản gốc): bản dựng hiện chỉ sinh nhân vật ở GirlTransform. Level mới hãy dùng mảnh \"Cô gái\".", legacy.uid);
-                else Msg(r, FLSeverity.Warning, "W082", "Thiếu nhân vật cô gái.");
+                else Msg(r, FLSeverity.Warning, "W082", "Thiếu nhân vật cô gái.", kind: KindMissingGirl);
             }
             foreach (var p in seg.pieces)
                 if (p?.overrides != null && p.overrides.Count > 0)

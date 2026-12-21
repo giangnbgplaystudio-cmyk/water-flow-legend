@@ -10,7 +10,7 @@ public class StartLoading : MonoBehaviour
     public bool clearData;
     public void Init()
     {
-        Application.targetFrameRate = 120;
+        Application.targetFrameRate = 60;   // RECOVERED Flow Legends GameManager.Awake @0x111062C (see GameController.Init)
         progressBar.fillAmount = 0f;
   
             StartCoroutine(ChangeScene());

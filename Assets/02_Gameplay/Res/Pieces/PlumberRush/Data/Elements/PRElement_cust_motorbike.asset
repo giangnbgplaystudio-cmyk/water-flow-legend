@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc1d927c2a0b41e4b30f620b5a1f3249, type: 3}
+  m_Name: PRElement_cust_motorbike
+  m_EditorClassIdentifier: Assembly-CSharp::FlowLegend.PlumberRush.PRElementDefinition
+  id: cust_motorbike
+  displayName: "Xe m\xE1y"
+  category: 4
+  rules: 0
+  fromLevel: 1
+  states:
+  - waiting
+  - happy
+  prefab2D: {fileID: 8223948850149293583, guid: eb63a57db39257a41be4efcff8e1c3f5, type: 3}
+  icon: {fileID: 21300000, guid: d1656060dedc03749b7bd6546234d3b2, type: 3}
+  notes: 
+  rotations: 
+  perLiquid: 0
+  liquids:
+  - xang

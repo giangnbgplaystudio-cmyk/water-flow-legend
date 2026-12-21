@@ -8,7 +8,8 @@ namespace FlowLegend
     /// <summary>
     /// Port of LevelSegment / LevelSegmentBase serialized data + the runtime role of WaterFlowController/PipesController.
     /// Camera (Bounds mode), final connectors and all pipe/hose data are RECOVERED from the segment prefab.
-    /// Flow propagation order/timing is ESTIMATED (WaterFlowController method bodies not disassembled yet).
+    /// Flow timing is RECOVERED (WaterFlowController.FillPipe / OnFilled / CheckFinalConnector, see UpdateFlow); the
+    /// per-frame time-budget carry across joints and the drain modifier are ESTIMATED.
     /// </summary>
     public class FLLevelSegment : MonoBehaviour
     {
@@ -200,6 +201,45 @@ namespace FlowLegend
             }
         }
 
+        /// <summary>
+        /// The pipe's own coupler at e is hidden in favour of the hose's start cap, but the 2D start cap (baked sprite,
+        /// pivot on its back face) stops ~0.35 u before the pipe end, so the pipe body ended in a gap. Slide the cap along
+        /// the hose axis until its front face reaches the hidden coupler's inner face (which overlaps the pipe body),
+        /// as the original 3D coupler ran over the pipe end. Called once per joint, while the coupler is still visible.
+        /// </summary>
+        readonly HashSet<FLEnd> _alignedCaps = new HashSet<FLEnd>();
+
+        void AlignHoseStartCap(FLEnd e)
+        {
+            if (!_alignedCaps.Add(e)) return;
+            FLCorrugatedHose h = null;
+            foreach (var x in hoses) if (x && x.pipe == e.linked.pipe) { h = x; break; }
+            if (!h || !(h.startConnectorMesh is SpriteRenderer capSr) || !capSr.sprite) return;
+            SpriteRenderer coupler = null;
+            foreach (var r in e.hoseVisual.GetComponentsInChildren<SpriteRenderer>(true))
+                if (r.sprite && !r.name.EndsWith("_Shadow") && (!coupler || r.sortingOrder > coupler.sortingOrder)) coupler = r;
+            if (!coupler) return;
+            var cap = capSr.transform;
+            Vector2 d = (Vector2)e.hoseVisual.position - (Vector2)cap.position;
+            if (d.sqrMagnitude < 1e-6f) return;
+            d.Normalize();
+            float shift = Far(coupler, d) - Far(capSr, d);
+            if (shift > 0f && shift < 1f) cap.position += (Vector3)(d * shift);
+        }
+
+        /// <summary>Furthest extent of a sprite's quad along unit axis d (sprite geometry, valid while inactive).</summary>
+        static float Far(SpriteRenderer r, Vector2 d)
+        {
+            var b = r.sprite.bounds; var m = r.transform.localToWorldMatrix;
+            float best = float.MinValue;
+            for (int i = 0; i < 4; i++)
+            {
+                var c = new Vector3((i & 1) == 0 ? b.min.x : b.max.x, (i & 2) == 0 ? b.min.y : b.max.y, 0f);
+                best = Mathf.Max(best, Vector2.Dot(m.MultiplyPoint3x4(c), d));
+            }
+            return best;
+        }
+
         void RefreshConnectorVisuals()
         {
             foreach (var e in _allEnds)
@@ -208,6 +248,10 @@ namespace FlowLegend
                 bool pipeToPipe = e.linked != null && !e.linked.pipe.isHose;
                 // reference L1_a: a pipe end feeding a hose's fixed start shows only the hose's (connected, silver) coupler
                 bool hoseStart = e.linked != null && e.linked.pipe.isHose;
+                // RECOVERED (Segment_P_1 data): the shower head carries a ShowerConnector (a PipeConnector), so the pipe
+                // outlet under it is a pipe-to-pipe joint: Connector_Pipes (1) on, green Connector_Hose (1) coupler off.
+                if (e == ShowerOutletEnd()) pipeToPipe = true;
+                if (hoseStart && e.hoseVisual) AlignHoseStartCap(e);
                 if (e.hoseVisual) e.hoseVisual.gameObject.SetActive(!pipeToPipe && !hoseStart);
                 if (e.pipeVisual) e.pipeVisual.gameObject.SetActive(pipeToPipe);
             }
@@ -459,37 +503,56 @@ namespace FlowLegend
         }
 
         // ---------------- flow (WaterFlowController) ----------------
+        // RECOVERED: FillPipe @0x10EBEF8 runs a linear tween over duration = Length / waterSpeed (FLPipe.FillDuration);
+        // OnFilled @0x10EC7D8 starts every linked neighbour that has no input yet, so the chain is strictly serial.
+        // Time budget (deviation, keeps the front speed constant): each pipe reached spends the part of the frame its
+        // input left over; a pipe that fills passes (fill - 1) * duration on to every outlet (each T branch gets the
+        // same rest), a full pipe passes the whole budget. The original loses the rest of the frame at each joint
+        // (next tween starts next frame); the previous port gave the next pipe a full extra dt.
         readonly HashSet<FLPipe> _reached = new HashSet<FLPipe>();
-        readonly Queue<FLPipe> _queue = new Queue<FLPipe>();
+        readonly Queue<(FLPipe pipe, float budget)> _queue = new Queue<(FLPipe, float)>();
+
+        // RECOVERED: CheckFinalConnector @0x10ED70C awaits FinishLevelCooldown @0x10EDBDC (Time.unscaledDeltaTime timer +
+        // Task.Yield, up to _finalConnectorCheckDelay) before FinishSegment. Value not recovered: MEASURED vid2 frames
+        // 322 (last pipe full) -> 325 (shower) = 0.1 s.
+        const float FinalConnectorCheckDelay = 0.1f;
+        float _finishTimer = -1f;   // < 0: no final connector full; else unscaled seconds since it filled
 
         void UpdateFlow(float dt)
         {
             _reached.Clear(); _queue.Clear();
             foreach (var p in pipes)
-                if (p.IsSource) { p.fill = 1f; p.inputEnd = p.ends.Count > 0 ? p.ends[0] : null; p.liquid = p.liquidConverter; _reached.Add(p); _queue.Enqueue(p); }
+                if (p.IsSource) { p.fill = 1f; p.inputEnd = p.ends.Count > 0 ? p.ends[0] : null; p.liquid = p.liquidConverter; _reached.Add(p); _queue.Enqueue((p, dt)); }
             while (_queue.Count > 0)
             {
-                var p = _queue.Dequeue();
-                if (p.fill < 1f) continue;
+                var (p, budget) = _queue.Dequeue();   // only sources and full pipes are queued
                 foreach (var e in p.ends)
                 {
                     if (e == p.inputEnd && !p.IsSource) continue;
                     var n = e.linked; if (n == null) continue;
                     var q = n.pipe;
                     if (_reached.Contains(q)) continue;
-                    if (q.inputEnd != n) { q.inputEnd = n; q.fill = 0f; }
+                    // FillPipe fixes the duration once: new input (fill restarts from 0), or a fill resuming over a drain
+                    if (q.inputEnd != n) { q.inputEnd = n; q.fill = 0f; q.flowDuration = q.FillDuration; }
+                    else if (q.draining || q.flowDuration <= 0f) q.flowDuration = q.FillDuration;
                     q.liquid = q.liquidConverter != LiquidType.None ? q.liquidConverter : p.liquid;
                     _reached.Add(q);
-                    q.fill = Mathf.Min(1f, q.fill + dt * FLConstants.WaterSpeed / q.WorldLength);
-                    _queue.Enqueue(q);
+                    q.fill += budget / q.flowDuration;
+                    if (q.fill < 1f) continue;
+                    float rest = (q.fill - 1f) * q.flowDuration;
+                    q.fill = 1f;
+                    _queue.Enqueue((q, rest));
                 }
             }
             foreach (var p in pipes)
             {
-                p.draining = !_reached.Contains(p) && p.fill > 0f;
+                bool drain = !_reached.Contains(p) && p.fill > 0f;
+                // DrainPipe @0x10EBFAC: the duration is fixed when the drain starts (a hose keeps the length it had then)
+                if (drain && (!p.draining || p.flowDuration <= 0f)) p.flowDuration = p.FillDuration;
+                p.draining = drain;
                 if (p.draining)
                 {
-                    p.fill = Mathf.Max(0f, p.fill - dt * FLConstants.WaterSpeed / p.WorldLength);
+                    p.fill = Mathf.Max(0f, p.fill - dt / p.flowDuration);
                     if (p.fill <= 0f) p.inputEnd = null;
                 }
                 p.ApplyView();
@@ -498,10 +561,18 @@ namespace FlowLegend
             UpdateFlowFx();
             if (!IsCompleted)
             {
+                bool full = false;
                 foreach (var fc in finalConnectors)
                 {
                     if (!fc || fc.pipe == null) continue;
-                    if (_reached.Contains(fc.pipe) && fc.pipe.fill >= 1f) { Complete(); break; }
+                    if (_reached.Contains(fc.pipe) && fc.pipe.fill >= 1f) { full = true; break; }
+                }
+                // ESTIMATED: the cooldown restarts if the final pipe stops being full before it ends
+                if (!full) _finishTimer = -1f;
+                else
+                {
+                    _finishTimer = _finishTimer < 0f ? 0f : _finishTimer + Time.unscaledDeltaTime;
+                    if (_finishTimer >= FinalConnectorCheckDelay) Complete();
                 }
             }
         }
@@ -570,16 +641,45 @@ namespace FlowLegend
             {
                 foreach (var t in _leaking) fx.StopLeak(t);
                 _leaking.Clear();
-                // shower head = the final pipe's "Shower" mesh (Shower_00/root/Shower); spray starts at its lower edge.
-                // ESTIMATED: the original ShowerConnector spawn point is code-side; bottom-centre of the head mesh used.
+                // RECOVERED WaterEffectsManager.CreateWaterEffect @0x10EA848: Object.Instantiate(prefab, parent) with
+                // parent = pipe.ConnectorsTransform[connector], i.e. the final pipe's outlet node under the shower head
+                // (P_1: Pipe_angle_2x2_01/root/Connector_Pipes (1), rot 180 deg Z, 0.16 u under the head pivot).
                 Renderer head = null;
                 foreach (var r in GetComponentsInChildren<Renderer>())
                     if (r.name == "Shower" && r.gameObject.activeInHierarchy) { head = r; break; }
-                Vector3 at = head ? new Vector3(head.bounds.center.x, head.bounds.min.y, head.transform.position.z)
-                                  : (finalConnectors.Length > 0 && finalConnectors[0] ? finalConnectors[0].transform.position : transform.position);
-                fx.PlayShower(at, head ? head.transform.parent : null);
+                fx.PlayShower(ShowerOutlet(head), head);
             }
             Completed?.Invoke();
+        }
+
+        /// <summary>The final pipe's open end nearest the shower head (its Connector_Pipes / Connector_Hose node).</summary>
+        Transform ShowerOutlet(Renderer head)
+        {
+            var e = ShowerOutletEnd();
+            return e == null ? null : (e.pipeVisual ? e.pipeVisual : e.hoseVisual);
+        }
+
+        FLEnd _showerOutlet; bool _showerOutletDone;
+        FLEnd ShowerOutletEnd()
+        {
+            if (_showerOutletDone) return _showerOutlet;
+            _showerOutletDone = true;
+            Transform head = null;
+            foreach (var r in GetComponentsInChildren<Renderer>(true))
+                if (r.name == "Shower") { head = r.transform; break; }
+            if (!head) return null;
+            float bd = float.MaxValue;
+            foreach (var fc in finalConnectors)
+            {
+                if (!fc || fc.end == null || !fc.end.pipe) continue;
+                foreach (var e in fc.end.pipe.ends)
+                {
+                    if (e == fc.end || e.linked != null) continue;
+                    float d = Vector2.Distance(e.position, head.position);
+                    if (d < bd) { bd = d; _showerOutlet = e; }
+                }
+            }
+            return _showerOutlet;
         }
 
         void Play(AudioClip c) { if (c && sfx) sfx.PlayOneShot(c); }
