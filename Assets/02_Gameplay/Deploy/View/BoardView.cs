@@ -92,7 +92,8 @@ namespace WaterFlow
             public float plugAlong, plugSide, plugHalf;
             public float fill;
             public int inputElem = -1, nearE = -1, nearP = -1;
-            public Vector3 dragGoal;
+            /// <summary>While dragged: where the plug should go, the finger, and where the plug was picked up.</summary>
+            public Vector3 dragGoal, plugGoal, finger, grabbedAt;
             public bool hasGoal;
             public bool reverse, filling, draining;
             public Color core, border;
@@ -669,7 +670,7 @@ namespace WaterFlow
 
         Hose BuildHose(HoseData d, int index)
         {
-            var hv = new Hose { d = d, order = 30 + index * 3 };
+            var hv = new Hose { d = d, order = 30 + index * 4 };
             var anchor = elems[d.anchorElement];
             bool purple = d.preplugged || d.prefabId == ElementIds.HosePreplugged;
             var prefab = purple && hosePurplePrefab ? hosePurplePrefab : hoseGreenPrefab;
@@ -706,13 +707,13 @@ namespace WaterFlow
 
             rope.minOffsetFromStart = MinHose * PipeWorld;
             rope.maxDragDistance = 100f;
-            rope.boundAngle = 90f;   // reach is distance only (no wall side)
+            rope.boundAngle = 0f;    // dragged in front of the port only; ports behind it are still in reach (FindSnap)
             rope.feelScale = s;
             rope.sortingLayerName2D = "Default"; rope.sortingOrder2D = hv.order;
             rope.shadowSortingLayerName2D = "Default"; rope.shadowSortingOrder2D = hv.order - 1;
             foreach (var r in go.GetComponentsInChildren<Renderer>(true))
-                if (r is SpriteRenderer) { r.sortingLayerName = "Default"; r.sortingOrder = hv.order + 1; }
-                else if (r is ParticleSystemRenderer) { r.sortingLayerName = "Default"; r.sortingOrder = hv.order + 2; }
+                if (r is SpriteRenderer) { r.sortingLayerName = "Default"; r.sortingOrder = hv.order + 2; }
+                else if (r is ParticleSystemRenderer) { r.sortingLayerName = "Default"; r.sortingOrder = hv.order + 1; }
 
             // parent under the anchor's RotationRoot (turns with the joint), then wake it up
             go.transform.SetParent(par, true);
@@ -1762,6 +1763,20 @@ namespace WaterFlow
         public Vector3 KnobWorld(int e) => elems[e].knob ? elems[e].knob.position : elems[e].center;
         public Vector3 ValveWorld(int e) => elems[e].wheel ? elems[e].wheel.position : B2W(elems[e].d.valveX, elems[e].d.valveY);
 
+        /// <summary>
+        /// Drawing order of a hose: order - 1 shadow, order body with its liquid, + 1 bubbles in the liquid, + 2 plug and flange,
+        /// above that its leak. Everything keeps its place relative to the body.
+        /// </summary>
+        static void SetOrder(CorrugatedHose rope, int order)
+        {
+            int by = order - rope.sortingOrder2D;
+            foreach (var r in rope.GetComponentsInChildren<Renderer>(true)) r.sortingOrder += by;
+            rope.SetSorting2D("Default", order, order - 1);
+        }
+
+        /// <summary>A dragged hose is drawn over all others.</summary>
+        const int DragOrder = 100;
+
         public void BeginDrag(int h)
         {
             var hv = hoses[h];
@@ -1769,8 +1784,8 @@ namespace WaterFlow
             hv.plugE = -2; hv.plugP = -2;   // unknown: the next Refresh re-snaps / returns
             hv.rope.dragging = true;
             hv.hasGoal = false; hv.nearE = -1; hv.nearP = -1;
-            hv.rope.SetSorting2D("Default", 90, 89);
-            foreach (var r in hv.rope.GetComponentsInChildren<SpriteRenderer>(true)) r.sortingOrder = 91;
+            hv.grabbedAt = EyeWorld(h);
+            SetOrder(hv.rope, DragOrder);
             ShowHighlights(h);
             UpdateViewFlow();   // grabbing a plugged hose opens both ends at once
         }
@@ -1786,11 +1801,17 @@ namespace WaterFlow
             Vector3 a = AnchorWorld(h);
             Vector3 lift = (Vector3)HoseSettings.HoseMovementOffset * (hv.rope ? hv.rope.feelScale : 1f);
             Vector3 v = world + lift - a; v.z = 0f;
-            float max = (hv.d.reach + 0.15f) * K;
+            float max = (hv.d.Reach + 0.15f) * K;
             if (v.magnitude > max) v = v.normalized * max;
-            hv.dragGoal = a + v;     // where the plug centre should go
+            hv.dragGoal = a + v;     // where the finger wants the plug centre
+            hv.finger = world;
             hv.hasGoal = true;
             UpdateNearestBlink(h);
+            // the hose itself gives less, unless there is a port to stretch to
+            Vector2 rest = hv.rope.RestWorld - hv.rope.firstPoint.position;
+            float free = Mathf.Max(HoseSettings.FreeStretch * rest.magnitude, HoseSettings.FreeStretchMin * PipeWorld);
+            if (hv.nearE >= 0) free = Mathf.Max(free, (PlugPoint(h, hv.nearE, hv.nearP) - a).magnitude);
+            hv.plugGoal = a + Vector3.ClampMagnitude(v, free);
         }
 
         /// <summary>HoseMovementHandler.FixedUpdate: pos += (target - pos) * 0.22 per 0.02 s step. Done per drawn frame with the
@@ -1803,7 +1824,7 @@ namespace WaterFlow
                 if (!hv.dragging || !hv.hasGoal || !hv.rope) continue;
                 Vector3 eye = hv.rope.movableConnectorMesh ? SpriteCenter(hv.rope.movableConnectorMesh) : hv.rope.lastPoint.position;
                 Vector3 lp = hv.rope.lastPoint.position;
-                Vector3 t = hv.dragGoal + (lp - eye); t.z = lp.z;
+                Vector3 t = hv.plugGoal + (lp - eye); t.z = lp.z;
                 if (((Vector2)(t - lp)).sqrMagnitude < Mathf.Epsilon) continue;
                 hv.rope.SetFree(lp + (t - lp) * k);
             }
@@ -1848,18 +1869,22 @@ namespace WaterFlow
         }
 
         /// <summary>
-        /// Port the dragged plug connects to when released: a valid one whose connected plug position is within
-        /// HoseSettings.SnapDistance of the plug itself (the finger, which is below the plug, does not count). Of several, the
-        /// one whose mouth is nearest: two mouths facing each other across one cell share almost the same plug position.
+        /// Port the dragged plug connects to when released: any free port within the hose length, also behind the fixed end where
+        /// the hose itself does not go while dragged. A plug within HoseSettings.SnapDistance of its connected position goes there.
+        /// Otherwise the port nearest to the plug or to the finger (the plug floats above it), up to SnapDistanceNearing and only
+        /// if the player has brought the plug nearer to it, so a plug that was just pulled out does not jump back. Of several ports
+        /// the one whose mouth is nearest: two mouths facing each other across one cell share almost the same plug position.
         /// </summary>
         public bool FindSnap(int h, out int e, out int p)
         {
             e = -1; p = -1;
             if (Engine == null) return false;
             var hv = hoses[h];
-            Vector3 eye = EyeWorld(h);
-            Vector3 goal = hv.hasGoal ? hv.dragGoal : eye;   // the plug may still be catching up with a quick release
-            float reach = HoseSettings.SnapDistance * hv.rope.feelScale, bd = float.MaxValue;
+            Vector2 eye = EyeWorld(h);
+            Vector2 goal = hv.hasGoal ? (Vector2)hv.dragGoal : eye;   // the plug may still be catching up with a quick release
+            Vector2 finger = hv.hasGoal ? (Vector2)hv.finger : eye;
+            float close = HoseSettings.SnapDistance * hv.rope.feelScale, nearing = HoseSettings.SnapDistanceNearing * hv.rope.feelScale;
+            float best = float.MaxValue;
             foreach (var t in Engine.GetPlugTargets(h)) Try(t.element, t.port, ref e, ref p);
             // its current port (the engine lists only free ports)
             if (Engine.State.eyeElement[h] >= 0) Try(Engine.State.eyeElement[h], Engine.State.eyePort[h], ref e, ref p);
@@ -1867,10 +1892,16 @@ namespace WaterFlow
 
             void Try(int te, int tp, ref int be, ref int bp)
             {
-                Vector2 c = PlugPoint(h, te, tp);
-                if (Mathf.Min((c - (Vector2)eye).magnitude, (c - (Vector2)goal).magnitude) > reach) return;
-                float d = (MouthCenter(elems[te], tp) - (hv.hasGoal ? goal : eye)).sqrMagnitude;
-                if (d < bd) { bd = d; be = te; bp = tp; }
+                Vector2 plug = PlugPoint(h, te, tp), mouth = MouthCenter(elems[te], tp);
+                float d = (mouth - goal).magnitude;
+                if (Mathf.Min((plug - eye).magnitude, (plug - goal).magnitude) > close)
+                {
+                    d = Mathf.Min(d, (plug - goal).magnitude, (mouth - finger).magnitude);
+                    float before = Mathf.Min((plug - (Vector2)hv.grabbedAt).magnitude, (mouth - (Vector2)hv.grabbedAt).magnitude);
+                    if (d > nearing || d > before - close) return;
+                    d += 1000f;   // after every port the plug is already at
+                }
+                if (d < best) { best = d; be = te; bp = tp; }
             }
         }
 
@@ -1881,8 +1912,7 @@ namespace WaterFlow
             StopNearestBlink(hv);
             hv.dragging = false;
             hv.rope.dragging = false;
-            hv.rope.SetSorting2D("Default", hv.order, hv.order - 1);
-            foreach (var r in hv.rope.GetComponentsInChildren<SpriteRenderer>(true)) r.sortingOrder = hv.order + 1;
+            SetOrder(hv.rope, hv.order);
             ClearHighlights();
         }
 

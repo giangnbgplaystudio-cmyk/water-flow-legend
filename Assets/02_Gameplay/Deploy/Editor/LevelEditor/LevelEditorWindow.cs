@@ -18,7 +18,8 @@ namespace WaterFlow.EditorTools
     public class LevelEditorWindow : EditorWindow
     {
         const long LiveBudget = 40000, SaveBudget = 400000;
-        const float LevelsW = 250f, TopH = 21f, StatusH = 58f;
+        const float TopH = 21f, DefLevelsW = 250f, DefSelH = 124f, DefStatusH = 58f;
+        const string SizeKey = "LevelEditor.Size.";
 
         [SerializeField] LevelData _level;
         [SerializeField] int _number = 1;
@@ -27,6 +28,7 @@ namespace WaterFlow.EditorTools
         [SerializeField] Vector2 _levelScroll, _partScroll, _selScroll;
         [SerializeField] bool _levelInfo, _midRoom;
         [SerializeField] int _tab;
+        float _levelsW, _selH, _statusH;
 
         string[] _keys = new string[0];
         readonly Dictionary<string, PuzzleCheck> _checks = new Dictionary<string, PuzzleCheck>();
@@ -35,6 +37,9 @@ namespace WaterFlow.EditorTools
         string _hint = "";
         int[] _numbers = new int[0];
         string[] _names = new string[0];
+
+        /// <summary>Bề ngang mục 1 đang hiện.</summary>
+        float LevelsW => Mathf.Clamp(_levelsW, 150f, Mathf.Max(150f, position.width - 200f));
 
         /// <summary>null khi chưa mở được file nào (Unity không giữ null cho field được serialize).</summary>
         LevelData Level => _level != null && _level.number > 0 ? _level : null;
@@ -51,6 +56,10 @@ namespace WaterFlow.EditorTools
 
         void OnEnable()
         {
+            _levelsW = EditorPrefs.GetFloat(SizeKey + "Levels", DefLevelsW);
+            _selH = EditorPrefs.GetFloat(SizeKey + "Selected", DefSelH);
+            _statusH = EditorPrefs.GetFloat(SizeKey + "Status", DefStatusH);
+            wantsMouseMove = true;   // vạch chia sáng lên khi rê chuột tới
             saveChangesMessage = "Màn đang sửa chưa lưu.";
             LevelStage.Closing += OnStageClosing;
             EditorApplication.playModeStateChanged += OnPlayMode;
@@ -274,6 +283,7 @@ namespace WaterFlow.EditorTools
 
         void OnGUI()
         {
+            if (Event.current.type == EventType.MouseMove) Repaint();
             if (Level == null)
             {
                 EditorGUILayout.HelpBox(string.IsNullOrEmpty(_hint) ? "Chưa mở màn nào." : _hint, MessageType.Warning);
@@ -281,18 +291,61 @@ namespace WaterFlow.EditorTools
                 return;
             }
             DrawTop();
-            float h = position.height - TopH - StatusH;
-            Column(new Rect(0f, TopH, LevelsW, h), "1. Chọn level", ref _levelScroll, DrawLevels);
-            float sel = Mathf.Clamp(h * 0.4f, 130f, 270f);
-            Column(new Rect(LevelsW, TopH, position.width - LevelsW, h - sel), "2. Bấm để thả ra tab Scene", ref _partScroll, DrawPalette);
-            Column(new Rect(LevelsW, TopH + h - sel, position.width - LevelsW, sel), "3. Mảnh đang chọn", ref _selScroll, DrawSelected);
-            GUILayout.BeginArea(new Rect(4f, position.height - StatusH + 3f, position.width - 8f, StatusH - 6f));
+            // ba vạch chia kéo được; cửa sổ nhỏ lại thì mục nào cũng còn chỗ
+            float w = position.width, bottom = position.height;
+            float left = LevelsW, status = Mathf.Clamp(_statusH, 28f, Mathf.Max(28f, bottom - TopH - 200f));
+            float h = bottom - TopH - status, sel = Mathf.Clamp(_selH, 24f, Mathf.Max(24f, h - 100f));
+            Splitter(new Rect(left, TopH, 1f, h), true, ref _levelsW, 1f, left, DefLevelsW);
+            Splitter(new Rect(left, TopH + h - sel, w - left, 1f), false, ref _selH, -1f, sel, DefSelH);
+            Splitter(new Rect(0f, TopH + h, w, 1f), false, ref _statusH, -1f, status, DefStatusH);
+            Column(new Rect(0f, TopH, left, h), "1. Chọn level", ref _levelScroll, DrawLevels);
+            Column(new Rect(left, TopH, w - left, h - sel), "2. Bấm để thả ra tab Scene", ref _partScroll, DrawPalette);
+            Column(new Rect(left, TopH + h - sel, w - left, sel), "3. Mảnh đang chọn", ref _selScroll, DrawSelected);
+            GUILayout.BeginArea(new Rect(4f, bottom - status + 3f, w - 8f, status - 6f));
             DrawStatus();
             GUILayout.EndArea();
-            var line = new Color(0f, 0f, 0f, 0.35f);
-            EditorGUI.DrawRect(new Rect(LevelsW, TopH, 1f, h), line);
-            EditorGUI.DrawRect(new Rect(LevelsW, TopH + h - sel, position.width - LevelsW, 1f), line);
-            EditorGUI.DrawRect(new Rect(0f, TopH + h, position.width, 1f), line);
+        }
+
+        /// <summary>Vạch chia giữa hai mục: kéo để đổi cỡ, bấm đúp để về cỡ gốc. Cỡ được nhớ cho lần mở sau.</summary>
+        void Splitter(Rect line, bool vertical, ref float size, float dir, float shown, float def)
+        {
+            int id = GUIUtility.GetControlID(FocusType.Passive);
+            var grab = vertical ? new Rect(line.x - 3f, line.y, 7f, line.height) : new Rect(line.x, line.y - 3f, line.width, 7f);
+            var e = Event.current;
+            float mouse = vertical ? e.mousePosition.x : e.mousePosition.y, at = vertical ? line.x : line.y;
+            EditorGUIUtility.AddCursorRect(grab, vertical ? MouseCursor.ResizeHorizontal : MouseCursor.ResizeVertical, id);
+            switch (e.GetTypeForControl(id))
+            {
+                case EventType.MouseDown when e.button == 0 && grab.Contains(e.mousePosition):
+                    if (e.clickCount == 2) { size = def; SaveSizes(); }
+                    else GUIUtility.hotControl = id;
+                    e.Use();
+                    Repaint();
+                    break;
+                case EventType.MouseDrag when GUIUtility.hotControl == id:
+                    size = shown + dir * (mouse - at);
+                    e.Use();
+                    Repaint();
+                    break;
+                case EventType.MouseUp when GUIUtility.hotControl == id:
+                    GUIUtility.hotControl = 0;
+                    SaveSizes();
+                    e.Use();
+                    Repaint();
+                    break;
+                case EventType.Repaint:
+                    bool on = GUIUtility.hotControl == id || (GUIUtility.hotControl == 0 && grab.Contains(e.mousePosition));
+                    EditorGUI.DrawRect(line, new Color(0f, 0f, 0f, 0.35f));
+                    if (on) EditorGUI.DrawRect(vertical ? new Rect(line.x - 1f, line.y, 3f, line.height) : new Rect(line.x, line.y - 1f, line.width, 3f), new Color(0.3f, 0.6f, 1f, 0.8f));
+                    break;
+            }
+        }
+
+        void SaveSizes()
+        {
+            EditorPrefs.SetFloat(SizeKey + "Levels", _levelsW);
+            EditorPrefs.SetFloat(SizeKey + "Selected", _selH);
+            EditorPrefs.SetFloat(SizeKey + "Status", _statusH);
         }
 
         static void Column(Rect r, string title, ref Vector2 scroll, Action body)

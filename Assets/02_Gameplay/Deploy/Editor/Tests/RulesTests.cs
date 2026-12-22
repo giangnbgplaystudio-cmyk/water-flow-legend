@@ -251,6 +251,22 @@ namespace WaterFlow.EditorTools.Tests
         }
 
         [Test]
+        public void Plug_ShortHoseStillReachesOneCell_AnyDirection()
+        {
+            // hai khớp thẳng chồng nhau, cổng chéo cách 0,91: vòi 0,3 trong file vẫn với tới cả cổng cùng phía lẫn cổng phía sau
+            for (int port = 0; port < 2; port++)
+            {
+                var b = new B();
+                b.Tub();
+                int j = b.Joint("I", 1.5f, 0.5f);
+                int c = b.Joint("I", 1.5f, 1.2f);
+                int h = b.Hose(j, port, -1, -1, 0.3f);
+                Assert.IsTrue(b.Engine().CanPlug(h, c, 0));
+                Assert.IsTrue(b.Engine().CanPlug(h, c, 1));
+            }
+        }
+
+        [Test]
         public void Timer_StarsCoinsOops()
         {
             var t = new LevelTimer(90f);

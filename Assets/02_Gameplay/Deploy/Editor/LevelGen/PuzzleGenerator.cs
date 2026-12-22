@@ -200,7 +200,7 @@ namespace WaterFlow.EditorTools
                 b.AnchorPosition(h, final, out float ax, out float ay);
                 b.PortPosition(fe, fp, final, out float tx, out float ty);
                 float fd = BoardGeometry.Dist(ax, ay, tx, ty);
-                float floor = 0.3f;
+                float floor = LevelRules.MinHoseReach;   // siết dưới mức này không có tác dụng
                 if (hd.solvedPlugElement >= 0)
                 {
                     b.AnchorPosition(h, sol, out float sx, out float sy);

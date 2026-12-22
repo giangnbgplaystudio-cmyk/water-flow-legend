@@ -72,7 +72,8 @@ namespace WaterFlow
         //   h = HoseData.connectorDefaultHeight 0.35 (shouldUseCustomHeight false everywhere), offsetBeforeConnect 2.5,
         //   d = |movable - Finish| = FollowingNode.MaxDistance 0.3 after a drag
         const float ConnectorDefaultHeight = 0.35f, FollowMaxDistance = 0.3f;
-        // RECOVERED HoseMovementHandler.boundAngle (serialized, 0 on every hose of P_1..P_3)
+        // RECOVERED HoseMovementHandler.boundAngle (serialized, 0 on every hose of P_1..P_3): the plug is dragged only in the
+        // half plane in front of the fixed end
         public float boundAngle = 0f;
 
         // ---- set by the board view
@@ -89,6 +90,8 @@ namespace WaterFlow
         // RECOVERED: ArrangeNodesBySpline @0x10537CC: off = clamp(0.25 |First - Last|, 0.001, 1.2); first handle turned
         // 0.5 of the way, last handle 0.3 of the way towards the chord; cubic handles 0.5 / 0.25 x chord length
         const float NodeOffsetK = 0.25f, NodeOffsetMin = 0.001f, NodeOffsetMax = 1.2f;
+        // Ours: how much further the handle of an end pointing away from the other end reaches out (0 = as the original)
+        const float TurnBackReach = 1f;
         const float FirstHandleTurn = 0.5f, LastHandleTurn = 0.3f, CubicK1 = 0.5f, CubicK2 = 0.25f;
         // RECOVERED ElasticRopeNode.ApplyPrecalculations @0x10544D4: v = inertia + 0.15 (target - pos); pos += v;
         // inertia = v * InertiaCoeff. Runs from ElasticRopeController.FixedUpdate. RECOVERED step: the original never sets
@@ -163,7 +166,6 @@ namespace WaterFlow
         readonly Vector3[] _cubic = new Vector3[16];
         bool _nodesInit;
         float _ropeClock;
-        Vector3 _wallOut = Vector3.right;   // -hoseRightVector: away from the wall the fixed start is mounted on
         float[,] _bern; int _bernN, _bernPrec;
         Vector3 _applied;           // swing offset in lastPoint.localPosition since the last LateUpdate (parent space: the joint may turn)
         float _appliedTurn;         // and the plug's turn with it (degrees)
@@ -194,7 +196,6 @@ namespace WaterFlow
             // RECOVERED CorrugatedHose.Awake @0x10D9F70 -> HoseMovementHandler.Initialize: hoseStartRootPosition =
             // hose root position, hoseRightVector = FixedConnector transform axis that points into the wall the start
             // is mounted on (Connector_Hose.up in our hierarchy; which getter the original calls is read from geometry).
-            _wallOut = ComputeWallOut(firstPoint, firstDirection);
             if (movableConnectorMesh is SpriteRenderer msr) _movableSprite = msr.sprite;
             var go = new GameObject("HoseMesh");
             go.transform.SetParent(transform, false);
@@ -528,11 +529,12 @@ namespace WaterFlow
         Vector3 BoundPosition(Vector3 v)
         {
             v.z = 0f;
-            Vector3 e1 = Quaternion.Euler(0f, 0f, boundAngle) * _wallOut;
-            Vector3 e2 = Quaternion.Euler(0f, 0f, -boundAngle) * _wallOut;
+            Vector3 wallOut = WallOut();   // the joint may have turned since the last drag
+            Vector3 e1 = Quaternion.Euler(0f, 0f, boundAngle) * wallOut;
+            Vector3 e2 = Quaternion.Euler(0f, 0f, -boundAngle) * wallOut;
             float d1 = Vector3.Dot(e1, v), d2 = Vector3.Dot(e2, v);
             // beside / behind the outlet the hose has to turn round: keep the plug further out there
-            float turn = v.sqrMagnitude > 1e-6f ? Vector2.Angle(_wallOut, v) : 0f;
+            float turn = v.sqrMagnitude > 1e-6f ? Vector2.Angle(wallOut, v) : 0f;
             float min = minOffsetFromStart * Mathf.Lerp(1f, 2f, Mathf.InverseLerp(40f, 130f, turn)), max = Mathf.Max(min, maxDragDistance);   // RECOVERED: outer radius = maxDragDistance around the root
             if (d1 < 0f && d2 < 0f)   // behind the fixed end: project onto the 180° boundary line
             {
@@ -540,16 +542,16 @@ namespace WaterFlow
                 float nn = n.sqrMagnitude;
                 v = nn < Mathf.Epsilon ? Vector3.zero : n * (Vector3.Dot(n, v) / nn);
                 float pm = v.magnitude;   // push forward to the min radius only after a projection (as in the original)
-                if (pm < min) v += _wallOut * Mathf.Sqrt(min * min - pm * pm);
+                if (pm < min) v += wallOut * Mathf.Sqrt(min * min - pm * pm);
             }
             float m = v.magnitude;   // Utils.Vector3Util.ClampMagnitude(v, min, max) @0x108A558
             if (m > max) v *= max / m;
-            else if (m < min) v = m > 1e-6f ? v * (min / m) : _wallOut * min;
+            else if (m < min) v = m > 1e-6f ? v * (min / m) : wallOut * min;
             return v;
         }
 
         /// <summary>-hoseRightVector from the fixed start (CorrugatedHose.Awake, see there).</summary>
-        static Vector3 ComputeWallOut(Transform firstPoint, Transform firstDirection)
+        Vector3 WallOut()
         {
             var fixedConn = firstPoint ? firstPoint.Find("Connector_Hose") : null;
             Vector3 into = fixedConn ? fixedConn.up : firstPoint.position - firstDirection.position;
@@ -856,9 +858,12 @@ namespace WaterFlow
             out Vector3 n1, out Vector3 n2, out Vector3 nm2, out Vector3 nm3)
         {
             float off = Mathf.Clamp(NodeOffsetK * Vector3.Distance(first, last), NodeOffsetMin, NodeOffsetMax);
-            n1 = first + dF * off; nm2 = last + dL * off;
+            // an end that points away from the other one swings out wider, or the hose folds at its mouth
+            Vector3 chord = (last - first).normalized;
+            Vector3 hF = dF * (off * (1f + TurnBackReach * Mathf.Max(0f, -Vector3.Dot(dF, chord))));
+            Vector3 hL = dL * (off * (1f + TurnBackReach * Mathf.Max(0f, Vector3.Dot(dL, chord))));
+            n1 = first + hF; nm2 = last + hL;
             Vector3 A = nm2 - n1;
-            Vector3 hF = dF * off, hL = dL * off;
             Vector3 h1 = Quaternion.Euler(0f, 0f, Vector3.SignedAngle(hF, A, Vector3.forward) * FirstHandleTurn) * hF;
             Vector3 h2 = Quaternion.Euler(0f, 0f, Vector3.SignedAngle(hL, -A, Vector3.forward) * LastHandleTurn) * hL;
             n2 = n1 + h1; nm3 = nm2 + h2;

@@ -57,19 +57,12 @@ namespace WaterFlow
             _emitTween = DOVirtual.DelayedCall(1f / Mathf.Max(0.01f, particleSystemInfo.rate) + Random.value * 0.02f, EmitParticle, true);
         }
 
-        /// <summary>Bubbles go into the hose's sorting block, just above its caps, instead of the Default layer
-        /// (over every hose / character).</summary>
+        /// <summary>Bubbles and streaks belong to the liquid: over the hose body, under its plug and flange.</summary>
         void ApplySorting2D(Renderer r)
         {
             if (!r || !_hose) return;
-            string layer = _hose.sortingLayerName2D;
-            int order = _hose.sortingOrder2D;
-            foreach (var cap in new[] { _hose.startConnectorMesh, _hose.movableConnectorMesh })
-                if (cap && (SortingLayer.GetLayerValueFromID(cap.sortingLayerID) > SortingLayer.GetLayerValueFromName(layer)
-                            || (cap.sortingLayerName == layer && cap.sortingOrder > order)))
-                { layer = cap.sortingLayerName; order = cap.sortingOrder; }
-            r.sortingLayerName = layer;
-            r.sortingOrder = order + 1;
+            r.sortingLayerName = _hose.sortingLayerName2D;
+            r.sortingOrder = _hose.sortingOrder2D + 1;
         }
 
         void OnParticleComplete(Particle p) { if (_particles.Contains(p)) _free.Push(p); }   // @0x106C5CC

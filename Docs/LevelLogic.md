@@ -129,7 +129,7 @@ Mỗi thao tác hợp lệ được đẩy vào stack undo và trả về `Actio
 ## 4. Lựa chọn diễn giải (chỗ GDD không nói rõ)
 
 1. **Xoay khớp bật cả ống neo trên khớp.** GDD ghi "bật mọi ống đang gắn". Vì vậy cả ống neo trên khớp (quay theo khớp) lẫn ống đang cắm vào khớp đều bị bật đầu mắt.
-2. **Tầm với chỉ là khoảng cách.** Đầu mắt cắm được vào cổng trống bất kỳ cách cổng neo ≤ `reach`, không xét hướng. Hướng chỉ để hiển thị.
+2. **Tầm với chỉ là khoảng cách.** Đầu mắt cắm được vào cổng trống bất kỳ cách cổng neo ≤ `Reach`, không xét hướng, kể cả cổng ở phía sau đầu neo. `Reach` = `reach` trong file, nhưng không ngắn hơn `LevelRules.MinHoseReach` (1 ô). Hướng chỉ để hiển thị.
    - Xoay khớp có ý nghĩa vì nó dời vị trí cổng.
    - Mỗi ống có `reach` riêng: bằng độ dài ở lời giải + 0,2, tối thiểu 0,7. Sau đó có thể bị siết (mục 6).
 3. **Rò không phải toang.** Rò chỉ là trạng thái (dấu "!"), không phạt. Chỉ thao tác **mở van** mà nhánh còn rò mới là toang. Đây là cách hiểu câu "chạm van có thể gây toang và được hoàn tác" và "nối xong rồi mới mở".

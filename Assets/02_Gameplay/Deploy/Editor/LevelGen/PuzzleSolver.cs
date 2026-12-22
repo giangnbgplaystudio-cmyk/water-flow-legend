@@ -203,7 +203,7 @@ namespace WaterFlow.EditorTools
                     for (int r = rFrom; r <= rTo; r++)
                     {
                         b.PortPosition(e2, p2, r, out float x, out float y);
-                        if (BoardGeometry.Dist(ax, ay, x, y) > hd.reach + BoardGeometry.ReachEps) continue;
+                        if (BoardGeometry.Dist(ax, ay, x, y) > hd.Reach + BoardGeometry.ReachEps) continue;
                         if (!MergeOk(nd, a, e2)) continue;
                         int cost = (r0 < 0 ? RotCost(s0.rot[e2], r) : 0) + PlugCost(nd, h, e2, p2, r);
                         l.Add(new Opt { kind = 0, hose = h, e = e2, p = p2, r = r, cost = cost });
@@ -228,7 +228,7 @@ namespace WaterFlow.EditorTools
                 for (int r = rFrom; r <= rTo; r++)
                 {
                     b.PortPosition(a, hd.anchorPort, r, out float x, out float y);
-                    if (BoardGeometry.Dist(px, py, x, y) > hd.reach + BoardGeometry.ReachEps) continue;
+                    if (BoardGeometry.Dist(px, py, x, y) > hd.Reach + BoardGeometry.ReachEps) continue;
                     if (!MergeOk(nd, e, a)) continue;
                     int cost = (r0 < 0 ? RotCost(s0.rot[a], r) : 0) + PlugCostAnchorRot(nd, h, e, p, a, r);
                     l.Add(new Opt { kind = 1, hose = h, e = e, p = p, r = r, cost = cost });

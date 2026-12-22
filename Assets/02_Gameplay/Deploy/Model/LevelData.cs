@@ -164,8 +164,10 @@ namespace WaterFlow
         /// <summary>Đầu có mắt lúc vào tầng: phần tử + cổng đang cắm, -1 = chưa cắm.</summary>
         public int plugElement = -1;
         public int plugPort = -1;
-        /// <summary>Độ dài L: đầu mắt cắm được vào cổng cách cổng neo ≤ reach (đơn vị bàn).</summary>
+        /// <summary>Độ dài riêng của ống (đơn vị bàn); luật chơi dùng <see cref="Reach"/>.</summary>
         public float reach;
+        /// <summary>Độ dài L: đầu mắt cắm được vào mọi cổng trống cách cổng neo ≤ Reach, không xét hướng.</summary>
+        public float Reach => Math.Max(reach, LevelRules.MinHoseReach);
         public bool preplugged;
         /// <summary>Ống cắm nhầm sẵn (bẫy: phải rút / đổi chỗ).</summary>
         public bool wrongPreplug;

@@ -165,7 +165,7 @@ namespace WaterFlow
                 if (o != h && s.eyeElement[o] == e && s.eyePort[o] == p) return false;
             AnchorPosition(h, s, out float ax, out float ay);
             PortPosition(e, p, s, out float bx, out float by);
-            return BoardGeometry.Dist(ax, ay, bx, by) <= hd.reach + BoardGeometry.ReachEps;
+            return BoardGeometry.Dist(ax, ay, bx, by) <= hd.Reach + BoardGeometry.ReachEps;
         }
     }
 }

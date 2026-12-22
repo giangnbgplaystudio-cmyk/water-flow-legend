@@ -25,6 +25,12 @@ namespace WaterFlow
         /// <summary>Bán kính chạm khớp / chạm van, theo đơn vị màn GDD (màn rộng 400).</summary>
         public const float JointTapRadiusScreen = 23f, ValveTapRadiusScreen = 26f, ScreenWidthUnits = 400f;
 
+        /// <summary>
+        /// Mọi vòi với được ít nhất chừng này ô, dù <see cref="HoseData.reach"/> trong file ngắn hơn (5 lần bề ngang vòi; bản gốc 4,3–7,1).
+        /// Tăng lên thì vòi dễ cắm hơn nhưng ít câu cần xoay khớp hơn.
+        /// </summary>
+        public const float MinHoseReach = 1f;
+
         public static int GridSizeForLevel(int level) => level <= 4 ? 3 : 4;
 
         /// <summary>Ngưỡng 3 sao (giây còn lại) mặc định: ceil(time × 0,5).</summary>

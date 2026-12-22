@@ -12,6 +12,8 @@ Mỗi màn là một file `Assets/Resources/Levels/Level_{số}.txt` (màn 1–3
    - **Khách**: chọn **Khung trên** hoặc **Giữa tầng**, rồi bấm khách. Khách xếp theo chất cần; hình giọt nhỏ ở góc nút là chất đó.
 3. **Mảnh đang chọn**: chọn mảnh trong tab Scene rồi bấm hình khác để đổi loại (Inspector cũng có các nút này). Viền vàng là loại đang dùng. Mảnh giữ nguyên chỗ và góc xoay. Vòi ở miệng còn trùng hướng được giữ, vòi ở miệng không còn thì rời ra (chấm cam), kéo lại vào miệng khác. Chọn nhiều mảnh cùng nhóm thì đổi một lượt. Ctrl+Z hoàn tác được.
 
+Kéo vạch chia giữa các mục để đổi cỡ từng mục, bấm đúp vào vạch để về cỡ gốc. Cỡ được nhớ cho lần mở sau.
+
 Dòng dưới cùng cho biết câu đang mở giải được mấy bước, hoặc sai chỗ nào.
 
 Sửa xong bấm **Lưu**, hoặc **▶ Chơi thử** để xem trong game (tự lưu trước). Chơi thử không đổi tiến trình người chơi; thắng màn thì tự thoát Play.

@@ -245,10 +245,10 @@ namespace WaterFlow.EditorTools
             }
             var sel = Selection.activeGameObject;
             var h = sel ? sel.GetComponent<LevelHose>() : null;
-            if (h && h.anchor.Attached && h.reach > 0f)
+            if (h && h.anchor.Attached)
             {
                 Handles.color = new Color(1f, 1f, 0.4f, 0.5f);
-                Handles.DrawWireDisc(h.anchor.Pos, Vector3.forward, h.reach);
+                Handles.DrawWireDisc(h.anchor.Pos, Vector3.forward, Mathf.Max(h.reach, LevelRules.MinHoseReach));
             }
             var over = _drag ? Target() : new LevelHose.End { port = -1 };
             foreach (var g in Grips())
