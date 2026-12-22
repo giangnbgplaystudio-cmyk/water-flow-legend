@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc1d927c2a0b41e4b30f620b5a1f3249, type: 3}
+  m_Name: element_pipe_cross_floor
+  m_EditorClassIdentifier: Assembly-CSharp::WaterFlow.ElementDefinition
+  id: pipe_cross_floor
+  displayName: "\u1ED0ng \u0111\u1EE9ng xuy\xEAn t\u1EA7ng"
+  category: 0
+  rules: 1
+  fromLevel: 58
+  states:
+  - empty
+  - filled
+  prefab2D: {fileID: 7896973376458205379, guid: 91e7af7a70f5ad94395b6b58ac2baa68, type: 3}
+  icon: {fileID: 0}
+  notes: "Planned after level 30 (d\u1EF1 ki\u1EBFn d\xF9ng sau m\xE0n 30). Ch\u01B0a
+    c\xF3 lu\u1EADt."
+  rotations: 
+  perLiquid: 0
+  liquids: []

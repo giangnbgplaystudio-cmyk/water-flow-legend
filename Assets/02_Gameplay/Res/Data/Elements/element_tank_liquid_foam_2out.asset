@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc1d927c2a0b41e4b30f620b5a1f3249, type: 3}
+  m_Name: element_tank_liquid_foam_2out
+  m_EditorClassIdentifier: Assembly-CSharp::WaterFlow.ElementDefinition
+  id: tank_liquid_foam_2out
+  displayName: "B\xECnh b\u1ECDt 2 c\u1EEDa ra"
+  category: 2
+  rules: 1
+  fromLevel: 0
+  states:
+  - default
+  prefab2D: {fileID: 6543957274257169850, guid: 63e5cc6c18826534ba7b030772fe51d6, type: 3}
+  icon: {fileID: 0}
+  notes: 
+  rotations: 
+  perLiquid: 1
+  liquids:
+  - foam

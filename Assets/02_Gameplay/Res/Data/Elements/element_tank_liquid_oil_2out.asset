@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc1d927c2a0b41e4b30f620b5a1f3249, type: 3}
+  m_Name: element_tank_liquid_oil_2out
+  m_EditorClassIdentifier: Assembly-CSharp::WaterFlow.ElementDefinition
+  id: tank_liquid_oil_2out
+  displayName: "B\xECnh d\u1EA7u 2 c\u1EEDa ra"
+  category: 2
+  rules: 1
+  fromLevel: 0
+  states:
+  - default
+  prefab2D: {fileID: 4112771284534336791, guid: 0ea0cb25ae25061419012bafe22b2a68, type: 3}
+  icon: {fileID: 0}
+  notes: 
+  rotations: 
+  perLiquid: 1
+  liquids:
+  - oil

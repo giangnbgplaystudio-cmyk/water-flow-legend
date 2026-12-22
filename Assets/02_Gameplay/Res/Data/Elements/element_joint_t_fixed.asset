@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc1d927c2a0b41e4b30f620b5a1f3249, type: 3}
+  m_Name: element_joint_t_fixed
+  m_EditorClassIdentifier: Assembly-CSharp::WaterFlow.ElementDefinition
+  id: joint_t_fixed
+  displayName: "Kh\u1EDBp T c\u1ED1 \u0111\u1ECBnh"
+  category: 0
+  rules: 0
+  fromLevel: 4
+  states:
+  - empty
+  - filled
+  prefab2D: {fileID: 6912264606803888151, guid: 98c5e9dbf5e1c76448e50ebf44430ff2, type: 3}
+  icon: {fileID: 0}
+  notes: 
+  rotations: 
+  perLiquid: 0
+  liquids: []

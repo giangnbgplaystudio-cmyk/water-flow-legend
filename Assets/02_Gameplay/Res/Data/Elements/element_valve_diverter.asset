@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc1d927c2a0b41e4b30f620b5a1f3249, type: 3}
+  m_Name: element_valve_diverter
+  m_EditorClassIdentifier: Assembly-CSharp::WaterFlow.ElementDefinition
+  id: valve_diverter
+  displayName: "Van chia h\u01B0\u1EDBng"
+  category: 3
+  rules: 1
+  fromLevel: 47
+  states:
+  - left
+  - right
+  prefab2D: {fileID: 6061143791023531192, guid: 565e71c21abac5849976c56894f987a8, type: 3}
+  icon: {fileID: 0}
+  notes: "Planned after level 30 (d\u1EF1 ki\u1EBFn d\xF9ng sau m\xE0n 30). Ch\u01B0a
+    c\xF3 lu\u1EADt."
+  rotations: 
+  perLiquid: 0
+  liquids: []
