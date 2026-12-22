@@ -10,6 +10,8 @@ namespace FlowLegend.PlumberRush.LevelGen
         [MenuItem("FlowLegend/Plumber Rush/Generate Levels 1-30 (from GDD)")]
         public static void Generate()
         {
+            if (!Application.isBatchMode && !EditorUtility.DisplayDialog("Generate Levels 1-30",
+                    "Sinh lại cả 30 màn từ GDD.\nMọi chỉnh sửa trong Level Editor sẽ bị ghi đè.", "Sinh lại", "Huỷ")) return;
             try
             {
                 var rep = PRLevelGenerator.GenerateAll(FLPaths.GddPR, FLPaths.LevelsPRDir, 1, 30,

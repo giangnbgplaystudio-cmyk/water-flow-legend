@@ -116,6 +116,8 @@ namespace FlowLegend.PlumberRush.EditorTools
             p.Add(Leaf("PipeStraight", "Pipe", 64, 40, PRShape.HBand, "#5B6CF0", 0).Tiled().A("west", -0.32f, 0).A("east", 0.32f, 0));
             p.Add(Leaf("PipeElbow", "Pipe", 50, 50, PRShape.Rect, "#5B6CF0", 1).Pv(0.4f, 0.4f).A("east", 0.3f, 0).A("north", 0, 0.3f));
             p.Add(Leaf("PipeElbowFill", "Pipe", 50, 50, PRShape.Rect, "#FFFFFF", 2).Pv(0.4f, 0.4f).Liq());
+            p.Add(Leaf("PipeElbowShort", "Pipe", 79, 77, PRShape.Rect, "#5B6CF0", 1).Pv(0.7409f, 0.7546f));
+            p.Add(Leaf("PipeElbowShortFill", "Pipe", 79, 77, PRShape.Rect, "#FFFFFF", 2).Pv(0.7409f, 0.7546f).Liq());
             p.Add(Leaf("PipeFillOverlay_Tiled", "Pipe", 64, 40, PRShape.HBand, "#FFFFFF", 2).Tiled().Liq());
             p.Add(Leaf("PipeMouth", "Pipe", 47, 55, PRShape.Ring, "#F4F6FF", 3).Pv(0.1033f, 0.4701f).A("pipe", 0, 0));
             p.Add(Leaf("RotKnob", "Joint", 84, 67, PRShape.Ellipse, "#FFC531", 8));
@@ -157,6 +159,8 @@ namespace FlowLegend.PlumberRush.EditorTools
             // --- part mới cho art designer (sprite thật trỏ trong manifest, PPU 140) ---
             p.Add(Leaf("JointTBody", "Joint", 188, 156, PRShape.Rect, "#5B6CF0", 1));
             p.Add(Leaf("JointTBodyFill", "Joint", 188, 156, PRShape.Rect, "#FFFFFF", 2).Liq());
+            p.Add(Leaf("JointTShort", "Joint", 117, 78, PRShape.Rect, "#5B6CF0", 1).Pv(0.5f, 0.7523f));
+            p.Add(Leaf("JointTShortFill", "Joint", 117, 78, PRShape.Rect, "#FFFFFF", 2).Pv(0.5f, 0.7523f).Liq());
             p.Add(Leaf("JointCrossBody", "Joint", 184, 196, PRShape.Rect, "#5B6CF0", 1));
             p.Add(Leaf("JointCrossBodyFill", "Joint", 184, 196, PRShape.Rect, "#FFFFFF", 2).Liq());
             p.Add(Leaf("PipeFlange", "Pipe", 32, 64, PRShape.Rect, "#E6DDF3", 3).A("pipe", 0, 0));
@@ -397,8 +401,8 @@ namespace FlowLegend.PlumberRush.EditorTools
             float mx = PRGeometry.TubOutDx * UnitsPerBoard, my = (PRGeometry.TubOutDy - TubBodyDy) * UnitsPerBoard;
             var b = new LB().States("default")
                 .Part("TubBody", 0, 0).Scaled(SourceBodyScale).Named("body").Rel("body", "lid").Part("TubLid", 0, 0).Scaled(SourceBodyScale)
-                .Abs().G("").Arm(ox - 0.1f, oy, 0, mx - ox + 0.1f + HalfPipe)
-                .Arm(mx, oy - HalfPipe, 90, my - oy + HalfPipe).Mouth(mx, my, 90);
+                .Abs().G("").Arm(ox - 0.1f, oy, 0, mx - 0.55f - ox + 0.1f)     // ends just under the elbow leg (0.58)
+                .Part("PipeElbowShort", mx, oy, -90).Mouth(mx, my, 90);
             if (twoTaps)
             {
                 float ty = (PRGeometry.TubTopDy - TubBodyDy) * UnitsPerBoard;
@@ -438,22 +442,24 @@ namespace FlowLegend.PlumberRush.EditorTools
             return b.Build();
         }
 
-        /// <summary>Compact L (level joints): two straight d_1 arms from the centre (+X, +Y), solid square corner,
-        /// knob over the corner. The big-radius d_2 elbow does not fit an arm of 0.29 cell at pipe 0.2 cell.</summary>
+        /// <summary>Compact L (level joints): the designer elbow (pipe_elbow.png) with both legs cut to ArmLen
+        /// (PipeElbowShort, cut in PRArtRefresh), centre lines crossing at the joint centre, knob over the bend.</summary>
         private static PRLayout JointLCompact(bool rot)
         {
             var b = new LB().States("empty", "filled")
-                .Arm(-HalfPipe, 0, 0, ArmLen + HalfPipe, "filled").Arm(0, -HalfPipe, 90, ArmLen + HalfPipe, "filled")
+                .Part("PipeElbowShort", 0, 0, ElbowSpriteRot)
+                .G("filled").Part("PipeElbowShortFill", 0, 0, ElbowSpriteRot).Liquid().G("")
                 .Mouth(ArmLen, 0, 0).Mouth(0, ArmLen, 90);
             if (rot) b.Part("RotKnob", 0, 0);
             return b.Build();
         }
 
-        /// <summary>Compact T (level joints): straight bar W–E + leg S from the centre, knob over the junction.</summary>
+        /// <summary>Compact T (level joints): the designer T body (joint_tee.png) with its legs cut to ArmLen (JointTShort, cut in
+        /// PRArtRefresh), knob over the junction.</summary>
         private static PRLayout JointTCompact(bool rot)
         {
             var b = new LB().States("empty", "filled")
-                .Arm(-ArmLen, 0, 0, 2 * ArmLen, "filled").Arm(0, 0, -90, ArmLen, "filled")
+                .Part("JointTShort", 0, 0).G("filled").Part("JointTShortFill", 0, 0).Liquid().G("")
                 .Mouth(-ArmLen, 0, 180).Mouth(ArmLen, 0, 0).Mouth(0, -ArmLen, -90);
             if (rot) b.Part("RotKnob", 0, 0);
             return b.Build();

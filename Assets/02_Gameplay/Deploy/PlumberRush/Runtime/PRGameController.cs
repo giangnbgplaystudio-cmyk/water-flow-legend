@@ -73,8 +73,26 @@ namespace FlowLegend.PlumberRush
                 hud.HomePressed += GoHome;
             }
             // the FL result screen reloads this scene on "next"; the next level is already saved in Win()
-            if (Phase == PRPhase.Loading && LevelNumber == 0)
+            if (Phase == PRPhase.Loading && LevelNumber == 0 && !StartEditorTest())
                 StartLevel(Mathf.Max(defaultLevel, UseProfile.CurrentLevel));
+        }
+
+        /// <summary>Level Editor "chơi thử": SessionState "màn:câu", xoá khi thoát Play. Không đụng tiến trình người chơi.</summary>
+        public const string EditorTestKey = "PR_EditorTest";
+        bool _editorTest;
+
+        bool StartEditorTest()
+        {
+#if UNITY_EDITOR
+            var a = UnityEditor.SessionState.GetString(EditorTestKey, "").Split(':');
+            if (a.Length != 2 || !int.TryParse(a[0], out int level) || !int.TryParse(a[1], out int puzzle)) return false;
+            _editorTest = true;
+            StartLevel(level);
+            if (puzzle > 0 && puzzle < _puzzles.Count) JumpToPuzzle(puzzle);
+            return Level != null;
+#else
+            return false;
+#endif
         }
 
         public static PRLevelData LoadLevelData(int n)
@@ -265,6 +283,9 @@ namespace FlowLegend.PlumberRush
             int coins = Timer.WinCoins + Timer.Coins;
             LevelEnded?.Invoke(true);
             if (autoMode) return;     // autoplay / tests never touch the player's progress
+#if UNITY_EDITOR
+            if (_editorTest) { UnityEditor.EditorApplication.isPlaying = false; return; }   // back to the Level Editor
+#endif
             UseProfile.CurrentLevel = LevelNumber + 1;
             if (result)
             {

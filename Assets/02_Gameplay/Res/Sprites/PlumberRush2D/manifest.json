@@ -1607,6 +1607,62 @@
       "deriveErode": 5
     },
     {
+      "id": "PipeElbowShort",
+      "group": "Pipe",
+      "sprite": "_Generated/pipe_elbow_short.png",
+      "drawMode": "simple",
+      "pivot": [
+        0.7409,
+        0.7546
+      ],
+      "tint": "none",
+      "sizePx": [
+        110,
+        108
+      ],
+      "anchors": {
+        "west": [
+          -0.5821,
+          0.0
+        ],
+        "south": [
+          0.0,
+          -0.5821
+        ]
+      },
+      "note": "GENERATED (PRArtRefresh.Cuts): Pipe/Basic/pipe_elbow.png with both legs cut to the joint arm (0.58 u). Level joints joint_l_rot / joint_l_fixed.",
+      "ppu": 140.0
+    },
+    {
+      "id": "PipeElbowShortFill",
+      "group": "Pipe",
+      "sprite": "_Generated/pipe_elbow_short_fill.png",
+      "drawMode": "simple",
+      "pivot": [
+        0.7409,
+        0.7546
+      ],
+      "tint": "liquid",
+      "sizePx": [
+        110,
+        108
+      ],
+      "anchors": {
+        "west": [
+          -0.5821,
+          0.0
+        ],
+        "south": [
+          0.0,
+          -0.5821
+        ]
+      },
+      "note": "GENERATED from _Generated/pipe_elbow_short.png.",
+      "ppu": 140.0,
+      "deriveFrom": "_Generated/pipe_elbow_short.png",
+      "deriveErode": 5
+    },
+    {
       "id": "PipeFillOverlay_Tiled",
       "group": "Pipe",
       "sprite": "_Generated/pipe_straight_fill.png",
@@ -3359,6 +3415,70 @@
       "deriveFrom": "Pipe/Basic/joint_tee.png",
       "deriveErode": 5,
       "note": "GENERATED from Art/d_4.png."
+    },
+    {
+      "id": "JointTShort",
+      "group": "Joint",
+      "sprite": "_Generated/joint_tee_short.png",
+      "drawMode": "simple",
+      "pivot": [
+        0.5,
+        0.7523
+      ],
+      "tint": "none",
+      "sizePx": [
+        164,
+        109
+      ],
+      "anchors": {
+        "west": [
+          -0.5857,
+          0.0
+        ],
+        "east": [
+          0.5857,
+          0.0
+        ],
+        "south": [
+          0.0,
+          -0.5857
+        ]
+      },
+      "note": "GENERATED (PRArtRefresh.Cuts): Pipe/Basic/joint_tee.png with all legs cut to the joint arm (0.58 u). Level joints joint_t_rot / joint_t_fixed.",
+      "ppu": 140.0
+    },
+    {
+      "id": "JointTShortFill",
+      "group": "Joint",
+      "sprite": "_Generated/joint_tee_short_fill.png",
+      "drawMode": "simple",
+      "pivot": [
+        0.5,
+        0.7523
+      ],
+      "tint": "liquid",
+      "sizePx": [
+        164,
+        109
+      ],
+      "anchors": {
+        "west": [
+          -0.5857,
+          0.0
+        ],
+        "east": [
+          0.5857,
+          0.0
+        ],
+        "south": [
+          0.0,
+          -0.5857
+        ]
+      },
+      "note": "GENERATED from _Generated/joint_tee_short.png.",
+      "ppu": 140.0,
+      "deriveFrom": "_Generated/joint_tee_short.png",
+      "deriveErode": 5
     },
     {
       "id": "JointCrossBody",

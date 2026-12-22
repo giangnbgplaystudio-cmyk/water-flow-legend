@@ -10,6 +10,7 @@
    - đổi PNG là **nguồn** của `_Generated/` (`pipe_straight`, `pipe_elbow`, `pipe_clamp`, `joint_tee`, `joint_cross`).
 
    Menu này sinh lại `_Generated/`, rồi dựng lại part và element prefab tại chỗ (giữ GUID). Log ghi vào `Temp/PR_ArtRefresh.txt`.
+   Menu cũng tự làm đặc đầu ống hở của `pipe_straight`, `pipe_elbow`, `joint_tee`, `joint_cross`: đầu ống mờ dần thành trong suốt thì chỗ ghép lộ một vạch nền. Khi vẽ, để đầu ống đặc tới mép ảnh.
 5. `_Generated/` do builder sinh. **Không sửa tay**: lần chạy menu sau sẽ ghi đè.
 6. Slot còn là **placeholder** (hình tạm, PPU 100) đã có tên cuối cùng. Thả art thật vào đúng tên đó. Nếu art thật vẽ ở PPU 140, thêm `"ppu": 140` và `"sizePx"` mới cho part đó trong `manifest.json`, rồi chạy menu.
 
@@ -92,6 +93,10 @@
 | `joint_cross_fill.png` | `Pipe/Basic/joint_cross.png` | chất lỏng trong khớp chữ thập | **chất lỏng** |
 | `pipe_clamp_seam.png` | `Pipe/Basic/pipe_clamp.png` xoay 90° | đai trên mối nối ống (piece FL) | không |
 | `pipe_elbow_corner.png` | góc trên-phải 68×66 px của `Pipe/Basic/pipe_elbow.png` | cút ngắn (piece FL `Pipe_angle_*`) | không |
+| `pipe_elbow_short.png` | vùng x 42, y 0, 110×108 px (tính từ góc trên-trái) của `Pipe/Basic/pipe_elbow.png` | khớp L của màn (`joint_l_rot`, `joint_l_fixed`) | không |
+| `pipe_elbow_short_fill.png` | `_Generated/pipe_elbow_short.png` | chất lỏng trong khớp L của màn | **chất lỏng** |
+| `joint_tee_short.png` | vùng x 11, y 0, 164×109 px (tính từ góc trên-trái) của `Pipe/Basic/joint_tee.png` | khớp T của màn (`joint_t_rot`, `joint_t_fixed`) | không |
+| `joint_tee_short_fill.png` | `_Generated/joint_tee_short.png` | chất lỏng trong khớp T của màn | **chất lỏng** |
 | `joint_tee_core.png` | vùng x 47, y 0, 91×71 px (tính từ góc trên-trái) của `Pipe/Basic/joint_tee.png` | lõi chữ T (piece FL `Pipe_T_*`) | không |
 
 Toạ độ cắt nằm trong `Deploy/Editor/PlumberRush/PRArtRefresh.cs` (mảng `Cuts`). Chỉ phải sửa chỗ này khi đổi kích thước canvas của PNG nguồn.

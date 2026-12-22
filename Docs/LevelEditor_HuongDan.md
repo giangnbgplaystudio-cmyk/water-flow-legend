@@ -1,6 +1,6 @@
 # Level Editor: hướng dẫn cho GD
 
-> Hướng dẫn cho Level Editor sau khi thiết kế lại. Chỉ còn bản 2D.
+> **Đây là editor của bản Flow Legend cũ**, nay nằm ở menu **FlowLegend > Level Editor > Nâng cao > Editor Flow Legend (bản cũ)**. Ctrl+Alt+L giờ mở editor của Plumber Rush: xem `PlumberRush_LevelEditor.md`.
 
 Mỗi level là **một file chữ** `Level_{số}.txt` trong `Assets/Resources/Levels/` (xem mục 14). Một level có một hoặc nhiều **tầng**: người chơi giải xong tầng 1 thì camera chuyển sang tầng 2.
 
@@ -8,7 +8,7 @@ Bạn không cần đọc hết tài liệu này. Bảng **Việc cần làm** �
 
 ## 1. Làm level đầu tiên trong 5 bước
 
-1. Mở tool: menu **FlowLegend > Level Editor > Open Level Editor** (hoặc **Ctrl+Alt+L**).
+1. Mở tool: menu **FlowLegend > Level Editor > Nâng cao > Editor Flow Legend (bản cũ)**.
 2. Bấm **+ Tạo level đầu tiên** (hoặc ô chọn level ở thanh trên > **+ Tạo level mới...**). Giữ lựa chọn **Có sẵn bồn nước, sàn, phòng tắm, vòi sen, nhân vật**. Bấm **Tạo level**.
 3. Làm theo bảng **Việc cần làm**:
    - Xếp ống cứng từ bồn nước đi lên.

@@ -32,8 +32,22 @@ namespace FlowLegend.PlumberRush.EditorTools
             new Cut { src = "Pipe/Basic/pipe_clamp.png", dst = "_Generated/pipe_clamp_seam.png", rot = 1 },
             // góc trên-phải của cút d_2 (phần cong), 68 x 66 px
             new Cut { src = "Pipe/Basic/pipe_elbow.png", dst = "_Generated/pipe_elbow_corner.png", x = 84, y = 0, w = 68, h = 66 },
+            // cút ngắn cho khớp L của màn: cả khúc cong, 2 nhánh dài ArmLen (81.5 px từ giao điểm đường tâm)
+            new Cut { src = "Pipe/Basic/pipe_elbow.png", dst = "_Generated/pipe_elbow_short.png", x = 42, y = 0, w = 110, h = 108 },
+            // thân T ngắn cho khớp T của màn: 3 nhánh dài ArmLen (82 px từ giao điểm đường tâm)
+            new Cut { src = "Pipe/Basic/joint_tee.png", dst = "_Generated/joint_tee_short.png", x = 11, y = 0, w = 164, h = 109 },
             // phần giữa thanh ngang của T d_4 (chỗ chia nhánh), 91 x 71 px
             new Cut { src = "Pipe/Basic/joint_tee.png", dst = "_Generated/joint_tee_core.png", x = 47, y = 0, w = 91, h = 71 },
+        };
+
+        /// <summary>Đầu ống hở của từng ảnh (W/E/N/S). Ảnh export thường mờ dần thành trong suốt ở vài px cuối, ghép 2 mảnh sẽ
+        /// lộ nền thành một vạch ngang ống, nên các px đó được thay bằng hàng px đặc gần nhất.</summary>
+        static readonly string[,] OpenEnds =
+        {
+            { "Pipe/Basic/pipe_straight.png", "WE" }, { "Pipe/Basic/pipe_elbow.png", "WS" },
+            { "Pipe/Basic/joint_tee.png", "WES" }, { "Pipe/Basic/joint_cross.png", "WENS" },
+            { "_Generated/pipe_straight_fill.png", "WE" }, { "_Generated/pipe_elbow_fill.png", "WS" },
+            { "_Generated/joint_tee_fill.png", "WES" }, { "_Generated/joint_cross_fill.png", "WENS" },
         };
 
         [MenuItem("FlowLegend/Plumber Rush/Refresh Art (after replacing sprites)", false, 300)]
@@ -50,6 +64,11 @@ namespace FlowLegend.PlumberRush.EditorTools
             var sb = new StringBuilder();
             sb.AppendLine("[PlumberRush] Refresh Art " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            for (int i = 0; i < OpenEnds.GetLength(0); i++)
+            {
+                try { if (SealEnds(OpenEnds[i, 0], OpenEnds[i, 1])) sb.AppendLine("  sealed pipe ends: " + OpenEnds[i, 0]); }
+                catch (Exception e) { sb.AppendLine("  ! seal " + OpenEnds[i, 0] + " failed: " + e.Message); }
+            }
             int written = 0;
             foreach (var c in Cuts)
             {
@@ -68,6 +87,44 @@ namespace FlowLegend.PlumberRush.EditorTools
             sb.AppendLine("  validate problems: " + problems);
             AssetDatabase.SaveAssets();
             return sb.ToString();
+        }
+
+        /// <summary>Làm đặc các đầu ống hở. False = ảnh đã đặc sẵn (không ghi lại file).</summary>
+        static bool SealEnds(string rel, string ends)
+        {
+            var path = Root + rel;
+            if (!File.Exists(path)) return false;
+            var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            try
+            {
+                tex.LoadImage(File.ReadAllBytes(path));
+                int w = tex.width, h = tex.height;
+                var px = tex.GetPixels32();   // hàng 0 = đáy
+                byte top = 0;
+                foreach (var c in px) if (c.a > top) top = c.a;
+                bool changed = false;
+                foreach (char end in ends)
+                {
+                    bool cols = end == 'W' || end == 'E';
+                    int lines = cols ? w : h, across = cols ? h : w;
+                    // line 0 = mép ngoài của đầu ống
+                    int At(int line, int i) => end == 'W' ? i * w + line : end == 'E' ? i * w + w - 1 - line : end == 'S' ? line * w + i : (h - 1 - line) * w + i;
+                    int solid = -1;
+                    for (int l = 0; l < lines && solid < 0; l++)
+                        for (int i = 0; i < across; i++) if (px[At(l, i)].a >= top - 2) { solid = l; break; }
+                    if (solid <= 0 || solid + 3 >= lines) continue;   // 0 = đã đặc tới mép
+                    for (int l = 0; l < solid + 3; l++)
+                        for (int i = 0; i < across; i++) px[At(l, i)] = px[At(solid + 3, i)];
+                    changed = true;
+                }
+                if (!changed) return false;
+                tex.SetPixels32(px);
+                tex.Apply();
+                File.WriteAllBytes(Path.GetFullPath(path), tex.EncodeToPNG());
+            }
+            finally { UnityEngine.Object.DestroyImmediate(tex); }
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            return true;
         }
 
         static bool MakeCut(Cut c, out string msg)

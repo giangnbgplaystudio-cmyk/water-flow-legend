@@ -37,6 +37,8 @@ Bảng file trong Model:
 | `PRLevelRules.cs` | Tham số Rules_Params, công thức sao / xu / thời gian, `PRLevelTimer` |
 | `PRJsonWriter.cs` | Ghi JSON thuần C#. JsonUtility đọc lại được |
 
+Sửa màn bằng tay: Level Editor (Ctrl+Alt+L), xem `PlumberRush_LevelEditor.md`.
+
 ## 2. Cấu trúc màn
 
 - Màn (`PRLevelData`) → Chặng, tức toà nhà (`PRBuildingData`, tối đa 2) → Tầng (`PRFloorData`) → Câu đố (`PRPuzzleData`).

@@ -285,7 +285,7 @@ namespace FlowLegend.PlumberRush.EditorTools
             api.Execute(new UnityEditor.TestTools.TestRunner.Api.ExecutionSettings(new UnityEditor.TestTools.TestRunner.Api.Filter
             {
                 testMode = UnityEditor.TestTools.TestRunner.Api.TestMode.EditMode,
-                groupNames = new[] { "PRRulesTests" }
+                groupNames = new[] { "PRRulesTests", "PRLevelEditTests" }
             }));
         }
 

@@ -69,11 +69,11 @@ namespace FlowLegend.LevelDesign.EditorTools
 
         // =================================================================== open
 
-        [MenuItem("FlowLegend/Level Editor/Open Level Editor %&l")]   // Ctrl+Alt+L
+        [MenuItem("FlowLegend/Level Editor/Nâng cao/Editor Flow Legend (bản cũ)", false, 320)]   // Ctrl+Alt+L mở PRLevelEditorWindow
         public static FLLevelEditorWindow ShowWindow()
         {
             var w = GetWindow<FLLevelEditorWindow>();
-            w.titleContent = new GUIContent("Level Editor", EditorGUIUtility.IconContent("d_Grid.Default").image);
+            w.titleContent = new GUIContent("Flow Legend (cũ)", EditorGUIUtility.IconContent("d_Grid.Default").image);
             w.minSize = new Vector2(MinW, MinH);
             w.Show();
             return w;
