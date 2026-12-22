@@ -14,7 +14,7 @@ namespace FlowLegend.EditorTools
     /// </summary>
     public static class FlowLegendResultTutorialBuilder
     {
-        const string AudioDir = "Assets/02_Gameplay/Res/Audio/FlowLegend";
+        const string AudioDir = FLPaths.AudioFL;
         const string AudioSrc = "Docs/FlowLegendReference/exported/audio";
         static string Root => Path.GetDirectoryName(Application.dataPath);
 

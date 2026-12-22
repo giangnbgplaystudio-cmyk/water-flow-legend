@@ -62,6 +62,16 @@ namespace FlowLegend.LevelDesign.EditorTools
             }
         }
 
+        /// <summary>Nodes whose pose comes from the level data (others keep the prefab's own pose).</summary>
+        internal static bool IsDriven(FLPlacedPiece p, int i)
+        {
+            var def = p.piece;
+            if (i == 0 || i == def.rotationNode) return true;
+            if (def.IsHose && def.hose != null && (i == def.hose.finishNode || i == def.hose.finishDirectionNode)) return true;
+            if (p.overrides != null) foreach (var ov in p.overrides) if (ov != null && ov.setPose && ov.localNode == i) return true;
+            return false;
+        }
+
         internal static NodeData MakeNode(string name, int parent, Vector3 pos, Quaternion rot, Vector3 scale, bool active, string[] scripts) => new NodeData
         {
             name = name, parent = parent, active = active, layer = 0, pos = F3(pos), rot = F4(rot), scale = F3(scale),

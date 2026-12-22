@@ -1,12 +1,13 @@
 using System.Collections.Generic;
 using UnityEngine;
+using FlowLegend.PlumberRush.Model;
 
 namespace FlowLegend.PlumberRush.EditorTools
 {
     /// <summary>Hình placeholder khi part chưa có PNG.</summary>
     internal enum PRShape { Rect, HBand, Ellipse, Ring, Triangle, Frame }
 
-    /// <summary>Một part prefab dùng chung: PR_Part_&lt;id&gt;.prefab trong Prefabs2D/Parts/&lt;group&gt;/.</summary>
+    /// <summary>Một part prefab dùng chung: PR_Part_&lt;id&gt;.prefab trong Prefabs/PlumberRush/Parts/&lt;group&gt;/.</summary>
     internal class PRPartSpec
     {
         public string id;
@@ -29,6 +30,11 @@ namespace FlowLegend.PlumberRush.EditorTools
         /// <summary>Part ghép từ part khác (TankOutlet_n = ống thẳng + cút + hub + miệng).</summary>
         public List<PRPlacement> children;
         public bool fromManifest;
+        /// <summary>Viền 9-slice (px: trái, dưới, phải, trên). Sprite lát có mép mờ: 2 mép vẽ 1 lần, phần giữa lát.</summary>
+        public Vector4 borderPx;
+        /// <summary>Nếu có: PNG của part được SINH từ art này (bóng trắng, co vào deriveErode px), ví dụ dải nước từ d_1 / d_2.</summary>
+        public string deriveFrom;
+        public int deriveErode = 4;
         /// <summary>Part 1 sprite sinh tự động từ sprite state của element (fallback).</summary>
         public bool isSingleFallback;
         public bool IsComposite => children != null && children.Count > 0;
@@ -54,6 +60,8 @@ namespace FlowLegend.PlumberRush.EditorTools
         /// <summary>Nếu có: pos tính từ anchor <see cref="relAnchor"/> của placement tên <see cref="relTo"/>.</summary>
         public string relTo;
         public string relAnchor;
+        /// <summary>Uniform local scale of the part instance (anchors of this placement scale with it).</summary>
+        public float scale = 1f;
     }
 
     internal class PRLayout
@@ -68,11 +76,34 @@ namespace FlowLegend.PlumberRush.EditorTools
     /// </summary>
     internal static partial class PRElementCatalog
     {
-        public const string PartSpriteRoot = "Parts";
-        /// <summary>Khoảng từ tâm khớp tới pivot miệng ống (miệng nhô thêm ~0.42 ra ngoài).</summary>
-        public const float R = 0.36f;
-        /// <summary>Độ dài mỗi nhánh của PipeElbow tính từ pivot (manifest: east/north 0.3).</summary>
-        public const float ElbowArm = 0.3f;
+        /// <summary>Part chưa có dòng "sprite" trong manifest: builder sinh placeholder ở _Generated/Placeholder/&lt;Group&gt;/&lt;Id&gt;.png.
+        /// Mọi part đang dùng đều có sprite trong manifest (đường dẫn theo nhóm art: Pipe/, Joint/, ... xem README.md).</summary>
+        public const string PartSpriteRoot = "_Generated/Placeholder";
+        /// <summary>PPU chung cho mọi sprite của bộ art designer: ống d_1 dày 54-56 px ~ 0.4 u.</summary>
+        public const float ArtPpu = 140f;
+        /// <summary>Nửa chiều dài ống thẳng của khớp I = 1 ô d_1 (236 px) / 2. Vòng miệng ống (c) đặt ở 2 đầu.</summary>
+        public const float R = 236f / ArtPpu / 2f;
+        // Cút d_2 (bán kính lớn), theo khung đã xoay để rot 0 nối +X/+Y: nhánh +X dài EX, nhánh +Y dài EY (từ chỗ 2 đường tâm gặp nhau).
+        public const float EX = 122.5f / ArtPpu, EY = 135.5f / ArtPpu;
+        /// <summary>d_2 vẽ nhánh -X/-Y, nên mọi cút được xoay thêm 180° để giữ quy ước rot 0 = +X/+Y.</summary>
+        public const float ElbowSpriteRot = 180f;
+        // Thân T d_4 (rot 0 = thanh ngang trên, chân xuống): nhánh trái TW, phải TE, xuống TS (từ giao điểm đường tâm).
+        public const float TW = 92f / ArtPpu, TE = 93f / ArtPpu, TS = 125f / ArtPpu;
+        // Thân chữ thập d_3: trái CW, phải CE, lên CN, xuống CS.
+        /// <summary>Prefab units per board cell: 1 unit = 0.5 cell, so the pipe (d_1, 0.4 u) is 0.2 cell thick on screen.
+        /// PRBoardView.PrefabWorldPerBoard must match (0.55 × 2 = 1.1).</summary>
+        public const float UnitsPerBoard = 2f;
+        /// <summary>Plumber Rush levels: mouth of every joint arm sits ArmLen (unit) from the joint centre =
+        /// PRGeometry.ArmLen 0.29 board × 2 unit per board, so the hose plug lands on the engine port.</summary>
+        public const float ArmLen = 0.29f * UnitsPerBoard;
+        /// <summary>End cap mouth distance (PRGeometry.CapPortLen 0.21 board).</summary>
+        public const float CapArm = 0.21f * UnitsPerBoard;
+        /// <summary>Half pipe thickness (d_1 56 px / 140 / 2): arms of compact joints start this far behind the centre
+        /// so the corner is solid.</summary>
+        public const float HalfPipe = 0.2f;
+        /// <summary>Scale of the source bodies (tub, corner tank, valve tank) so they fit the floor band under the grid.</summary>
+        public const float SourceBodyScale = 0.7f;
+        public const float CW = 91f / ArtPpu, CE = 89f / ArtPpu, CN = 97f / ArtPpu, CS = 95f / ArtPpu;
 
         private static readonly Color Orange = Hex("#FF9F1C");
         private static readonly Color Yellow = Hex("#FFC531");
@@ -86,15 +117,11 @@ namespace FlowLegend.PlumberRush.EditorTools
             p.Add(Leaf("PipeElbow", "Pipe", 50, 50, PRShape.Rect, "#5B6CF0", 1).Pv(0.4f, 0.4f).A("east", 0.3f, 0).A("north", 0, 0.3f));
             p.Add(Leaf("PipeElbowFill", "Pipe", 50, 50, PRShape.Rect, "#FFFFFF", 2).Pv(0.4f, 0.4f).Liq());
             p.Add(Leaf("PipeFillOverlay_Tiled", "Pipe", 64, 40, PRShape.HBand, "#FFFFFF", 2).Tiled().Liq());
-            p.Add(Leaf("PipeFillOverlay", "Pipe", 64, 40, PRShape.HBand, "#FFFFFF", 2).Liq());
             p.Add(Leaf("PipeMouth", "Pipe", 47, 55, PRShape.Ring, "#F4F6FF", 3).Pv(0.1033f, 0.4701f).A("pipe", 0, 0));
             p.Add(Leaf("RotKnob", "Joint", 84, 67, PRShape.Ellipse, "#FFC531", 8));
-            p.Add(Leaf("JointHub", "Joint", 46, 46, PRShape.Ellipse, "#4A57D6", 3));
             p.Add(Leaf("EndCapX", "Joint", 64, 47, PRShape.Ellipse, "#9AA0A6", 3).Pv(0.0759f, 0.4894f).A("pipe", 0, 0));
             p.Add(Leaf("ValveWheel", "Valve", 61, 56, PRShape.Ellipse, "#E53935", 8));
             p.Add(Leaf("ValveWheel_open", "Valve", 61, 56, PRShape.Ellipse, "#43A047", 8));
-            p.Add(Leaf("TagLock", "Valve", 56, 27, PRShape.Rect, "#E53935", 9));
-            p.Add(Leaf("TagOpen", "Valve", 56, 25, PRShape.Rect, "#43A047", 9));
             p.Add(Leaf("Arrow", "Valve", 84, 69, PRShape.Triangle, "#FFC531", 8));
             p.Add(Leaf("TimerRing", "Valve", 80, 80, PRShape.Ring, "#FF9F1C", 7));
 
@@ -107,12 +134,15 @@ namespace FlowLegend.PlumberRush.EditorTools
             }
             p.Add(Leaf("RoofTubBody", "Tank", 214, 168, PRShape.Rect, "#8FD3FF", 4).A("outlet", 0, -0.628f));
             p.Add(Leaf("TubBody", "Tank", 158, 161, PRShape.Rect, "#7FD0F7", 4).A("outlet", 0.73f, -0.315f));
-            p.Add(Leaf("MidTankFrame", "Tank", 181, 161, PRShape.Frame, "#3A4A8C", -2).A("outlet", 0, -0.744f));
             for (int n = 1; n <= 3; n++) p.Add(TankOutlet(n));
 
             p.Add(Leaf("CustomerFrame", "Customer", 200, 150, PRShape.Frame, "#C9A46A", 2).A("inlet", 0, -0.75f));
-            p.Add(Leaf("CustomerFace_waiting", "Customer", 56, 56, PRShape.Ellipse, "#B0BEC5", 3));
-            p.Add(Leaf("CustomerFace_happy", "Customer", 56, 56, PRShape.Ellipse, "#66BB6A", 3));
+            foreach (var cu in Customers)
+            {
+                // Mặt riêng từng khách (art thật thay vào Customer/<id>/face_*.png).
+                p.Add(Leaf("CustomerFace_waiting_" + cu.Key, "Customer", 56, 56, PRShape.Ellipse, "#B0BEC5", 3));
+                p.Add(Leaf("CustomerFace_happy_" + cu.Key, "Customer", 56, 56, PRShape.Ellipse, "#66BB6A", 3));
+            }
             foreach (var cu in Customers)
                 p.Add(Leaf("CustomerBody_" + cu.Key, "Customer", 200, 150, PRShape.Rect, HexOf(cu.Value), 1).A("inlet", 0, -0.75f));
 
@@ -123,6 +153,28 @@ namespace FlowLegend.PlumberRush.EditorTools
             p.Add(Leaf("SliderRail", "Complex", 249, 89, PRShape.Rect, "#2B3550", -1));
             p.Add(Leaf("FX_Leak", "FX", 114, 123, PRShape.Ellipse, "#FFFFFF", 10).Liq());
             p.Add(Leaf("FX_Oops", "FX", 126, 125, PRShape.Triangle, "#FF5252", 10));
+
+            // --- part mới cho art designer (sprite thật trỏ trong manifest, PPU 140) ---
+            p.Add(Leaf("JointTBody", "Joint", 188, 156, PRShape.Rect, "#5B6CF0", 1));
+            p.Add(Leaf("JointTBodyFill", "Joint", 188, 156, PRShape.Rect, "#FFFFFF", 2).Liq());
+            p.Add(Leaf("JointCrossBody", "Joint", 184, 196, PRShape.Rect, "#5B6CF0", 1));
+            p.Add(Leaf("JointCrossBodyFill", "Joint", 184, 196, PRShape.Rect, "#FFFFFF", 2).Liq());
+            p.Add(Leaf("PipeFlange", "Pipe", 32, 64, PRShape.Rect, "#E6DDF3", 3).A("pipe", 0, 0));
+            p.Add(Leaf("HoseBody_spring", "Hose", 276, 60, PRShape.HBand, "#5BC46A", 0));
+            p.Add(Leaf("HoseBody_preplugged", "Hose", 276, 60, PRShape.HBand, "#A57BE8", 0));
+            foreach (var c in new[] { "green", "purple" })
+                p.Add(Leaf("HosePlug_" + c, "Hose", 48, 80, PRShape.Rect, "#DDDDDD", 3));
+            p.Add(Leaf("SocketHighlight", "Hose", 80, 108, PRShape.Ring, "#FF5A1F", 4));
+            p.Add(Leaf("TubLid", "Tank", 216, 72, PRShape.Ellipse, "#4F9BEA", 5));
+            p.Add(Leaf("PlumberBody", "Character", 128, 272, PRShape.Rect, "#3D6FD6", 4).A("hands", 0, -10f / ArtPpu));
+            p.Add(Leaf("PlumberHands", "Character", 128, 36, PRShape.Rect, "#9C5A33", 12));
+            p.Add(new PRPartSpec
+            {
+                id = "Plumber", group = "Character",
+                children = new LB().Part("PlumberBody", 0, 0).Named("body").Rel("body", "hands").Part("PlumberHands", 0, 0).Named("hands").Items,
+            });
+            p.Add(Leaf("Floor", "Floor", 1220, 52, PRShape.HBand, "#F1D9C4", -5).Tiled());
+            p.Add(Leaf("TutorialHand", "UI", 100, 100, PRShape.Ellipse, "#FFFFFF", 20));
             return p;
         }
 
@@ -143,15 +195,27 @@ namespace FlowLegend.PlumberRush.EditorTools
             var b = new LB();
             if (n == 1)
             {
-                b.Arm(0, 0, -90, 0.3f).Mouth(0, -0.3f, -90);
+                b.Arm(0, 0, -90, 0.4f).Mouth(0, -0.4f, -90);
+            }
+            else if (n == 2)
+            {
+                // Thân T úp (rot 180: chân lên nối bình, thanh ngang dưới), 2 cút ở 2 đầu thanh quay xuống.
+                float y = -TS;
+                b.Part("JointTBody", 0, y, 180);
+                float drop = 1.0f; // đầu trái của thanh (thân xoay 180) dài TE, đầu phải TW
+                float lw = TE + ElbowLeg(0, 270, 0), rw = TW + ElbowLeg(180, 270, 180);
+                b.Bend(-lw, y, 0, ElbowLeg(0, 270, 0), 270, drop).Mouth(-lw, y - drop, -90);
+                b.Bend(rw, y, 180, ElbowLeg(180, 270, 180), 270, drop).Mouth(rw, y - drop, -90);
             }
             else
             {
-                float w = n == 2 ? 0.45f : 0.65f, y = -0.25f, drop = ElbowArm;
-                b.Arm(0, 0, -90, -y).Part("JointHub", 0, y);
-                b.Elbow(-w, y, 270).Arm(-w + ElbowArm, y, 0, w - ElbowArm).Mouth(-w, y - drop, -90);
-                b.Elbow(w, y, 180).Arm(0, y, 0, w - ElbowArm).Mouth(w, y - drop, -90);
-                if (n == 3) b.Arm(0, y, -90, drop).Mouth(0, y - drop, -90);
+                // Chữ thập: lên nối bình, xuống = cửa giữa, 2 bên cút quay xuống.
+                float y = -CN - 0.1f, drop = 1.0f;
+                float lw = CW + ElbowLeg(0, 270, 0), rw = CE + ElbowLeg(180, 270, 180);
+                b.Arm(0, 0, -90, 0.1f).Part("JointCrossBody", 0, y);
+                b.Bend(-lw, y, 0, ElbowLeg(0, 270, 0), 270, drop).Mouth(-lw, y - drop, -90);
+                b.Bend(rw, y, 180, ElbowLeg(180, 270, 180), 270, drop).Mouth(rw, y - drop, -90);
+                b.Arm(0, y - CS, -90, drop - CS).Mouth(0, y - drop, -90);
             }
             return new PRPartSpec { id = "TankOutlet_" + n, group = "Tank", children = b.Items };
         }
@@ -187,53 +251,58 @@ namespace FlowLegend.PlumberRush.EditorTools
             // --- khớp 6.png ---
             d["joint_i_rot"] = JointI(true);
             d["joint_i_fixed"] = JointI(false);
-            d["joint_l_rot"] = JointL(true, 0.55f, "empty", "filled");
-            d["joint_l_fixed"] = JointL(false, 0.55f, "empty", "filled");
-            d["joint_t_rot"] = JointT(true);
-            d["joint_t_fixed"] = JointT(false);
+            d["joint_l_rot"] = JointLCompact(true);
+            d["joint_l_fixed"] = JointLCompact(false);
+            d["joint_t_rot"] = JointTCompact(true);
+            d["joint_t_fixed"] = JointTCompact(false);
             d["end_cap"] = new LB().States("default")
-                .Arm(-R, 0, 0, R + 0.05f).Mouth(-R, 0, 180).Part("EndCapX", 0.05f, 0).Build();
+                .Arm(-CapArm, 0, 0, CapArm).Mouth(-CapArm, 0, 180).Part("EndCapX", 0, 0).Build();
 
             // --- khớp 7.png (visual, dự kiến sau màn 30) ---
             d["joint_cross"] = new LB().States("empty", "filled")
-                .Arm(-R, 0, 0, 2 * R, "filled").Arm(0, -R, 90, 2 * R, "filled").Part("JointHub", 0, 0)
-                .Mouth(-R, 0, 180).Mouth(R, 0, 0).Mouth(0, R, 90).Mouth(0, -R, -90).Build();
+                .Part("JointCrossBody", 0, 0)
+                .Mouth(-CW, 0, 180).Mouth(CE, 0, 0).Mouth(0, CN, 90).Mouth(0, -CS, -90)
+                .G("filled").Part("JointCrossBodyFill", 0, 0).Liquid().Build();
             d["joint_overpass"] = new LB().States("empty", "horizontal_only", "two_liquids")
                 .Arm(-R, 0, 0, 2 * R, "horizontal_only", "two_liquids").Mouth(-R, 0, 180).Mouth(R, 0, 0)
                 .Arm(0, -R, 90, 2 * R).Order(10).Mouth(0, R, 90).Order(10).Mouth(0, -R, -90).Order(10)
                 .G("two_liquids").Fill(0, -R, 90, 2 * R).Tint(Orange).Order(10).Build();
             // U úp: 2 cút ở trên, 2 chân xuống, miệng quay xuống.
-            d["joint_u"] = new LB().States("default")
-                .Elbow(-0.5f, 0.15f, 270).Elbow(0.5f, 0.15f, 180).Arm(-0.2f, 0.15f, 0, 0.4f)
-                .Arm(-0.5f, -0.15f, -90, 0.3f).Arm(0.5f, -0.15f, -90, 0.3f)
-                .Mouth(-0.5f, -0.45f, -90).Mouth(0.5f, -0.45f, -90).Part("RotKnob", 0, 0.15f).Build();
-            d["joint_z"] = new LB().States("default")
-                .Elbow(0, 0.3f, 180).Elbow(0, -0.3f, 0)
-                .Arm(-0.45f, 0.3f, 0, 0.15f).Arm(0.3f, -0.3f, 0, 0.15f)
-                .Mouth(-0.45f, 0.3f, 180).Mouth(0.45f, -0.3f, 0).Part("RotKnob", 0, 0).Build();
+            {
+                float a = 1.0f, h = 0.5f, leg = 1.1f;
+                d["joint_u"] = new LB().States("default")
+                    .Bend(-a, h, 0, a, 270, leg).Bend(a, h, 180, a, 270, leg)
+                    .Mouth(-a, h - leg, -90).Mouth(a, h - leg, -90).Part("RotKnob", 0, h).Build();
+            }
+            {
+                float a = 1.0f, hz = EY;
+                d["joint_z"] = new LB().States("default")
+                    .Bend(0, hz, 180, a, 270, EY).Bend(0, -hz, 90, EY, 0, a)
+                    .Mouth(-a, hz, 180).Mouth(a, -hz, 0).Part("RotKnob", 0, 0).Build();
+            }
             d["joint_i_long"] = new LB().States("horizontal", "vertical")
-                .G("horizontal").Arm(-0.9f, 0, 0, 1.8f).Mouth(-0.9f, 0, 180).Mouth(0.9f, 0, 0).Part("RotKnob", 0, 0)
-                .G("vertical").Arm(0, -0.9f, 90, 1.8f).Mouth(0, -0.9f, -90).Mouth(0, 0.9f, 90).Part("RotKnob", 0, 0).Build();
-            d["joint_l_wide"] = JointL(true, 0.9f, "default");
-            d["joint_l_double"] = new LB().States("default", "two_liquids")
-                .Elbow(-0.15f, -0.15f, 0).Arm(0.15f, -0.15f, 0, 0.25f).Arm(-0.15f, 0.15f, 90, 0.25f)
-                .Mouth(0.4f, -0.15f, 0).Mouth(-0.15f, 0.4f, 90)
-                .Elbow(0.15f, 0.15f, 180).Order(10).Arm(-0.4f, 0.15f, 0, 0.25f).Order(10).Arm(0.15f, -0.4f, 90, 0.25f).Order(10)
-                .Mouth(-0.4f, 0.15f, 180).Order(10).Mouth(0.15f, -0.4f, -90).Order(10)
-                .G("two_liquids")
-                .Part("PipeElbowFill", -0.15f, -0.15f).Liquid().Fill(0.15f, -0.15f, 0, 0.25f).Liquid().Fill(-0.15f, 0.15f, 90, 0.25f).Liquid()
-                .Part("PipeElbowFill", 0.15f, 0.15f, 180).Tint(Orange).Order(10)
-                .Fill(-0.4f, 0.15f, 0, 0.25f).Tint(Orange).Order(10).Fill(0.15f, -0.4f, 90, 0.25f).Tint(Orange).Order(10)
-                .G("").Part("RotKnob", 0, 0).Order(10).Build();
+                .G("horizontal").Arm(-1.5f, 0, 0, 3f).Mouth(-1.5f, 0, 180).Mouth(1.5f, 0, 0).Part("RotKnob", 0, 0)
+                .G("vertical").Arm(0, -1.5f, 90, 3f).Mouth(0, -1.5f, -90).Mouth(0, 1.5f, 90).Part("RotKnob", 0, 0).Build();
+            d["joint_l_wide"] = JointL(true, 1.6f, "default");
+            {
+                float o = 0.35f, len = 1.4f;
+                d["joint_l_double"] = new LB().States("default", "two_liquids")
+                    .Bend(-o, -o, 0, len, 90, len).Mouth(-o + len, -o, 0).Mouth(-o, -o + len, 90)
+                    .Bend(o, o, 180, len, 270, len).Order(10).Mouth(o - len, o, 180).Order(10).Mouth(o, o - len, -90).Order(10)
+                    .G("two_liquids").BendFill(-o, -o, 0, len, 90, len).Liquid()
+                    .BendFill(o, o, 180, len, 270, len).Tint(Orange).Order(10)
+                    .G("").Part("RotKnob", 0, 0).Order(10).Build();
+            }
             d["joint_oneway"] = new LB().States("forward", "reverse")
                 .Arm(-R, 0, 0, 2 * R).Mouth(-R, 0, 180).Mouth(R, 0, 0)
                 .G("forward").Part("Arrow", 0, 0, 0).G("reverse").Part("Arrow", 0, 0, 180).Build();
+            // T có van: thân T chân xuống, van trên chân.
             d["joint_t_valve"] = Valved(new LB().States("locked", "open")
-                .Arm(-R, 0, 0, 2 * R).Arm(0, 0, 90, R).Part("JointHub", 0, 0)
-                .Mouth(-R, 0, 180).Mouth(R, 0, 0).Mouth(0, R, 90), 0, 0.2f, 0.5f, 0.2f, "locked", "open").Build();
+                .Part("JointTBody", 0, 0).Mouth(-TW, 0, 180).Mouth(TE, 0, 0).Mouth(0, -TS, -90),
+                0, -0.5f, 0.7f, -0.5f, "locked", "open").Build();
             var slider = new LB().States("left", "middle", "right")
-                .Part("SliderRail", 0, -0.35f).Arm(-0.6f, 0.15f, 0, 1.2f).Mouth(-0.6f, 0.15f, 180).Mouth(0.6f, 0.15f, 0);
-            foreach (var kv in new[] { ("left", -0.35f), ("middle", 0f), ("right", 0.35f) })
+                .Part("SliderRail", 0, -0.45f).Arm(-R, 0.15f, 0, 2 * R).Mouth(-R, 0.15f, 180).Mouth(R, 0.15f, 0);
+            foreach (var kv in new[] { ("left", -0.5f), ("middle", 0f), ("right", 0.5f) })
                 slider.G(kv.Item1).Part("RotKnob", kv.Item2, 0.15f);
             d["joint_slider"] = slider.Build();
             d["mix_bulb"] = Singles("MixBulb_", "empty", "one_liquid", "mixed");
@@ -241,50 +310,54 @@ namespace FlowLegend.PlumberRush.EditorTools
 
             // --- van 8.png ---
             d["valve_inline"] = Valved(new LB().States("locked", "open")
-                .Arm(-R, 0, 0, 2 * R).Mouth(-R, 0, 180).Mouth(R, 0, 0), 0, 0, 0, -0.38f, "locked", "open").Build();
-            d["valve_corner"] = Valved(new LB().States("locked", "open")
-                .Elbow(-0.2f, -0.2f, 0).Arm(0.1f, -0.2f, 0, 0.25f).Arm(-0.2f, 0.1f, 90, 0.25f)
-                .Mouth(0.35f, -0.2f, 0).Mouth(-0.2f, 0.35f, 90), 0.2f, -0.2f, 0.2f, -0.55f, "locked", "open").Build();
+                .Arm(-R, 0, 0, 2 * R).Mouth(-R, 0, 180).Mouth(R, 0, 0), 0, 0, 0, -0.6f, "locked", "open").Build();
+            {
+                float c = -0.5f, len = 1.0f;
+                d["valve_corner"] = Valved(new LB().States("locked", "open")
+                    .Bend(c, c, 0, len, 90, len).Mouth(c + len, c, 0).Mouth(c, c + len, 90),
+                    c + 0.3f, c + 0.3f, c + 0.3f, c - 0.45f, "locked", "open").Build();
+            }
             d["valve_diverter"] = new LB().States("left", "right")
-                .Arm(-R, 0, 0, 2 * R).Arm(0, 0, -90, R).Part("JointHub", 0, 0)
-                .Mouth(-R, 0, 180).Mouth(R, 0, 0).Mouth(0, -R, -90)
+                .Part("JointTBody", 0, 0).Mouth(-TW, 0, 180).Mouth(TE, 0, 0).Mouth(0, -TS, -90)
                 .G("left").Part("Arrow", 0, 0, 180).G("right").Part("Arrow", 0, 0, 0).Build();
             d["valve_timer"] = Valved(new LB().States("open", "locked")
                 .Arm(-R, 0, 0, 2 * R).Mouth(-R, 0, 180).Mouth(R, 0, 0).Part("TimerRing", 0, 0),
-                0, 0, 0, -0.5f, "locked", "open").Build();
+                0, 0, 0, -0.6f, "locked", "open").Build();
             var linked = new LB().States("top_open", "bottom_open")
-                .Arm(-R, 0.35f, 0, 2 * R).Arm(-R, -0.35f, 0, 2 * R)
-                .Mouth(-R, 0.35f, 180).Mouth(R, 0.35f, 0).Mouth(-R, -0.35f, 180).Mouth(R, -0.35f, 0)
-                .Fill(0, -0.35f, 90, 0.7f).Tint(Yellow).Order(4);
-            Valved(linked, 0, 0.35f, 0.45f, 0.35f, "bottom_open", "top_open");
-            Valved(linked, 0, -0.35f, 0.45f, -0.35f, "top_open", "bottom_open");
+                .Arm(-R, 0.5f, 0, 2 * R).Arm(-R, -0.5f, 0, 2 * R)
+                .Mouth(-R, 0.5f, 180).Mouth(R, 0.5f, 0).Mouth(-R, -0.5f, 180).Mouth(R, -0.5f, 0)
+                .Fill(0, -0.5f, 90, 1.0f).Tint(Yellow).Order(4);
+            Valved(linked, 0, 0.5f, 0.6f, 0.5f, "bottom_open", "top_open");
+            Valved(linked, 0, -0.5f, 0.6f, -0.5f, "top_open", "bottom_open");
             d["valve_linked"] = linked.Build();
 
-            // --- nguồn 6.png ---
+            // --- nguồn 6.png: ống cứng đi lên từ nắp bình (anchor rigidPipe), đầu ống = mặt bích c_1 ---
             d["tank_rigid_pipe"] = new LB().States("empty", "filled")
                 .Part("CornerTankBody_xang", 0, 0).Named("body")
-                .Rel("body", "rigidPipe").Arm(0, 0, 90, 0.35f, "filled").Mouth(0, 0.35f, 90).Build();
+                .Rel("body", "rigidPipe").Arm(0, 0, 90, 0.5f, "filled").Part("PipeFlange", 0, 0.5f, 90).Build();
             var corner = new LB().States(CornerLiquids);
-            foreach (var lid in CornerLiquids) corner.G(lid).Part("CornerTankBody_" + lid, 0, 0).Named("body_" + lid);
-            d["tank_corner"] = corner.G("").Rel("body_gas", "rigidPipe").Arm(0, 0, 90, 0.35f).Mouth(0, 0.35f, 90).Build();
-            var mid = new LB().States(CornerLiquids).Part("MidTankFrame", 0, 0).Named("frame");
-            foreach (var lid in CornerLiquids) mid.G(lid).Part("MidTankBody_" + lid, 0, 0);
-            d["tank_mid"] = mid.G("").Rel("frame", "outlet").Arm(0, 0, -90, 0.2f).Mouth(0, -0.2f, -90).Build();
+            foreach (var lid in CornerLiquids) corner.G(lid).Part("CornerTankBody_" + lid, 0, 0).Scaled(SourceBodyScale).Named("body_" + lid);
+            d["tank_corner"] = corner.G("").Rel("body_gas", "rigidPipe").Arm(0, 0, 90, 0.5f).Part("PipeFlange", 0, 0.5f, 90).Build();
+            // designer art only: the liquid bottle (gas / xăng / xà bông) with a rigid pipe out of its base to the
+            // south mouth at ArmLen (PRGeometry: tank_mid port S, 0.36 board). No frame (MidTankFrame has no art).
+            // bottle at 0.6 so it stays inside its cell (top ≤ 0.4 cell above the centre)
+            var mid = new LB().States(CornerLiquids).Arm(0, -0.05f, -90, ArmLen - 0.05f).Mouth(0, -ArmLen, -90);
+            foreach (var lid in CornerLiquids) mid.G(lid).Part("MidTankBody_" + lid, 0, 0.36f).Scaled(0.6f);
+            d["tank_mid"] = mid.G("").Build();
             d["valve_lock"] = Valved(new LB().States("locked", "open")
-                .Part("CornerTankBody_gas", 0, 0).Named("body")
-                .Rel("body", "rigidPipe").Arm(0, 0, 90, 0.6f).Mouth(0, 0.6f, 90),
-                0, 0.3f, 0.5f, 0.3f, "locked", "open").Build();
+                .Part("CornerTankBody_gas", 0, 0).Scaled(SourceBodyScale).Named("body")
+                .Rel("body", "rigidPipe").Arm(0, 0, 90, 0.62f).Part("PipeFlange", 0, 0.62f, 90),
+                0, 0.3f, 0.7f, 0.5f, "locked", "open").Build();
             d["valve_open_decoy"] = Valved(new LB().States("open_leaking", "locked")
-                .Part("CornerTankBody_soap", 0, 0).Named("body")
-                .Rel("body", "rigidPipe").Arm(0, 0, 90, 0.6f).Mouth(0, 0.6f, 90),
-                0, 0.3f, 0.5f, 0.3f, "locked", "open_leaking")
-                .Rel("body", "rigidPipe").G("open_leaking").Part("FX_Leak", -0.45f, 0.65f).Tint(Hex(HexOf("soap"))).Build();
-            d["tub_1tap"] = new LB().States("default")
-                .Part("TubBody", 0, 0).Named("body").Rel("body", "outlet").Arm(0, 0, 0, 0.2f).Mouth(0.2f, 0, 0).Build();
-            d["tub_2tap"] = new LB().States("default")
-                .Part("TubBody", 0, 0).Named("body").Rel("body", "outlet")
-                .Arm(0, 0, 0, 0.5f).Part("JointHub", 0.25f, 0).Mouth(0.5f, 0, 0)
-                .Arm(0.25f, 0, 90, 0.35f).Mouth(0.25f, 0.35f, 90).Build();
+                .Part("CornerTankBody_soap", 0, 0).Scaled(SourceBodyScale).Named("body")
+                .Rel("body", "rigidPipe").Arm(0, 0, 90, 0.62f).Part("PipeFlange", 0, 0.62f, 90),
+                0, 0.3f, 0.7f, 0.5f, "locked", "open_leaking").Build();   // spray = FL leak VFX at the flange (view)
+            // Bồn nước: thân bình nước_2 + nắp bình nước_1 (anchor "lid"), vòi ra ở anchor "outlet" bên phải.
+            // Ref layout (2026-12): the tap is a rigid pipe going RIGHT along the floor (behind the plumber) then UP, mouth
+            // facing North. Mouth offsets from the body centre match PRGeometry tub ports × UnitsPerBoard:
+            // tap 0 (TubOutDx, TubOutDy) - (0, TubBodyDy), tap 1 (0, TubTopDy) - (0, TubBodyDy).
+            d["tub_1tap"] = TubLayout(false);
+            d["tub_2tap"] = TubLayout(true);
 
             // --- bình theo chất 9.png (45 = 15 chất x 3): thân theo chất + ống chia n cửa ở anchor "outlet" ---
             foreach (var lq in Liquids)
@@ -299,9 +372,13 @@ namespace FlowLegend.PlumberRush.EditorTools
             foreach (var cu in Customers)
                 d[cu.Key] = new LB().States("waiting", "happy")
                     .Part("CustomerBody_" + cu.Key, 0, 0).Part("CustomerFrame", 0, 0).Named("frame")
-                    .G("waiting").Part("CustomerFace_waiting", 0, -0.2f).G("happy").Part("CustomerFace_happy", 0, -0.2f)
+                    .G("waiting").Part("CustomerFace_waiting_" + cu.Key, 0, -0.2f).G("happy").Part("CustomerFace_happy_" + cu.Key, 0, -0.2f)
                     // Khung có viền trong suốt ~0.1 u ở đáy: ống ngắn nối khung với miệng để không hở.
-                    .G("").Rel("frame", "inlet").Arm(0, 0.12f, -90, 0.24f).Mouth(0, -0.12f, -90).Build();
+                    .G("").Rel("frame", "inlet").Arm(0, 0.12f, -90, 0.3f).Mouth(0, -0.18f, -90).Build();
+
+            // --- ống lò xo: thân x2 (xanh) / x1 (tím, cắm sẵn) + 2 đầu cắm o_2 / o_3. Vẫn là 1 prefab. ---
+            d["hose_spring"] = Hose("HoseBody_spring", "HosePlug_green");
+            d["hose_spring_preplugged"] = Hose("HoseBody_preplugged", "HosePlug_purple");
 
             // --- FX ---
             d["fx_leak"] = new LB().States("default").Part("FX_Leak", 0, 0).Build();
@@ -309,41 +386,115 @@ namespace FlowLegend.PlumberRush.EditorTools
             return d;
         }
 
+        /// <summary>Tub body centre above PRGeometry's tub centre (board): body bottom on the floor strip (board y -0.95).</summary>
+        public const float TubBodyDy = 0.36f;
+
+        /// <summary>Tub (bình nước_2 + nắp) with the ref tap: rigid pipe from the body outlet to the right then up, mouth N at
+        /// PRGeometry (TubOutDx, TubOutDy); 2-tap tub adds a pipe straight up out of the lid to (0, TubTopDy).</summary>
+        private static PRLayout TubLayout(bool twoTaps)
+        {
+            float ox = 0.73f * SourceBodyScale, oy = -0.315f * SourceBodyScale;              // body outlet anchor (scaled body)
+            float mx = PRGeometry.TubOutDx * UnitsPerBoard, my = (PRGeometry.TubOutDy - TubBodyDy) * UnitsPerBoard;
+            var b = new LB().States("default")
+                .Part("TubBody", 0, 0).Scaled(SourceBodyScale).Named("body").Rel("body", "lid").Part("TubLid", 0, 0).Scaled(SourceBodyScale)
+                .Abs().G("").Arm(ox - 0.1f, oy, 0, mx - ox + 0.1f + HalfPipe)
+                .Arm(mx, oy - HalfPipe, 90, my - oy + HalfPipe).Mouth(mx, my, 90);
+            if (twoTaps)
+            {
+                float ty = (PRGeometry.TubTopDy - TubBodyDy) * UnitsPerBoard;
+                b.Arm(0, 0.3f, 90, ty - 0.3f).Mouth(0, ty, 90);
+            }
+            return b.Build();
+        }
+
+        /// <summary>Nửa chiều dài phần thân ống lò xo nhìn thấy (x2: cột 2..271 / 140).</summary>
+        public const float HoseHalf = 135f / ArtPpu;
+
+        private static PRLayout Hose(string body, string plug)
+        {
+            return new LB().States("idle", "wet")
+                .Part(body, 0, 0)
+                .Part(plug, -HoseHalf, 0, 0).Part(plug, HoseHalf, 0, 180)
+                .G("wet").Fill(-HoseHalf, 0, 0, 2 * HoseHalf).Liquid().Order(1).Build();
+        }
+
         private static PRLayout JointI(bool rot)
         {
-            var b = new LB().States("empty", "filled").Arm(-R, 0, 0, 2 * R, "filled").Mouth(-R, 0, 180).Mouth(R, 0, 0);
+            var b = new LB().States("empty", "filled").Arm(-ArmLen, 0, 0, 2 * ArmLen, "filled").Mouth(-ArmLen, 0, 180).Mouth(ArmLen, 0, 0);
             if (rot) b.Part("RotKnob", 0, 0);
             return b.Build();
         }
 
-        /// <summary>L: cút ở góc dưới trái, 2 nhánh +X và +Y dài reach tính từ góc.</summary>
+        /// <summary>L: cút d_2 (bán kính lớn), 2 nhánh +X và +Y dài reach tính từ giao điểm đường tâm.</summary>
         private static PRLayout JointL(bool rot, float reach, params string[] states)
         {
             bool filled = System.Array.IndexOf(states, "filled") >= 0;
-            float c = -reach / 2f + 0.15f;
-            var fill = filled ? new[] { "filled" } : new string[0];
-            var b = new LB().States(states).Elbow(c, c, 0)
-                .Arm(c + ElbowArm, c, 0, reach - ElbowArm, fill).Arm(c, c + ElbowArm, 90, reach - ElbowArm, fill)
+            float c = -reach / 2f;
+            var b = new LB().States(states).Bend(c, c, 0, reach, 90, reach)
                 .Mouth(c + reach, c, 0).Mouth(c, c + reach, 90);
-            if (filled) b.G("filled").Part("PipeElbowFill", c, c).Liquid().G("");
-            if (rot) b.Part("RotKnob", c, c);
+            if (filled) b.G("filled").BendFill(c, c, 0, reach, 90, reach).Liquid().G("");
+            // Cút bán kính lớn: giao điểm đường tâm nằm ngoài ống, núm đặt vào giữa khúc cong.
+            if (rot) b.Part("RotKnob", c + 0.3f, c + 0.3f);
+            return b.Build();
+        }
+
+        /// <summary>Compact L (level joints): two straight d_1 arms from the centre (+X, +Y), solid square corner,
+        /// knob over the corner. The big-radius d_2 elbow does not fit an arm of 0.29 cell at pipe 0.2 cell.</summary>
+        private static PRLayout JointLCompact(bool rot)
+        {
+            var b = new LB().States("empty", "filled")
+                .Arm(-HalfPipe, 0, 0, ArmLen + HalfPipe, "filled").Arm(0, -HalfPipe, 90, ArmLen + HalfPipe, "filled")
+                .Mouth(ArmLen, 0, 0).Mouth(0, ArmLen, 90);
+            if (rot) b.Part("RotKnob", 0, 0);
+            return b.Build();
+        }
+
+        /// <summary>Compact T (level joints): straight bar W–E + leg S from the centre, knob over the junction.</summary>
+        private static PRLayout JointTCompact(bool rot)
+        {
+            var b = new LB().States("empty", "filled")
+                .Arm(-ArmLen, 0, 0, 2 * ArmLen, "filled").Arm(0, 0, -90, ArmLen, "filled")
+                .Mouth(-ArmLen, 0, 180).Mouth(ArmLen, 0, 0).Mouth(0, -ArmLen, -90);
+            if (rot) b.Part("RotKnob", 0, 0);
             return b.Build();
         }
 
         private static PRLayout JointT(bool rot)
         {
+            // Thân T d_4 như designer vẽ: thanh ngang trên, chân xuống.
+            // d_4 branches are shorter than ArmLen: straight d_1 extensions carry each mouth out to ArmLen.
             var b = new LB().States("empty", "filled")
-                .Arm(-R, 0, 0, 2 * R, "filled").Arm(0, 0, 90, R, "filled").Part("JointHub", 0, 0)
-                .Mouth(-R, 0, 180).Mouth(R, 0, 0).Mouth(0, R, 90);
+                .Arm(-ArmLen, 0, 0, ArmLen - TW, "filled").Arm(TE, 0, 0, ArmLen - TE, "filled").Arm(0, -TS, -90, ArmLen - TS, "filled")
+                .Part("JointTBody", 0, 0)
+                .Mouth(-ArmLen, 0, 180).Mouth(ArmLen, 0, 0).Mouth(0, -ArmLen, -90)
+                .G("filled").Part("JointTBodyFill", 0, 0).Liquid().G("");
             if (rot) b.Part("RotKnob", 0, 0);
             return b.Build();
         }
 
-        /// <summary>Van: state khoá = ValveWheel + TagLock, state mở = ValveWheel_open + TagOpen.</summary>
+        /// <summary>Độ dài nhánh của cút theo hướng d (cút nối 2 hướng dA, dB thuộc 0/90/180/270).</summary>
+        public static float ElbowLeg(int dA, int dB, int d)
+        {
+            int rot = ElbowRot(dA, dB);
+            return ((d % 360) + 360) % 360 == rot ? EX : EY;
+        }
+
+        /// <summary>rot của cút (quy ước rot 0 = +X/+Y) nối 2 hướng vuông góc dA, dB.</summary>
+        public static int ElbowRot(int dA, int dB)
+        {
+            dA = ((dA % 360) + 360) % 360;
+            dB = ((dB % 360) + 360) % 360;
+            if ((dA + 90) % 360 == dB) return dA;
+            if ((dB + 90) % 360 == dA) return dB;
+            throw new System.ArgumentException("Elbow directions must be perpendicular: " + dA + ", " + dB);
+        }
+
+        /// <summary>Van: state khoá = ValveWheel (valve_closed.png), state mở = ValveWheel_open (valve_open.png).</summary>
         private static LB Valved(LB b, float wx, float wy, float tx, float ty, string lockedState, string openState)
         {
-            b.G(lockedState).Part("ValveWheel", wx, wy).Part("TagLock", tx, ty);
-            b.G(openState).Part("ValveWheel_open", wx, wy).Part("TagOpen", tx, ty);
+            // demo_play: closed = red wheel (btn_closed), open = green wheel (btn_open); no text tags (no designer art)
+            b.G(lockedState).Part("ValveWheel", wx, wy).Scaled(0.8f);
+            b.G(openState).Part("ValveWheel_open", wx, wy).Scaled(0.8f);
             return b.G("");
         }
 
@@ -372,6 +523,8 @@ namespace FlowLegend.PlumberRush.EditorTools
             public LB G(string g) { group = g ?? ""; return this; }
             /// <summary>Các placement sau đó tính toạ độ từ anchor của placement đã đặt tên.</summary>
             public LB Rel(string placementName, string anchor) { relTo = placementName; relAnchor = anchor; return this; }
+            /// <summary>Back to element coordinates (ends a <see cref="Rel"/>).</summary>
+            public LB Abs() { relTo = null; relAnchor = null; return this; }
 
             private PRPlacement Add(string part, float x, float y, float rot, float len, string g, bool arm)
             {
@@ -388,6 +541,13 @@ namespace FlowLegend.PlumberRush.EditorTools
             {
                 lastStart = Items.Count;
                 Add(part, x, y, rot, 0f, group, false);
+                return this;
+            }
+
+            /// <summary>Uniform scale of the last placed part (its anchors scale with it).</summary>
+            public LB Scaled(float s)
+            {
+                if (Items.Count > 0) Items[Items.Count - 1].scale = s;
                 return this;
             }
 
@@ -416,7 +576,29 @@ namespace FlowLegend.PlumberRush.EditorTools
 
             public LB Mouth(float x, float y, float ang) => Part("PipeMouth", x, y, ang);
             /// <summary>Cút 90°: rot 0 nối +X/+Y, 90 nối +Y/-X, 180 nối -X/-Y, 270 nối -Y/+X.</summary>
-            public LB Elbow(float x, float y, float rot) => Part("PipeElbow", x, y, rot);
+            public LB Elbow(float x, float y, float rot) => Part("PipeElbow", x, y, rot + ElbowSpriteRot);
+
+            /// <summary>Cút d_2 tại giao điểm đường tâm (cx, cy) nối 2 hướng dA, dB; nhánh nào dài hơn nhánh cút thì nối thêm ống thẳng.</summary>
+            public LB Bend(float cx, float cy, int dA, float lenA, int dB, float lenB) =>
+                BendImpl("PipeElbow", "PipeStraight", cx, cy, dA, lenA, dB, lenB);
+
+            /// <summary>Lớp nước cho <see cref="Bend"/> cùng thông số (PipeElbowFill + dải nước).</summary>
+            public LB BendFill(float cx, float cy, int dA, float lenA, int dB, float lenB) =>
+                BendImpl("PipeElbowFill", "PipeFillOverlay_Tiled", cx, cy, dA, lenA, dB, lenB);
+
+            private LB BendImpl(string elbow, string straight, float cx, float cy, int dA, float lenA, int dB, float lenB)
+            {
+                lastStart = Items.Count;
+                Add(elbow, cx, cy, ElbowRot(dA, dB) + ElbowSpriteRot, 0f, group, false);
+                foreach (var (dir, len) in new[] { (dA, lenA), (dB, lenB) })
+                {
+                    float el = ElbowLeg(dA, dB, dir);
+                    if (len <= el + 0.001f) continue;
+                    var v = new Vector2(Mathf.Cos(dir * Mathf.Deg2Rad), Mathf.Sin(dir * Mathf.Deg2Rad));
+                    Add(straight, cx + v.x * el, cy + v.y * el, dir, len - el, group, true);
+                }
+                return this;
+            }
 
             public LB Liquid()
             {

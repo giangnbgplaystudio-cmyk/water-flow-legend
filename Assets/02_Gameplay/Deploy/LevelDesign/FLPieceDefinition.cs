@@ -18,7 +18,7 @@ namespace FlowLegend.LevelDesign
         public bool uniqueName;                   // true: instance name = defaultName exactly (GirlTransform, PlumberSpawnPoint, Shower_00 ...)
         public string defaultName;                // instance name base; " (n)" suffix added when !uniqueName
         public Texture2D icon;
-        /// <summary>Baked 2D piece (Res/Pieces/Prefabs2D): sprites + gameplay components in template rest pose, FLPieceNodes
+        /// <summary>Baked 2D piece (Res/Prefabs/FlowLegend/&lt;Category&gt;): sprites + gameplay components in template rest pose, FLPieceNodes
         /// on the root (node i = nodes[i]). Builds copy it per placement (FL2DLevelBuilder); the editor view strips gameplay.</summary>
         public GameObject prefab2D;
         public bool allowFlip;                    // decor only

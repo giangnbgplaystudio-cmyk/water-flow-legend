@@ -108,7 +108,7 @@ namespace FlowLegend.LevelDesign.EditorTools
         public static FLPieceLibrary LoadLibrary()
         {
             var lib = Quiet(FLLevelSceneBuilder.LoadLibrary, null);
-            if (!lib) lib = AssetDatabase.LoadAssetAtPath<FLPieceLibrary>("Assets/02_Gameplay/Res/Pieces/FLPieceLibrary.asset");
+            if (!lib) lib = AssetDatabase.LoadAssetAtPath<FLPieceLibrary>(FLPaths.PieceLibraryFL);
             return lib;
         }
 
@@ -177,6 +177,7 @@ namespace FlowLegend.LevelDesign.EditorTools
             if (!root) return;
             var layers = FL2DSorter.EnsureSortingLayers(null);
             int order = 0;
+            FL2DLevelBuilder.AlignSeamClamps(root);
             FL2DSorter.Sort(root, null, layers, ref order);
             FL2DLevelBuilder.ApplyViewHelpers(root.gameObject);
         }

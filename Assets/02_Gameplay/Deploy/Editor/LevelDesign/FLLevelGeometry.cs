@@ -277,6 +277,9 @@ namespace FlowLegend.LevelDesign.EditorTools
             {
                 FLLevelExpander.LocalPose(p, i, out var pos, out var rot, out var scale, out bool active);
                 var t = list[i];
+                if (!t) continue;   // node removed from the prefab art (never referenced by the level data)
+                // same rule as FL2DLevelBuilder: the data poses the root and the nodes it drives; the rest keep the prefab pose
+                if (FL2DLevelBuilder.UsePrefabPose && !FLLevelExpander.IsDriven(p, i)) { if (i > 0 && t.gameObject.activeSelf != active) t.gameObject.SetActive(active); continue; }
                 t.localPosition = pos; t.localRotation = Normalized(rot); t.localScale = scale;
                 if (i > 0 && t.gameObject.activeSelf != active) t.gameObject.SetActive(active);
             }

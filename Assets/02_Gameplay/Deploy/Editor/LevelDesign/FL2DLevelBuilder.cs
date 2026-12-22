@@ -12,24 +12,28 @@ namespace FlowLegend.LevelDesign.EditorTools
 {
     /// <summary>
     /// Builds playable 2D scenes from level assets (FLLevelData) and the baked 2D piece prefabs (FLPieceDefinition.prefab2D,
-    /// Res/Pieces/Prefabs2D): one prefab copy per placed piece, posed from the expanded node data (FLLevelExpander), gameplay
+    /// Res/Prefabs/FlowLegend/&lt;Category&gt;): one prefab copy per placed piece, posed from the expanded node data (FLLevelExpander), gameplay
     /// fields that differ per placement (liquid converter, hose settings, final connectors, colliders) written on top, then
     /// characters (Characters/FlowLegend/Prefab2D), scene services (camera, audio, VFX hub, HUD, tutorial, result) and the
     /// painter's order (FL2DSorter). No sprite bake, no 3D asset.
     /// </summary>
     public static class FL2DLevelBuilder
     {
-        const string Res = "Assets/02_Gameplay/Res";
-        public const string GameScenePath = Res + "/Scenes/GamePlay.unity";
+        public const string GameScenePath = FLPaths.GamePlayScene;
         public const string Level1Path = FLLevelSceneBuilder.LevelsDir + "/Level_001_Original.asset";
-        const string CharPrefabDir = Res + "/Characters/FlowLegend/Prefab2D";
-        const string AudioDir = Res + "/Audio/FlowLegend";
-        const string VfxDir = Res + "/VFX/FlowLegend";
+        const string CharPrefabDir = FLPaths.CharacterPrefabs2DFL;
+        const string AudioDir = FLPaths.AudioFL;
+        const string VfxDir = FLPaths.VfxFL;
         const string LiquidDropMatPath = VfxDir + "/Materials/FL_LiquidDropCutout.mat";
         const string LiquidFieldMatPath = VfxDir + "/Materials/FL_LiquidField.mat";
         const string LiquidCompositeMatPath = VfxDir + "/Materials/FL_LiquidComposite.mat";
         const float BackWallZ = 50f;   // RECOVERED ThemeInfluencedObject BackWall literal 0x42480000 @0x111DB0C
         const int ThemeBackWall = 1;
+
+        /// <summary>true: a placed piece is its prefab as authored (art, child poses, colliders); the level data only places the
+        /// piece root and drives the nodes it explicitly controls (rotationNode, hose finish nodes, FLNodeOverride.setPose).
+        /// false: legacy, every node's name / TRS and the template colliders are written from the definition.</summary>
+        public static bool UsePrefabPose = true;
 
         [MenuItem("FlowLegend/Rebuild Level 1 Scene 2D")]
         public static void RebuildLevel1()
@@ -50,6 +54,7 @@ namespace FlowLegend.LevelDesign.EditorTools
         public static string BuildScene(FLLevelData level, int[] segmentIndices, string scenePath, List<string> errors)
         {
             var log = new List<string>();
+            string levelName = level.name;   // the level asset can be unloaded during the build (UI builders reload assets)
             var idx = segmentIndices ?? Enumerable.Range(0, level.segments.Count).ToArray();
             var data = new List<(FLSegmentData seg, SegData sd, FLExpandMap map)>();
             foreach (var i in idx)
@@ -93,6 +98,7 @@ namespace FlowLegend.LevelDesign.EditorTools
 
             var layers = FL2DSorter.EnsureSortingLayers(log);
             int order = 0;
+            foreach (var s in segs) AlignSeamClamps(s.transform);
             foreach (var s in segs) log.Add(FL2DSorter.Sort(s, layers, ref order));
             foreach (var s in segs) ApplyViewHelpers(s.gameObject);
 
@@ -112,7 +118,7 @@ namespace FlowLegend.LevelDesign.EditorTools
                 FLLevelSceneBuilder.EnsureFolder(Path.GetDirectoryName(scenePath).Replace('\\', '/'));
                 EditorSceneManager.SaveScene(scene, scenePath);
             }
-            log.Insert(0, $"Built 2D level {level.name} ({segs.Count} segments)");
+            log.Insert(0, $"Built 2D level {levelName} ({segs.Count} segments)");
             return string.Join("\n", log);
         }
 
@@ -143,20 +149,32 @@ namespace FlowLegend.LevelDesign.EditorTools
                 var inst = (GameObject)Object.Instantiate(def.prefab2D);
                 var pn = inst.GetComponent<FLPieceNodes>();
                 if (!pn || pn.nodes.Length != def.nodes.Count) { errors.Add($"{def.id}: prefab2D node list does not match the definition"); Object.DestroyImmediate(inst); continue; }
-                for (int i = 0; i < pn.nodes.Length; i++) gos[b + i] = pn.nodes[i].gameObject;
+                // a null entry = a node the art no longer needs (deleted shadow / baked part); the level data never references those
+                for (int i = 0; i < pn.nodes.Length; i++) gos[b + i] = pn.nodes[i] ? pn.nodes[i].gameObject : null;
                 Object.DestroyImmediate(pn);
                 inst.transform.SetParent(gos[sd.nodes[b].parent].transform, false);
             }
-            if (gos.Any(g => !g))
+            var built = gos;
+            if (!gos[0] || !gos[1] || seg.pieces.Any(p => p.piece && p.piece.prefab2D && map.pieceBase.TryGetValue(p.uid, out int pb) && !built[pb]))
             {
                 foreach (var g in gos) if (g && !g.transform.parent) Object.DestroyImmediate(g);
                 if (gos[0]) Object.DestroyImmediate(gos[0]);
                 return null;
             }
 
-            // pose (template TRS + placement + overrides, exactly the expanded nodes)
+            // pose: the level data places each piece root and the nodes it explicitly drives; the rest keep the prefab's pose
+            var driven = new HashSet<int> { 0, 1 };
+            foreach (var p in seg.pieces)
+            {
+                if (!p.piece || !map.pieceBase.TryGetValue(p.uid, out int b)) continue;
+                driven.Add(b);
+                if (p.piece.rotationNode > 0) driven.Add(b + p.piece.rotationNode);
+                if (p.piece.IsHose && p.piece.hose != null) { driven.Add(b + p.piece.hose.finishNode); driven.Add(b + p.piece.hose.finishDirectionNode); }
+                if (p.overrides != null) foreach (var ov in p.overrides) if (ov != null && ov.setPose) driven.Add(b + ov.localNode);
+            }
             for (int i = 0; i < sd.nodes.Length; i++)
             {
+                if (!gos[i] || UsePrefabPose && !driven.Contains(i)) continue;
                 var n = sd.nodes[i];
                 var t = gos[i].transform;
                 gos[i].name = n.name;
@@ -167,13 +185,13 @@ namespace FlowLegend.LevelDesign.EditorTools
             // ThemeInfluencedObject BackWall (Awake in the original): world z = 50
             if (sd.inlineThemes != null)
                 foreach (var th in sd.inlineThemes)
-                    if (th.type == ThemeBackWall && th.node >= 0 && th.node < gos.Length)
+                    if (th.type == ThemeBackWall && th.node >= 0 && th.node < gos.Length && gos[th.node])
                     {
                         var t = gos[th.node].transform; var wp = t.position;
                         t.position = new Vector3(wp.x, wp.y, BackWallZ);
                     }
-            // colliders (BoxCollider2D per node: floor, puddles, water colliders)
-            if (sd.inlineColliders != null)
+            // colliders (BoxCollider2D per node: floor, puddles, water colliders): authored in the prefabs; legacy path writes the template's
+            if (!UsePrefabPose && sd.inlineColliders != null)
                 foreach (var c in sd.inlineColliders)
                 {
                     if (c == null || c.node < 0 || c.node >= gos.Length) continue;
@@ -219,7 +237,7 @@ namespace FlowLegend.LevelDesign.EditorTools
                     foreach (var mv in sd.movement) if (mv.node == h.lastPoint) { fh.returnTime = mv.returnTime; fh.boundAngle = mv.boundAngle; }
                 hoses.Add(fh);
             }
-            for (int i = 0; i < sd.nodes.Length; i++) gos[i].SetActive(sd.nodes[i].active);
+            for (int i = 0; i < sd.nodes.Length; i++) if (gos[i]) gos[i].SetActive(sd.nodes[i].active);
 
             // level
             var gs = gos;
@@ -269,6 +287,67 @@ namespace FlowLegend.LevelDesign.EditorTools
                 if (t.name == "PlumberSpawnPoint") director.plumber = MakeCharacter("Guy_Plumber", t, voice, log);
                 else if (t.name == "GirlTransform") director.girl = MakeCharacter("Girl_Brunette", t, voice, log);
             }
+            if (director.plumber) PlaceCharacterArt(director.plumber, seg.transform);
+        }
+
+        /// <summary>FLCharacterArt2D (Guy_Plumber man_1 / man_2): the hose start next to the character decides where the art
+        /// stands - hands on the plain pipe beside the c_1 plate, pipe axis at hand height. Only the art node moves; the
+        /// character root (colliders, spawn point) keeps its place.</summary>
+        /// <summary>Two pieces meeting at a seam each bring a clamp ("Clamp" art child of their pipe-segment connector, centred
+        /// on a 0.31 seam): when the real gap differs both would show, offset. Both clamps of a seam move to its middle so
+        /// they draw as one. Only the art child moves; the connectors keep their place.</summary>
+        internal static void AlignSeamClamps(Transform root)
+        {
+            // art centre (the clamp sprite's pivot sits off-centre, on the connector)
+            Vector2 Centre(Transform t) { var r = t.GetComponent<SpriteRenderer>(); return r && r.sprite ? (Vector2)t.TransformPoint(r.sprite.bounds.center) : (Vector2)t.position; }
+            var clamps = new List<Transform>();
+            foreach (var sr in root.GetComponentsInChildren<SpriteRenderer>(true))
+                if (sr.name == "Clamp" && sr.transform.parent) { sr.transform.localPosition = Vector3.zero; clamps.Add(sr.transform); }
+            var used = new HashSet<Transform>();
+            foreach (var a in clamps)
+            {
+                if (used.Contains(a) || !a.gameObject.activeInHierarchy) continue;
+                Transform best = null; float bd = 0.3f;
+                foreach (var b in clamps)
+                {
+                    if (b == a || used.Contains(b) || !b.gameObject.activeInHierarchy) continue;
+                    if (Vector2.Dot(a.parent.up, b.parent.up) > -0.9f) continue;
+                    float d = Vector2.Distance(Centre(a), Centre(b));
+                    if (d < bd) { bd = d; best = b; }
+                }
+                if (!best) continue;
+                used.Add(a); used.Add(best);
+                Vector3 half = (Vector3)((Centre(best) - Centre(a)) * 0.5f);
+                a.position += half;
+                best.position -= half;
+                EditorUtility.SetDirty(a); EditorUtility.SetDirty(best);
+            }
+        }
+
+        internal static void PlaceCharacterArt(FLCharacter c, Transform segRoot)
+        {
+            var art = c.GetComponentInChildren<FLCharacterArt2D>(true);
+            if (!art || !art.visual) return;
+            var feet = art.visual.position;
+            float s = Mathf.Abs(art.visual.lossyScale.y) / Mathf.Max(1e-3f, Mathf.Abs(art.visual.localScale.y));   // parent scale
+            float handsH = art.handsHeight * s, half = art.handsHalfWidth * s;
+            foreach (var h in segRoot.GetComponentsInChildren<FLCorrugatedHose>(true))
+            {
+                if (!h.startConnectorMesh || !h.firstPoint || !h.firstDirection) continue;
+                var c1 = h.startConnectorMesh.transform.position;
+                if (Mathf.Abs(c1.x - feet.x) > half + 0.6f || Mathf.Abs(c1.y - feet.y) > handsH * 1.6f) continue;
+                var wallOut = FLCorrugatedHose.ComputeWallOut(h.firstPoint, h.firstDirection);
+                float side = Mathf.Abs(wallOut.x) > 0.5f ? Mathf.Sign(wallOut.x) : 1f;
+                feet.x = c1.x - side * (half + 0.45f);
+                feet.y = c1.y - handsH;
+                break;
+            }
+            var delta = feet - art.visual.position;
+            art.visual.position = feet;
+            EditorUtility.SetDirty(art.visual);
+            // the character's water collider follows its art
+            var wc = c.transform.Find("Water_Collider");
+            if (wc) { wc.position += delta; EditorUtility.SetDirty(wc); }
         }
 
         static FLCharacter MakeCharacter(string prefab, Transform at, AudioSource voice, List<string> log)
@@ -345,8 +424,8 @@ namespace FlowLegend.LevelDesign.EditorTools
             v.vfxCamera = cam;
             v.sfx = sfx;
             v.showerWater = LoadVfx("VFX_Shower_Water");
-            v.hoseLeakWater = LoadVfx("VFX_Hose_Water");
-            v.pipeLeakWater = LoadVfx("VFX_Pipe_Water");
+            v.hoseLeakWater = LoadVfx("VFX_Hose_Water_PR");   // PlumberRush copy of the original (colours, scale, glow + badge)
+            v.pipeLeakWater = LoadVfx("VFX_Pipe_Water_PR");
             v.finalBubbles = LoadVfx("VFX_Final_Bubbles");
             v.pipeConnectWater = LoadVfx("VFX_PipeConnect_Water");
             v.pipeConnectEmpty = LoadVfx("VFX_PipeConnect_Empty");

@@ -3,7 +3,7 @@ using UnityEngine;
 namespace FlowLegend
 {
     /// <summary>
-    /// Draw-order data of one baked 2D renderer of a piece prefab (Res/Pieces/Prefabs2D). The level builder
+    /// Draw-order data of one baked 2D renderer of a piece prefab (Res/Prefabs/FlowLegend/&lt;Category&gt;). The level builder
     /// (FL2DSorter) turns these into sorting layers / orders: it reproduces the original 3D frame in painter's order
     /// (depth = world z of <see cref="depthLocal"/> + <see cref="depthBias"/>; ties = the original 3D draw order).
     /// </summary>

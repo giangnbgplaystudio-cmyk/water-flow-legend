@@ -43,6 +43,12 @@ Shader "FlowLegend/Hose2D"
         _IsEmptying ("Is Emptying", Int) = 0
         _CoreRadius ("Core Radius", Float) = 0.35
         _Hose2DShadow ("Shadow Mode (per renderer)", Float) = 0
+        // Skin (FLSkinApplier, PlumberRush art): body = _SkinTex tiled along the hose every _SkinTileLen world units
+        // (texture height = full ribbon width 2H); the liquid core is drawn over it where the hose holds water.
+        _SkinOn ("Skin On", Float) = 0
+        [NoScaleOffset] _SkinTex ("Skin Texture (x2)", 2D) = "white" {}
+        _SkinTileLen ("Skin Tile Length", Float) = 3
+        _SkinV ("Skin V range (min, max)", Vector) = (0, 1, 0, 0)
     }
     SubShader
     {
@@ -66,7 +72,7 @@ Shader "FlowLegend/Hose2D"
             float _VisiblePart;
             float _WaterEnd; float _WaterStart; half4 _WaterColor; half4 _WaterBorderColor; half4 _EmptyColor; half4 _WaveColor;
             int _ShouldUseMultipleColors; int _IsFilling; int _IsEmptying; float4 _WaterColors[6];
-            float _CoreRadius; float _Hose2DShadow;
+            float _CoreRadius; float _Hose2DShadow; float _SkinOn; sampler2D _SkinTex; float _SkinTileLen; float4 _SkinV;
 
             struct appdata { float4 vertex : POSITION; float2 uv : TEXCOORD0; float2 rh : TEXCOORD1; };
             struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float2 rh : TEXCOORD1; float sz : TEXCOORD2; };
@@ -104,7 +110,7 @@ Shader "FlowLegend/Hose2D"
                 }
 
                 float outA = Inside(ay, r + _OutlineRange, aa);
-                clip(outA - 0.001);
+                if (_SkinOn < 0.5) clip(outA - 0.001);
 
                 // ---- skin (TubeShader pass 2) ----
                 float w = saturate(ay / r);
@@ -120,6 +126,9 @@ Shader "FlowLegend/Hose2D"
                 // inward normal (+-0.25, -sin, cos) normalized: z = cos / sqrt(1.0625)
                 float nz = sqrt(saturate(1.0 - wc * wc)) * 0.970142484;
                 float t = i.uv.x;   // == TubeShader's y = (uv.y - 1) / _VisiblePart + 1
+                float tSkin = t;    // skin texture keeps the real arc length (extension under c_1 / the plug included)
+                // skin: the ribbon extensions under c_1 / the plug (t < 0, t > 1) carry the water of the nearest end
+                if (_SkinOn > 0.5) t = clamp(t, 0.001, 0.999);
                 float edge = 0.00700000022 / max(_VisiblePart, 1e-4);
                 if (_IsFilling == 0 && _IsEmptying == 0) edge = 0.0;
                 float wv = sin((ux * 3.14159989 + t) * 4.0) * 0.00999999978;
@@ -150,6 +159,18 @@ Shader "FlowLegend/Hose2D"
                 }
                 else core = (nz * 0.699999988 + 0.300000012) * _EmptyColor.xyz;
 
+                if (_SkinOn > 0.5)
+                {
+                    float su = tSkin * (_VisiblePart * 50.0) / max(_SkinTileLen, 1e-3);
+                    float sv = lerp(_SkinV.x, _SkinV.y, i.uv.y);
+                    float2 su2 = float2(lerp(0.03, 0.97, frac(su)), sv);
+                    half4 tc = tex2Dgrad(_SkinTex, su2, float2(ddx(su) * 0.94, ddx(sv)), float2(ddy(su) * 0.94, ddy(sv)));
+                    // outside the texture rows: nothing (clamp would smear the edge row into stripes)
+                    tc.a *= step(0.0, sv) * step(sv, 1.0);
+                    clip(tc.a - 0.001);
+                    float wet = (inside || waveEnd || waveStart) ? Inside(ay, _CoreRadius * 0.85, aa) : 0.0;
+                    return half4(lerp(tc.rgb, core, wet * 0.9), tc.a);
+                }
                 // depth order of the 3D tube seen from the camera: outline < skin < core
                 float3 c = lerp(_OutlineColor.xyz, skin, Inside(ay, r, aa));
                 c = lerp(c, core, Inside(ay, _CoreRadius, aa));

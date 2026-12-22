@@ -1,0 +1,63 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: FL_PipeWater2D_WaterFlow__162_PR
+  m_Shader: {fileID: 4800000, guid: b061e3c7061d007408d809a06ece6105, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _MainTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MaskTexture:
+        m_Texture: {fileID: 2800000, guid: 2ae39e92b76563f4dbe981f3934eb138, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _ParamTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SideGradTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _Amp: 0.05
+    - _ClipComp: 3
+    - _ClipMask: 64
+    - _ClipRef: 64
+    - _ClipRef2: 192
+    - _ColorsThickness: 0.1
+    - _CoreThikness: 0.6
+    - _CutOff: 0.942
+    - _Freq: 7
+    - _IsFilling: 1
+    - _ShouldUseMultipleColors: 0
+    - _SkinAlpha: 0.92
+    - _Speed: 200
+    - _WaveThickness: 0.08
+    m_Colors:
+    - _BorderColor: {r: 0.93396, g: 0.52463, b: 0, a: 1}
+    - _CoreColor: {r: 0.90588, g: 0.62745, b: 0.27059, a: 1}
+    - _WaveColor: {r: 1, g: 1, b: 1, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

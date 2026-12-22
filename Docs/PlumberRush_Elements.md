@@ -1,7 +1,10 @@
-# Plumber Rush: phần tử 2D (placeholder)
+# Plumber Rush: phần tử 2D
+
+> **Cấu trúc sprite đã đổi (2026-12-22):** mỗi PNG = 1 chỗ hiện trong game, tên tiếng Anh theo nhóm (`Pipe/`, `Joint/`, `Valve/`, `Source/`, `Customer/<id>/`, `Hose/`, `Liquid/<id>/`, `Character/`, `Floor/`, `UI/`, `FX/`, `_Generated/`). Bảng file và cách thay art: `Assets/02_Gameplay/Res/Sprites/PlumberRush2D/README.md`. Các đường dẫn `Art/`, `Parts/`, `<Category>/<id>/<id>__<state>.png` nhắc bên dưới là cấu trúc cũ.
+
 
 Tài liệu này mô tả dữ liệu và prefab 2D của các phần tử Plumber Rush trong `water-flow-legend` (namespace `FlowLegend.PlumberRush`).
-Toàn bộ art hiện là **placeholder**.
+Phần lớn part đã dùng **art thật của designer** (export PSD trong `Sprites/PlumberRush2D/Art/`, xem mục 4.0). Part chưa có art vẫn dùng placeholder.
 
 Nguồn: `CONTRACT.md` của task, GDD `Assets/GDD/Plumber-Rush-Master-Design.xlsx` (các sheet Pipes_Joints_Spec, Unlock_Matrix, Customers_15), cùng các quyết định GD ghi ở mục 5.
 
@@ -9,7 +12,7 @@ Nguồn: `CONTRACT.md` của task, GDD `Assets/GDD/Plumber-Rush-Master-Design.xl
 
 | Menu | Việc làm |
 |---|---|
-| `FlowLegend/Plumber Rush/Build Elements (placeholder)` | Tạo hoặc cập nhật 15 chất lỏng và `PRLiquidLibrary`. Sau đó dựng **part prefab** trước, rồi tới **element prefab** (lồng các part). Cuối cùng là một `PRElementDefinition` cho mỗi phần tử và `PRElementLibrary`. Chạy lại bao nhiêu lần cũng được: mọi asset được sửa tại chỗ, không nhân bản và giữ nguyên GUID. 90 prefab 1-sprite cũ được chuyển sang dạng lắp ghép ngay trong file cũ. |
+| `FlowLegend/Plumber Rush/Build Elements (placeholder)` (tên menu giữ nguyên) | Tạo hoặc cập nhật 15 chất lỏng và `PRLiquidLibrary`. Sau đó dựng **part prefab** trước, rồi tới **element prefab** (lồng các part). Cuối cùng là một `PRElementDefinition` cho mỗi phần tử và `PRElementLibrary`. Chạy lại bao nhiêu lần cũng được: mọi asset được sửa tại chỗ, không nhân bản và giữ nguyên GUID. 90 prefab 1-sprite cũ được chuyển sang dạng lắp ghép ngay trong file cũ. |
 | `FlowLegend/Plumber Rush/Validate Elements` | Liệt kê: phần tử chưa có prefab; state còn thiếu; **link part lồng bị unpack hoặc bị gãy**; part chưa có prefab; part thiếu PNG; part vẫn đang dùng PNG placeholder do builder sinh; chất chưa có icon. |
 | `FlowLegend/Plumber Rush/Log Part Usage` | In ra bảng part → các element đang dùng part đó. Bảng tính cả phần dùng gián tiếp qua part ghép, ví dụ `TankOutlet_2`. |
 
@@ -17,17 +20,18 @@ Nguồn: `CONTRACT.md` của task, GDD `Assets/GDD/Plumber-Rush-Master-Design.xl
   - Danh mục mặc định trong code: `PRElementCatalog.cs` (phần tử, chất) và `PRElementCatalog.Layouts.cs` (part và bố cục).
   - Sau đó `Assets/02_Gameplay/Res/Sprites/PlumberRush2D/manifest.json` ghi đè.
   - Mảng `parts` của manifest ghi đè: `sprite`, `group`, `drawMode`, `pivot`, `tint`, `sizePx` và `anchors` của từng part.
-- Part sprite được import với PPU 100 và pivot lấy từ manifest. Sprite lát (`drawMode: tiled`) được đặt Mesh Type Full Rect và Wrap Repeat. Ống dày 0.4 unit (40 px).
+- Part sprite được import với PPU lấy từ manifest: field `ppu` của từng part, nếu thiếu thì dùng `partsInfo.ppu` = 100. Art của designer dùng **PPU 140**: ống d_1 dày 54-56 px, tức khoảng 0.4 unit như part cũ. Pivot cũng lấy từ manifest. Sprite lát (`drawMode: tiled`) được đặt Mesh Type Full Rect và Wrap Repeat; `borderPx` [trái, dưới, phải, trên] là viền 9-slice, để 2 mép bị mờ của d_1 chỉ vẽ 1 lần.
+- Part có `deriveFrom` (dải nước `PipeFillOverlay_Tiled`, `PipeElbowFill`, `JointTBodyFill`, `JointCrossBodyFill`) do builder **sinh PNG**: lấy bóng alpha của art nguồn (d_1, d_2, d_4, d_3), co vào `deriveErode` px, tô trắng. Art nguồn đổi thì lần Build sau sinh lại. Không vẽ tay các file này.
 - Part nào chưa có PNG thì builder **tự sinh PNG placeholder** (khối màu đơn giản) ngay tại đúng đường dẫn đó, nên builder không bao giờ dừng vì thiếu art. PNG placeholder được đánh dấu bằng md5 trong `userData` của importer. Khi PNG thật ghi đè lên, dấu này không còn khớp, nên Validate thôi báo "placeholder".
 
-Cấu trúc một **part prefab**, đặt ở `Prefabs2D/Parts/<Group>/PR_Part_<Id>.prefab`:
+Cấu trúc một **part prefab**, đặt ở `Prefabs/PlumberRush/Parts/<Group>/PR_Part_<Id>.prefab`:
 
 ```
 PR_Part_<Id>           (PRPart: partId + anchors; SpriteRenderer Simple hoặc Tiled)
 PR_Part_TankOutlet_n   (part ghép: chỉ chứa instance lồng của PipeStraight / PipeElbow / JointHub / PipeMouth)
 ```
 
-Cấu trúc một **element prefab**, đặt ở `Prefabs2D/<Category>/PR_<Pascal>.prefab`:
+Cấu trúc một **element prefab**, đặt ở `Prefabs/PlumberRush/<Category>/PR_<Pascal>.prefab`:
 
 ```
 PR_<Pascal>              (PRElementView)
@@ -48,27 +52,27 @@ PR_<Pascal>              (PRElementView)
 - Chất của bình `tank_liquid_<chất>_<n>out` được suy ra từ id. Phần tử có đúng một chất thì gán chất đó. Phần tử có dải nước mà chưa có chất thì xem trước bằng nước.
 - `tank_corner` và `tank_mid` có state `gas` / `xang` / `soap`. `PRElementView.SetLiquid` tự bật state đúng chất.
 - Trên inspector, sửa `currentState`, `liquid` hoặc `rotationStep` của `PRElementView` là xem trước được ngay (OnValidate).
-- Kích thước: part dùng PPU 100, nên element lắp ghép to hơn prefab 1-sprite cũ khoảng 1.8 lần (prefab cũ chuẩn hoá 1 thẻ ảnh ref = 1.5 unit). Builder đặt scale gốc `PRElementBuilder.ElementScale = 0.55` cho mọi element lắp ghép, để 1 thẻ lại khoảng 1.5 unit; element fallback 1 sprite (ống lò xo, huy hiệu khách pha) giữ scale 1. Part prefab giữ scale 1, link lồng không đổi. Xem mục 6.
+- Kích thước (trước khi có art thật): part dùng PPU 100, nên element lắp ghép to hơn prefab 1-sprite cũ khoảng 1.8 lần (prefab cũ chuẩn hoá 1 thẻ ảnh ref = 1.5 unit). Builder đặt scale gốc `PRElementBuilder.ElementScale = 0.55` cho mọi element lắp ghép, để 1 thẻ lại khoảng 1.5 unit; element fallback 1 sprite (ống lò xo, huy hiệu khách pha) giữ scale 1. Part prefab giữ scale 1, link lồng không đổi. Xem mục 6.
 
 Đường dẫn:
 
 | Loại | Đường dẫn |
 |---|---|
 | Sprite part (art dùng chung) | `Assets/02_Gameplay/Res/Sprites/PlumberRush2D/Parts/<Group>/<PartId>.png` |
-| Prefab part | `Assets/02_Gameplay/Res/Pieces/PlumberRush/Prefabs2D/Parts/<Group>/PR_Part_<PartId>.prefab` |
+| Prefab part | `Assets/02_Gameplay/Res/Prefabs/PlumberRush/Parts/<Group>/PR_Part_<PartId>.prefab` |
 | Sprite nguyên element (icon palette, fallback 1 sprite) | `Assets/02_Gameplay/Res/Sprites/PlumberRush2D/<Category>/<id>/<id>__<state>.png` |
 | Sprite chất | `Assets/02_Gameplay/Res/Sprites/PlumberRush2D/Liquids/<liquid_id>/icon.png`, `label.png` |
-| Prefab | `Assets/02_Gameplay/Res/Pieces/PlumberRush/Prefabs2D/<Category>/PR_<Pascal>.prefab` |
-| Định nghĩa chất | `Assets/02_Gameplay/Res/Pieces/PlumberRush/Data/Liquids/PRLiquid_<id>.asset` |
-| Định nghĩa phần tử | `Assets/02_Gameplay/Res/Pieces/PlumberRush/Data/Elements/PRElement_<id>.asset` |
-| Thư viện | `Assets/02_Gameplay/Res/Pieces/PlumberRush/Data/PRLiquidLibrary.asset`, `PRElementLibrary.asset` |
+| Prefab | `Assets/02_Gameplay/Res/Prefabs/PlumberRush/<Category>/PR_<Pascal>.prefab` |
+| Định nghĩa chất | `Assets/02_Gameplay/Res/Data/PlumberRush/Liquids/PRLiquid_<id>.asset` |
+| Định nghĩa phần tử | `Assets/02_Gameplay/Res/Data/PlumberRush/Elements/PRElement_<id>.asset` |
+| Thư viện | `Assets/02_Gameplay/Res/Data/PlumberRush/PRLiquidLibrary.asset`, `PRElementLibrary.asset` |
 | Code | `Assets/02_Gameplay/Deploy/PlumberRush/` (runtime), `Assets/02_Gameplay/Deploy/Editor/PlumberRush/` (editor) |
 
 ## 2. Bảng phần tử
 
 - `rules`: **gdd** nghĩa là GDD đã có luật; **visual** nghĩa là mới có hình, chưa có luật.
 - `Từ màn`: lấy theo Unlock_Matrix và Pipes_Joints_Spec. **0** nghĩa là GDD chưa nêu.
-- Cột prefab ghi đường dẫn tính từ `Prefabs2D/`.
+- Cột prefab ghi đường dẫn tính từ `Prefabs/PlumberRush/`.
 
 ### 2.1 Bộ lõi (6.png, rules = gdd)
 
@@ -180,27 +184,64 @@ GD đã chốt: các khớp và van này **không dùng trong 30 màn đầu** m
 - Ba chất có ánh xạ là ánh xạ hiển nhiên theo tên: fire = Fire, foam = Foam, xang = Petrol.
 - Lưu ý: `foam` và `soap` đang dùng cùng màu placeholder #F7A1D6. Khi có art thật cần màu khác nhau.
 
-## 4. Thay art placeholder (art lắp ghép)
+## 4. Art (lắp ghép)
+
+### 4.0 Art của designer: file → part
+
+Nguồn: export PSD của designer, gồm mỗi layer một PNG, file `.cor` ghi vị trí góc trên trái trên canvas 1080x1920, và `mapping.json`. PNG được chép **giữ nguyên tên file** (kể cả tiếng Việt; Unity đọc tên NFC bình thường) vào `Assets/02_Gameplay/Res/Sprites/PlumberRush2D/Art/` và `Art/UI/`. Không chép file `.cor`. `Layer 1.png` (nền trắng) bỏ qua. Mọi file đều PPU 140.
+
+| File designer | Part (Prefabs/PlumberRush/Parts/...) | Ghi chú |
+|---|---|---|
+| d_1.png | Pipe/PipeStraight | Lát theo trục X, viền 9-slice 7/9 px |
+| d_2.png | Pipe/PipeElbow | Cút bán kính lớn, vẽ nối -X/-Y; bố cục xoay thêm 180° (`ElbowSpriteRot`). Nhánh 0.875 / 0.968 u |
+| d_4.png | Joint/JointTBody | Thân T: thanh trên, chân xuống. Dùng cho joint_t_*, joint_t_valve, valve_diverter, tub_2tap, TankOutlet_2 |
+| d_3.png | Joint/JointCrossBody | Thân chữ thập: joint_cross, TankOutlet_3 |
+| o_1.png | Pipe/PipeMouth, Hose/HosePlug_white | Miệng ống hở (theo demo_play.png). Phía hẹp nằm trên đầu ống, phía rộng mở ra +X |
+| c.png | (skin FL: vòng kẹp giữa 2 đoạn ống) | Không có part PR dùng |
+| c_1.png | Pipe/PipeFlange | Mặt bích 2 bu lông: đầu ống cứng của bình (tank_rigid_pipe, tank_corner, valve_lock, valve_open_decoy) |
+| c_cụt.png | Joint/EndCapX | Đầu bịt |
+| o_2.png / o_3.png | Hose/HosePlug_green / HosePlug_purple | Đầu cắm 2 đầu ống lò xo |
+| o_line.png | Hose/SocketHighlight | Viền sáng ổ cắm hợp lệ (chưa element nào dùng) |
+| x2.png / x1.png | Hose/HoseBody_spring / HoseBody_preplugged | Thân ống lò xo xanh / tím (cắm sẵn) |
+| btn_xoay.png | Joint/RotKnob | |
+| btn_closed.png / btn_open.png | Valve/ValveWheel / ValveWheel_open | |
+| !.png | FX/FX_Oops | |
+| hand.png | UI/TutorialHand | Pivot ở đầu ngón tay |
+| bình nước_2.png + bình nước_1.png | Tank/TubBody + Tank/TubLid | Nắp gắn ở anchor `lid` (lệch +117 px theo file .cor) |
+| gas.png / xăng.png / xà bông.png | Tank/CornerTankBody_* và MidTankBody_* | Anchor `rigidPipe` ở nắp trên. Không dùng cho TankBody_* (bình 9.png có ống ra phía dưới) |
+| man_1.png + man_2.png | Character/PlumberBody + PlumberHands → part ghép Character/PR_Part_Plumber | Tay ở order 12, trên đồ đang cầm |
+| bệ.png | Floor/Floor | Lát theo X |
+| UI/btn_level, UI/btn_reset, UI/TIME | (art HUD, chỉ import) | Sprite Single, PPU 140 |
+
+Ảnh soát: lưới element (`grid_*.png`) và bản ghép lại comp.png từ part (`grid_comp_mock.png`) trùng khớp vị trí và tỉ lệ với comp của designer.
+
+### 4.0.1 Designer xuất lại art
+
+1. Xuất PSD đè vào `Sprites/PlumberRush2D/Art/` (UI vào `Art/UI/`), **giữ nguyên tên file**. Giữ file `.meta` cạnh PNG. Unity import lại là mọi part và element đổi ngay.
+2. Nếu đổi kích thước canvas của một layer, hoặc dời đường tâm ống, miệng, nắp, tay: sửa `sizePx` / `pivot` / `anchors` của part trong `manifest.json`, rồi sửa hằng số bố cục trong `PRElementCatalog.Layouts.cs` nếu cần (`EX`, `EY`, `TW`, `TE`, `TS`, `CW`, `CE`, `CN`, `CS` tính theo px / 140). Sau đó chạy `Build Elements`, rồi `Validate Elements`.
+3. Dải nước (`deriveFrom`) tự sinh lại ở lần Build sau.
+4. Muốn đổi tỉ lệ toàn bộ thì đổi `ppu` của mọi part Art cùng lúc (giữ tỉ lệ designer vẽ).
+
+### 4.0.2 Thay art placeholder
 
 Element được ghép từ **part dùng chung**. **Thay PNG của một part thì mọi element dùng part đó đổi theo**, không phải sửa từng element. Ví dụ:
 - Thay `Parts/Pipe/PipeStraight.png` thì đổi mọi đoạn ống của mọi khớp, mọi van, mọi ống chia dưới bình và ống cứng của bình.
 - Thay `Parts/Tank/TankBody_water.png` thì đổi 3 bình nước.
 
-### 4.1 Cách thay
+#### Cách thay
 
 1. **Ghi đè PNG ở đúng đường dẫn và giữ nguyên tên file**, ví dụ `Assets/02_Gameplay/Res/Sprites/PlumberRush2D/Parts/Pipe/PipeStraight.png`.
    - Không đổi tên, không xoá rồi tạo lại.
    - Giữ nguyên file `.meta` bên cạnh: part prefab trỏ sprite theo GUID trong `.meta`.
    - Ghi đè xong, Unity import lại là part prefab và mọi element lồng nó đổi ngay, không cần chạy builder.
 2. **Giữ quy ước của part.** Nếu đổi các thông số dưới đây thì phải sửa `pivot` / `anchors` / `sizePx` trong `manifest.json` rồi chạy lại `Build Elements`:
-   - PPU 100: 100 px = 1 unit;
-   - ống dày 40 px;
+   - PPU 100 (part placeholder) hoặc PPU 140 (art designer); ống dày khoảng 0.4 unit;
    - pivot và anchor ghi trong `manifest.json`;
    - `PipeStraight` / `PipeFillOverlay_Tiled` phải **lát được theo trục X**: mép trái và mép phải nối liền;
    - `PipeMouth` / `EndCapX` mở về phía +X, pivot ở mép phía ống;
    - `PipeElbow` nối +X và +Y, pivot ở chỗ 2 đường tâm ống gặp nhau.
 3. Dải nước (`PipeFillOverlay_Tiled`, `PipeElbowFill`) và `FX_Leak` nên vẽ **trắng hoặc xám**, vì code nhân màu chất vào. Thân bình, khách và các art khác đã có màu sẵn thì không bị tô.
-4. **Sửa part prefab** (`Prefabs2D/Parts/<Group>/PR_Part_<Id>.prefab`) bằng tay cũng được, ví dụ thêm hiệu ứng hay chỉnh sorting order: mọi element lồng part đó đổi theo.
+4. **Sửa part prefab** (`Prefabs/PlumberRush/Parts/<Group>/PR_Part_<Id>.prefab`) bằng tay cũng được, ví dụ thêm hiệu ứng hay chỉnh sorting order: mọi element lồng part đó đổi theo.
    - Builder chỉ ghi đè trên part prefab các thứ sau: `PRPart`, sprite, draw mode, size, màu và sorting order của SpriteRenderer gốc.
    - Part lá (có sprite) bị builder xoá hết GameObject con. Muốn thêm con thì tạo part ghép mới trong `PRElementCatalog.Layouts.cs`.
 5. **Không unpack** instance part trong element prefab. Nếu unpack thì element không còn nhận thay đổi của part nữa. `Validate Elements` báo những chỗ bị unpack hoặc link gãy; chạy lại `Build Elements` sẽ thay chúng bằng instance lồng đúng.
@@ -208,11 +249,11 @@ Element được ghép từ **part dùng chung**. **Thay PNG của một part th
 7. Part chưa có PNG thì builder sinh placeholder ngay tại đường dẫn đó. Chỉ cần ghi đè PNG thật lên là xong; Validate sẽ thôi báo "placeholder".
 8. Ống lò xo và `customer_mix_badge` vẫn dùng PNG nguyên element `PlumberRush2D/<Category>/<id>/<id>__<state>.png`. Ghi đè file đó như cũ.
 
-### 4.2 Bảng part → element dùng nó
+### 4.1 Bảng part → element dùng nó
 
 Bảng đầy đủ, tính theo bố cục hiện tại, in ra bằng menu `FlowLegend/Plumber Rush/Log Part Usage`. Tóm tắt:
 
-| Part (Prefabs2D/Parts/...) | Element dùng nó |
+| Part (Prefabs/PlumberRush/Parts/...) | Element dùng nó |
 |---|---|
 | Pipe/PipeStraight | Mọi khớp: joint_i_*, joint_l_*, joint_t_*, end_cap, joint_cross, joint_overpass, joint_u, joint_z, joint_i_long, joint_l_wide, joint_l_double, joint_oneway, joint_t_valve, joint_slider. Mọi van: valve_inline, valve_corner, valve_diverter, valve_timer, valve_linked, valve_lock, valve_open_decoy. Ngoài ra: tank_rigid_pipe, tank_corner, tank_mid, tub_1tap, tub_2tap, và qua TankOutlet_1/2/3 là 45 bình tank_liquid_* cùng tub_roof_1tap/2tap. |
 | Pipe/PipeMouth | Như PipeStraight, cộng 16 khách (15 khách + customer_mid). |
@@ -220,7 +261,14 @@ Bảng đầy đủ, tính theo bố cục hiện tại, in ra bằng menu `Flow
 | Pipe/PipeFillOverlay_Tiled | State `filled` / `two_liquids` / `horizontal_only` của joint_i_*, joint_l_rot/fixed, joint_t_*, joint_cross, joint_overpass, joint_l_double, tank_rigid_pipe; thanh nối của valve_linked. |
 | Pipe/PipeElbowFill | joint_l_rot, joint_l_fixed (`filled`), joint_l_double (`two_liquids`). |
 | Pipe/PipeFillOverlay | Chưa dùng, giữ sẵn. |
-| Joint/JointHub | joint_t_rot, joint_t_fixed, joint_cross, joint_t_valve, valve_diverter, tub_2tap; qua TankOutlet_2/3 là 30 bình và tub_roof_2tap. |
+| Joint/JointTBody (d_4) | joint_t_rot, joint_t_fixed, joint_t_valve, valve_diverter, tub_2tap; qua TankOutlet_2 là 15 bình 2 cửa và tub_roof_2tap. |
+| Joint/JointCrossBody (d_3) | joint_cross; qua TankOutlet_3 là 15 bình 3 cửa. |
+| Joint/JointTBodyFill, JointCrossBodyFill | State `filled` của joint_t_*, joint_cross. |
+| Joint/JointHub | Không còn element nào dùng (giữ lại). |
+| Pipe/PipeFlange (c_1) | tank_rigid_pipe, tank_corner, valve_lock, valve_open_decoy. |
+| Tank/TubLid | tub_1tap, tub_2tap. |
+| Hose/HoseBody_*, HosePlug_green/purple | hose_spring, hose_spring_preplugged. |
+| Hose/HosePlug_white, SocketHighlight; Floor/Floor; UI/TutorialHand; Character/PR_Part_Plumber | Chưa element nào dùng (sẵn sàng). |
 | Joint/RotKnob | joint_i_rot, joint_l_rot, joint_t_rot, joint_u, joint_z, joint_i_long, joint_l_wide, joint_l_double, joint_slider. |
 | Joint/EndCapX | end_cap. |
 | Valve/ValveWheel, ValveWheel_open, TagLock, TagOpen | valve_inline, valve_corner, valve_timer, valve_linked, joint_t_valve, valve_lock, valve_open_decoy. |
@@ -243,7 +291,7 @@ Bảng đầy đủ, tính theo bố cục hiện tại, in ra bằng menu `Flow
 | Complex/SliderRail | joint_slider. |
 | FX/FX_Leak | fx_leak, valve_open_decoy (state open_leaking). |
 | FX/FX_Oops | fx_oops. |
-| Single/HoseSpring_*, HoseSpringPreplugged_*, CustomerMixBadge_* | Fallback 1 sprite cho hose_spring, hose_spring_preplugged, customer_mix_badge (PNG là sprite state của element). |
+| Single/CustomerMixBadge_* | Fallback 1 sprite cho customer_mix_badge. (`Single/HoseSpring*` cũ không còn dùng.) |
 
 ## 5. Quyết định GD đã chốt
 
@@ -264,7 +312,7 @@ Bảng đầy đủ, tính theo bố cục hiện tại, in ra bằng menu `Flow
 3. **Ống xuyên tầng (`pipe_cross_floor`):**
    - Nối giữa hai tầng của cùng một toà như thế nào?
    - Ống thuộc tầng trên hay tầng dưới, và hiện ở đâu khi camera chuyển tầng?
-   - Manifest xếp ống vào category `Joints` (prefab ở `Prefabs2D/Joints/`); thư mục `Floors` hiện để trống.
+   - Manifest xếp ống vào category `Joints` (prefab ở `Prefabs/PlumberRush/Joints/`); thư mục `Floors` đã bỏ (không có phần tử nào).
 4. **Màn > 50:** GDD hiện chỉ có bộ 50 màn. Cần biết:
    - Đường cong độ khó và thời gian sau màn 50.
    - Màn nào giới thiệu các khớp/van mới (sau màn 30) và 12 chất mới.
@@ -284,7 +332,7 @@ Bảng đầy đủ, tính theo bố cục hiện tại, in ra bằng menu `Flow
 8. **Kích thước element lắp ghép:**
    - Part dùng PPU 100 và ống dày 0.4 unit, nên element lắp ghép to khoảng 1.8 lần prefab 1-sprite cũ (prefab cũ chuẩn hoá 1 thẻ ref = 1.5 unit).
    - Tạm thời root element có scale 0.55 (`PRElementBuilder.ElementScale`, trung vị tỉ lệ mới/cũ của 90 element cũ là 1.8). Cần chốt kích thước ô lưới của level rồi chỉnh hằng số này.
-   - Bố cục hiện đặt miệng ống cách tâm khớp 0.36 unit; miệng nhô thêm khoảng 0.42 unit.
+   - Bố cục hiện đặt miệng ống cách tâm khớp 0.58 unit prefab (0.29 ô, `PRGeometry.ArmLen`); miệng nhô thêm khoảng 0.42 unit.
 9. **Bố cục là gần đúng:**
    - Vị trí trong `PRElementCatalog.BuildLayouts()` ước lượng theo ref/6-9.png và đã soát một lượt trong Unity (lưới mọi element × state): đã sửa miệng ống của khách bị hở khỏi khung và chữ U quá hẹp.
    - Còn lệch nhỏ so với ref: `joint_i_fixed` nằm ngang (ref đứng), state `filled` của khớp T khó thấy vì hub che, chân bình 2/3 cửa ra là cút cong (ref là thanh ngang + ống thẳng), FX rò của bình mồi to.

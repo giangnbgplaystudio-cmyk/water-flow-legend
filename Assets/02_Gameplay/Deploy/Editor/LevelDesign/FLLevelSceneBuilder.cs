@@ -64,11 +64,10 @@ namespace FlowLegend.LevelDesign.EditorTools
     /// logic previews for the validator. Lane-2 facade.</summary>
     public static class FLLevelSceneBuilder
     {
-        public const string LevelsDir = "Assets/02_Gameplay/Res/Levels";
-        public const string PiecesDir = "Assets/02_Gameplay/Res/Pieces";
-        public const string LibraryPath = PiecesDir + "/FLPieceLibrary.asset";
+        public const string LevelsDir = FLPaths.Levels;
+        public const string LibraryPath = FLPaths.PieceLibraryFL;
         public const string LevelListPath = LevelsDir + "/FLLevelList.asset";
-        const string ScenesDir = "Assets/02_Gameplay/Res/Scenes";
+        const string ScenesDir = FLPaths.Scenes;
 
         public static string TestScenePath => $"{ScenesDir}/_LevelTest/LevelTest.unity";
 
@@ -142,7 +141,7 @@ namespace FlowLegend.LevelDesign.EditorTools
                 {
                     foreach (var kv in map.pieceBase) built.pieceRoots[kv.Key] = gos[kv.Value];
                     var index = new Dictionary<GameObject, int>();
-                    for (int i = 0; i < gos.Length; i++) index[gos[i]] = i;
+                    for (int i = 0; i < gos.Length; i++) if (gos[i]) index[gos[i]] = i;   // template nodes deleted from the prefab are null
                     foreach (var p in level.pipes)
                         if (p && index.TryGetValue(p.gameObject, out int k) && k < map.uidByNode.Length) built.pieceOfPipe[p] = map.uidByNode[k];
                 }

@@ -31,6 +31,8 @@ namespace FlowLegend
         [Tooltip("SafeArea node: anchored to Screen.safeArea at runtime (the original's SafeArea component is disabled; " +
                  "applied here so Home/Reset/LEVEL stay out of notches and punch-holes). Found by name when empty.")]
         public RectTransform safeArea;
+        [Tooltip("Off when another game mode (Plumber Rush) drives this HUD: only the safe area is applied, no FL level hooks.")]
+        public bool driveLevel = true;
         Rect _appliedSafe = new Rect(-1f, -1f, 0f, 0f);
 
         void Awake()
@@ -73,6 +75,7 @@ namespace FlowLegend
 
         void Start()
         {
+            if (!driveLevel) { if (segmentResult) segmentResult.SetActive(false); return; }
             if (!level) level = FindFirstObjectByType<FLLevel>();
             if (levelText) levelText.text = "LEVEL " + level.levelNumber;
             level.SegmentStarted += OnSegmentStarted;

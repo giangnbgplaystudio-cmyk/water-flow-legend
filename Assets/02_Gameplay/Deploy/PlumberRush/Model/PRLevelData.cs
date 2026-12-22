@@ -1,0 +1,226 @@
+using System;
+using System.Collections.Generic;
+
+namespace FlowLegend.PlumberRush.Model
+{
+    // =====================================================================================================
+    // Dữ liệu màn Plumber Rush (JSON trong Assets/Resources/PlumberRush/Levels/Level_{n}.txt).
+    // Chỉ public field + [Serializable] + List của class: đọc được bằng UnityEngine.JsonUtility.FromJson<PRLevelData>.
+    // Cấu trúc: Màn (PRLevelData) → Chặng / toà (PRBuildingData) → Tầng (PRFloorData) → Câu đố (PRPuzzleData).
+    // Màn 1–4: 1 tầng, 2 lượt (2 câu đố trên cùng tầng). Từ màn 5: mỗi tầng 1 câu đố.
+    // Thứ tự trong mảng = thứ tự chơi (giống thứ tự dòng Stage_Data: tầng n/n trước, tầng 1/n cuối).
+    // Toạ độ: xem PRGeometry (đơn vị ô = 1, gốc = góc dưới trái lưới, x phải, y lên).
+    // =====================================================================================================
+
+    [Serializable]
+    public class PRLevelData
+    {
+        public int version = 1;
+        /// <summary>Số màn (1..50).</summary>
+        public int number;
+        /// <summary>Tên màn tiếng Việt (Level_Curve_1_50 cột Tên).</summary>
+        public string name = "";
+        /// <summary>Độ khó: "Làm quen", "Vừa", "Khó", "Cực khó", "Trùm".</summary>
+        public string difficulty = "";
+        /// <summary>Bậc độ khó 0..4.</summary>
+        public int tier;
+        /// <summary>Cạnh lưới: 3 (màn 1–4) hoặc 4.</summary>
+        public int gridSize;
+        /// <summary>Thời gian màn (giây).</summary>
+        public float timeSec;
+        /// <summary>Còn ≥ số giây này khi thắng thì 3 sao (GDD: ceil(time × 0,5)).</summary>
+        public float star3TimeLeft;
+        /// <summary>Còn ≥ số giây này khi thắng thì 2 sao (GDD: ceil(time × 0,2)). Dưới: 1 sao.</summary>
+        public float star2TimeLeft;
+        public bool boss;
+        public bool hasMix;
+        public int buildingCount;
+        public int floorCount;
+        /// <summary>Tổng bước giải theo GDD (Level_Curve).</summary>
+        public int gddTotalSteps;
+        /// <summary>Tổng bước giải bộ giải của mình tìm được (cộng mọi câu đố).</summary>
+        public int solverTotalSteps;
+        public List<PRBuildingData> buildings = new List<PRBuildingData>();
+    }
+
+    [Serializable]
+    public class PRBuildingData
+    {
+        /// <summary>Chặng 1 hoặc 2.</summary>
+        public int index;
+        /// <summary>Theo thứ tự chơi.</summary>
+        public List<PRFloorData> floors = new List<PRFloorData>();
+    }
+
+    [Serializable]
+    public class PRFloorData
+    {
+        /// <summary>Tầng k trong "Tầng k/n".</summary>
+        public int floor;
+        /// <summary>n trong "Tầng k/n".</summary>
+        public int floorCount;
+        /// <summary>1 câu đố (từ màn 5) hoặc 2 lượt (màn 1–4).</summary>
+        public List<PRPuzzleData> puzzles = new List<PRPuzzleData>();
+    }
+
+    [Serializable]
+    public class PRPuzzleData
+    {
+        /// <summary>"L{màn}_B{chặng}_F{tầng}_T{lượt}".</summary>
+        public string id = "";
+        public int level;
+        public int building;
+        public int floor;
+        public int floorCount;
+        public int turn;
+        /// <summary>Cạnh lưới (3 hoặc 4).</summary>
+        public int gridSize;
+        public int seed;
+        /// <summary>Cột "Tình huống" của Stage_Data.</summary>
+        public string situation = "";
+        /// <summary>Thẻ FTUE (rỗng = không có thẻ).</summary>
+        public string ftueText = "";
+        public List<PRElementData> elements = new List<PRElementData>();
+        public List<PRHoseData> hoses = new List<PRHoseData>();
+        /// <summary>Bước giải theo GDD (Stage_Data).</summary>
+        public PRStepCounts gddSteps = new PRStepCounts();
+        /// <summary>Bước giải bộ giải tìm được (lời giải ngắn nhất bộ giải tìm ra, đã chạy lại trên engine).</summary>
+        public PRStepCounts solverSteps = new PRStepCounts();
+        /// <summary>Lời giải: chuỗi thao tác từ trạng thái đầu tới trạng thái xong.</summary>
+        public List<PRActionData> solution = new List<PRActionData>();
+        public PRCountsData gddCounts = new PRCountsData();
+        public PRCountsData genCounts = new PRCountsData();
+        /// <summary>Các chỗ lệch so với GDD (rỗng = khớp hết).</summary>
+        public List<string> deviations = new List<string>();
+    }
+
+    /// <summary>Cổng (miệng) của phần tử, tính ở rot = 0. Vị trí thật = tâm + xoay(dx, dy) theo rot (chiều kim đồng hồ).</summary>
+    [Serializable]
+    public class PRPortData
+    {
+        /// <summary>Hướng miệng ở rot 0: 0 = Đông (+x), 1 = Bắc (+y), 2 = Tây, 3 = Nam (PRDir).</summary>
+        public int dir;
+        public float dx;
+        public float dy;
+    }
+
+    [Serializable]
+    public class PRElementData
+    {
+        /// <summary>= chỉ số trong PRPuzzleData.elements.</summary>
+        public int id;
+        /// <summary>PRKinds: "joint", "cap", "tub", "tank_corner", "tank_mid", "customer" (khung trên), "customer_mid".</summary>
+        public string kind = "";
+        /// <summary>Id phần tử trong PRElementCatalog / PRElementLibrary (prefab PR_*), vd "joint_l_rot", "cust_fishtank", "customer_mid".</summary>
+        public string prefabId = "";
+        /// <summary>Khách: id khách (cust_*), cả khách khung trên lẫn khách giữa tầng. Rỗng với phần tử khác.</summary>
+        public string customerId = "";
+        /// <summary>Khách pha: "customer_mix_badge". Rỗng nếu không phải khách pha.</summary>
+        public string badgePrefabId = "";
+        /// <summary>Khớp: "I", "L", "T". Rỗng với phần tử khác.</summary>
+        public string shape = "";
+        /// <summary>Khớp có nút vàng (chạm để xoay).</summary>
+        public bool rotatable;
+        /// <summary>Nguồn: id chất trong PRLiquidLibrary ("water", "gas", "xang", "soap"). Rỗng với phần tử khác.</summary>
+        public string liquid = "";
+        /// <summary>Khách: chất cần (1 chất, hoặc 2 chất với khách pha).</summary>
+        public List<string> recipe = new List<string>();
+        /// <summary>Van của bình góc: "" (không van), "locked" (van khoá sẵn), "decoy" (bình mồi, van mở sẵn).</summary>
+        public string valve = "";
+        /// <summary>Prefab van: "valve_lock" / "valve_open_decoy" / "".</summary>
+        public string valvePrefabId = "";
+        /// <summary>Trạng thái van lúc vào tầng.</summary>
+        public bool valveOpen;
+        /// <summary>Vị trí núm van (đơn vị bàn).</summary>
+        public float valveX;
+        public float valveY;
+        /// <summary>Ô lưới (col từ trái, row từ dưới). -1 = ngoài lưới (bồn, bình góc, khách khung trên).</summary>
+        public int col = -1;
+        public int row = -1;
+        /// <summary>Khách khung trên: thứ tự ô trong khung (0 = trái). -1 với phần tử khác.</summary>
+        public int slot = -1;
+        /// <summary>Tâm phần tử (đơn vị bàn).</summary>
+        public float x;
+        public float y;
+        /// <summary>Góc xoay lúc vào tầng, số lần 90° theo chiều kim đồng hồ (0..3). Prefab: RotationRoot z = -90 × rot.</summary>
+        public int rot;
+        /// <summary>Góc xoay ở lời giải của bộ sinh màn.</summary>
+        public int solvedRot;
+        /// <summary>Khớp mồi: không nằm trên đường giải của bộ sinh.</summary>
+        public bool decoy;
+        public List<PRPortData> ports = new List<PRPortData>();
+    }
+
+    [Serializable]
+    public class PRHoseData
+    {
+        /// <summary>= chỉ số trong PRPuzzleData.hoses.</summary>
+        public int id;
+        /// <summary>"hose_spring" hoặc "hose_spring_preplugged".</summary>
+        public string prefabId = "";
+        /// <summary>Đầu gắn chặt: phần tử + chỉ số cổng. Ống quay theo khi khớp này xoay.</summary>
+        public int anchorElement;
+        public int anchorPort;
+        /// <summary>Đầu có mắt lúc vào tầng: phần tử + cổng đang cắm, -1 = chưa cắm.</summary>
+        public int plugElement = -1;
+        public int plugPort = -1;
+        /// <summary>Độ dài L: đầu mắt cắm được vào cổng cách cổng neo ≤ reach (đơn vị bàn).</summary>
+        public float reach;
+        public bool preplugged;
+        /// <summary>Ống cắm nhầm sẵn (bẫy: phải rút / đổi chỗ).</summary>
+        public bool wrongPreplug;
+        /// <summary>Đầu mắt ở lời giải của bộ sinh màn (-1 = ống không dùng).</summary>
+        public int solvedPlugElement = -1;
+        public int solvedPlugPort = -1;
+    }
+
+    [Serializable]
+    public class PRStepCounts
+    {
+        public int rotate;
+        public int plug;
+        public int unplug;
+        public int valve;
+        public int total;
+    }
+
+    /// <summary>Một thao tác. type: "rotate" (element), "plug" (hose → element/port), "unplug" (hose), "valve" (element).</summary>
+    [Serializable]
+    public class PRActionData
+    {
+        public string type = "";
+        public int element = -1;
+        public int hose = -1;
+        public int port = -1;
+    }
+
+    /// <summary>Số đếm theo cột Stage_Data (dùng để so GDD với màn sinh ra).</summary>
+    [Serializable]
+    public class PRCountsData
+    {
+        public int customers;
+        public int needWater;
+        public int needGas;
+        public int needXang;
+        public int needSoap;
+        public int srcWater;
+        public int srcGas;
+        public int srcXang;
+        public int srcSoap;
+        public int jointLRot;
+        public int jointIRot;
+        public int jointTRot;
+        public int jointFixed;
+        public int caps;
+        public int hoses;
+        public int preplugged;
+        public int cornerTanks;
+        public int lockedValves;
+        public int decoyTanks;
+        public int midTanks;
+        public int midCustomers;
+        public int tub2;
+        public int mixCustomers;
+        public int wrongPreplugged;
+    }
+}

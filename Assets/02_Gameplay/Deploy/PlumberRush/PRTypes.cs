@@ -1,6 +1,6 @@
 namespace FlowLegend.PlumberRush
 {
-    /// <summary>Nhóm phần tử Plumber Rush. Tên enum trùng tên thư mục Prefabs2D/&lt;Category&gt; và Sprites/PlumberRush2D/&lt;Category&gt;.</summary>
+    /// <summary>Nhóm phần tử Plumber Rush. Tên enum trùng tên thư mục Prefabs/PlumberRush/&lt;Category&gt; (sprite nằm theo nhóm art, xem Sprites/PlumberRush2D/README.md).</summary>
     public enum PRElementCategory
     {
         Joints = 0,

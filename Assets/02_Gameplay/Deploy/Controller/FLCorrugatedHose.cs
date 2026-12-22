@@ -52,6 +52,10 @@ namespace FlowLegend
         public int sortingOrder2D;
         [Tooltip("Drop shadow (TubeShader pass 1) as a second renderer, sorted on its own so it can go under pipes.")]
         public bool shadow2D = true;
+        [Tooltip("The ribbon runs this far (mesh units) past the fixed start / the free end, under the end pieces (c_1 / o_2).")]
+        public float startExtend2D, endExtend2D;
+        [Tooltip("If set, the first ring is drawn at this point (the fixed plate's centre), so the body runs under the plate.")]
+        public Transform startAnchor2D;
         public string shadowSortingLayerName2D = "Default";
         public int shadowSortingOrder2D = -1;
 
@@ -76,6 +80,16 @@ namespace FlowLegend
         const float AutoRotationSpeed = 0.96f;
         // RECOVERED HoseMovementHandler.boundAngle (serialized, 0 on every hose of P_1..P_3)
         public float boundAngle = 0f;
+
+        // ---- external driver (Plumber Rush: no FLPipe). Defaults keep the Flow Legends behaviour unchanged.
+        /// <summary>Multiplies the world-space feel offsets (snap hover / plunge, dangle, wobble, hit). 1 = FL scale.</summary>
+        [System.NonSerialized] public float feelScale = 1f;
+        /// <summary>When there is no FLPipe: draw liquid from the fixed start with <see cref="externalFill"/> 0..1.</summary>
+        [System.NonSerialized] public bool externalLiquid;
+        [System.NonSerialized] public float externalFill;
+        /// <summary>External fill enters at the free end (mirror of the forward fill, as for FLPipe reverse input).</summary>
+        [System.NonSerialized] public bool externalReverse;
+        [System.NonSerialized] public Color externalCore, externalBorder;
         // ESTIMATED: the tip (following the trailing node) may not face more than this away from the start->tip chord,
         // otherwise the tube folds back into its own cap when the drag reverses
         const float MaxTipFacingFromChord = 90f;
@@ -162,7 +176,23 @@ namespace FlowLegend
 
         public Vector3 RestPosition => lastPoint.parent.TransformPoint(_restLocal);
         public bool IsSnapping => _snapping;
+        public bool IsReturning => _returning;
         public bool IsConnectedState => _connected && !_snapping;
+
+        /// <summary>PR: move the rest pose (world); a free hose eases there with the FL return tween.</summary>
+        public void SetRestWorld(Vector3 pos, Quaternion rot, bool animate)
+        {
+            var par = lastPoint.parent;
+            pos.z = lastPoint.position.z;
+            _restLocal = par ? par.InverseTransformPoint(pos) : pos;
+            _restRot = par ? Quaternion.Inverse(par.rotation) * rot : rot;
+            if (_connected || _snapping || dragging) return;
+            if (animate) ReturnToRest(); else ResetToRestInstant();
+        }
+
+        /// <summary>World rest pose (where the free end returns to).</summary>
+        public Vector3 RestWorld => lastPoint.parent ? lastPoint.parent.TransformPoint(_restLocal) : _restLocal;
+        public Quaternion RestRotWorld => lastPoint.parent ? lastPoint.parent.rotation * _restRot : _restRot;
 
         void Awake()
         {
@@ -394,6 +424,65 @@ namespace FlowLegend
                 minY = Mathf.Min(minY, Mathf.Min(vL.y, vR.y)); maxY = Mathf.Max(maxY, Mathf.Max(vL.y, vR.y));
                 zc = c.z;
             }
+            if (startAnchor2D && len > 1e-4f)
+            {
+                // skin: the start ring moves to the fixed plate's centre (hidden under it), whatever the start tangent
+                Vector3 a = transform.InverseTransformPoint(startAnchor2D.position);
+                Vector3 off = new Vector3(a.x - _v2d[0].x * 0.5f - _v2d[1].x * 0.5f, a.y - _v2d[0].y * 0.5f - _v2d[1].y * 0.5f, 0f);
+                if (Vector2.Dot(off, _tanS[0]) < 0f)
+                {
+                    _v2d[0] += off; _v2d[1] += off;
+                    float ds = off.magnitude / len;
+                    _uv2d0[0].x -= ds; _uv2d0[1].x -= ds;
+                    float ex = off.magnitude;
+                    minX -= ex; minY -= ex; maxX += ex; maxY += ex;
+                }
+            }
+            else if (startExtend2D > 0f && len > 1e-4f)
+            {
+                Vector3 t0 = (Vector3)_tanS[0];
+                _v2d[0] -= t0 * startExtend2D; _v2d[1] -= t0 * startExtend2D;
+                _uv2d0[0].x -= startExtend2D / len; _uv2d0[1].x -= startExtend2D / len;
+                minX -= startExtend2D; minY -= startExtend2D; maxX += startExtend2D; maxY += startExtend2D;
+            }
+            _endTan = _tanS[steps - 1];
+            if (endExtend2D > 0f && len > 1e-4f)
+            {
+                // skin: push the first / last ring out along the end tangents so the ribbon reaches under c_1 / o_2
+                int last = rings - 1;
+                Vector3 t1 = (Vector3)_tanS[steps - 1];
+                _v2d[2 * last] += t1 * endExtend2D; _v2d[2 * last + 1] += t1 * endExtend2D;
+                float de = endExtend2D / len, ex = endExtend2D;
+                _uv2d0[2 * last].x += de; _uv2d0[2 * last + 1].x += de;
+                minX -= ex; minY -= ex; maxX += ex; maxY += ex;
+            }
+            if (len > 1e-4f && PlugSpan(out Vector3 ax, out float sMin, out float sMax))
+            {
+                // skin: the ribbon's end ring must sit inside the o_2 plug's footprint along the hose axis, in every
+                // state (rest, drag, connected, leak) - never poke out past the plug nor leave a gap before it
+                int last = rings - 1;
+                float lo = sMin + PlugEndMargin * (sMax - sMin), hi = sMax - PlugEndMargin * (sMax - sMin);
+                Vector3 ce = (_v2d[2 * last] + _v2d[2 * last + 1]) * 0.5f;
+                float se = Vector3.Dot(ce, ax), d = Mathf.Clamp(se, lo, hi) - se;
+                if (Mathf.Abs(d) > 1e-5f)
+                {
+                    _v2d[2 * last] += ax * d; _v2d[2 * last + 1] += ax * d;
+                    _uv2d0[2 * last].x += d / len; _uv2d0[2 * last + 1].x += d / len;
+                    float ex = Mathf.Abs(d);
+                    minX -= ex; minY -= ex; maxX += ex; maxY += ex;
+                }
+                // earlier rings never stick out past the plug's far edge either
+                for (int k = last - 1; k > 0; k--)
+                {
+                    bool moved = false;
+                    for (int v = 0; v < 2; v++)
+                    {
+                        float sv = Vector3.Dot(_v2d[2 * k + v], ax);
+                        if (sv > hi) { _v2d[2 * k + v] -= ax * (sv - hi); moved = true; }
+                    }
+                    if (!moved) break;
+                }
+            }
             _mesh.SetVertices(_v2d);
             _mesh.SetUVs(0, _uv2d0);
             _mesh.SetUVs(1, _uv2d1);
@@ -401,6 +490,45 @@ namespace FlowLegend
             minY -= Mathf.Abs(_shadowRange2D);
             _mesh.bounds = new Bounds(new Vector3((minX + maxX) * 0.5f, (minY + maxY) * 0.5f, zc),
                 new Vector3(maxX - minX + 0.1f, maxY - minY + 0.1f, 1f));
+        }
+
+        /// <summary>Fraction of the plug's length kept between the ribbon's end ring and either plug edge.</summary>
+        public const float PlugEndMargin = 0.2f;
+
+        /// <summary>Hose-local end axis (last tangent) and the o_2 plug sprite's extent projected on it. False when
+        /// there is no visible sprite plug (3D build, hidden cap).</summary>
+        bool PlugSpan(out Vector3 ax, out float sMin, out float sMax)
+        {
+            ax = default; sMin = sMax = 0f;
+            if (!(movableConnectorMesh is SpriteRenderer sr) || !sr.enabled || !sr.sprite || _v2d == null) return false;
+            ax = ((Vector3)EndTangent()).normalized;
+            if (ax.sqrMagnitude < 0.5f) return false;
+            Bounds b = sr.sprite.bounds;
+            sMin = float.MaxValue; sMax = float.MinValue;
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 lp = new Vector3((i & 1) == 0 ? b.min.x : b.max.x, (i & 2) == 0 ? b.min.y : b.max.y, 0f);
+                Vector3 hp = transform.InverseTransformPoint(sr.transform.TransformPoint(lp));
+                hp.z = 0f;
+                float s = Vector3.Dot(hp, ax);
+                sMin = Mathf.Min(sMin, s); sMax = Mathf.Max(sMax, s);
+            }
+            return true;
+        }
+
+        Vector2 _endTan = Vector2.right;
+        Vector2 EndTangent() => _endTan;
+
+        /// <summary>Check helper: hose-local projection of the ribbon's end-ring centre on the end axis, and the plug
+        /// sprite's span on that axis. Returns false when there is no 2D ribbon or sprite plug.</summary>
+        public bool GetEndVsPlug(out float endS, out float plugMin, out float plugMax)
+        {
+            endS = 0f;
+            if (!PlugSpan(out Vector3 ax, out plugMin, out plugMax)) return false;
+            int last = _v2d.Length / 2 - 1;
+            Vector3 ce = (_v2d[2 * last] + _v2d[2 * last + 1]) * 0.5f; ce.z = 0f;
+            endS = Vector3.Dot(ce, ax);
+            return true;
         }
 
         /// <summary>Largest h &lt;= want so the side vertex c + dir h does not move backwards along prevT from prev.</summary>
@@ -554,9 +682,9 @@ namespace FlowLegend
             float ang = Mathf.Atan2(-up.y, -up.x) * Mathf.Rad2Deg;
             Quaternion toRot = Quaternion.Euler(0, 0, ang);   // Finish +x = -up (nodeDir)
             Vector3 T = target.hoseVisual ? target.hoseVisual.position : target.position;
-            Vector3 fin = T + up * (2f * (FollowMaxDistance + ConnectorDefaultHeight));
+            Vector3 fin = T + up * (2f * (FollowMaxDistance + ConnectorDefaultHeight) * feelScale);
             fin.z = lastPoint.position.z;   // original writes z = 0 (hose plane); keep our hose plane
-            Vector3 hover = fin + up * OffsetBeforeConnect;
+            Vector3 hover = fin + up * (OffsetBeforeConnect * feelScale);
 
             Transform par = lastPoint.parent;
             Vector3 hoverL = par ? par.InverseTransformPoint(hover) : hover;
@@ -576,7 +704,7 @@ namespace FlowLegend
                 _snapTween = null; _snapping = false;
                 // exact final pose, recomputed from the target so a moved segment cannot leave it off by a hair
                 Vector3 T2 = target.hoseVisual ? target.hoseVisual.position : target.position;
-                Vector3 f2 = T2 + up * (2f * (FollowMaxDistance + ConnectorDefaultHeight)); f2.z = lastPoint.position.z;
+                Vector3 f2 = T2 + up * (2f * (FollowMaxDistance + ConnectorDefaultHeight) * feelScale); f2.z = lastPoint.position.z;
                 lastPoint.SetPositionAndRotation(f2, toRot);
                 lastDirection.localPosition = dirL;
                 // Both caps stay visible and green (MEASURED vid2 286-330). The darker "connected" tint + blink after
@@ -584,6 +712,39 @@ namespace FlowLegend
                 onConnected?.Invoke();
             });
             _snapTween = seq;
+        }
+
+        /// <summary>Final pose of <see cref="SnapTo"/> without the tween (level start / undo). Connected state, no idle sway.</summary>
+        public void SnapToInstant(FLEnd target)
+        {
+            ClearOffset();
+            StopIdle();
+            Kill(ref _returnTween); _returning = false;
+            Kill(ref _snapTween); _snapping = false;
+            _connected = true;
+            _trailValid = false;
+            Vector3 up = target.Outward; up.z = 0f;
+            up = up.sqrMagnitude > 1e-6f ? up.normalized : Vector3.up;
+            Quaternion toRot = Quaternion.Euler(0, 0, Mathf.Atan2(-up.y, -up.x) * Mathf.Rad2Deg);
+            Vector3 T = target.hoseVisual ? target.hoseVisual.position : target.position;
+            Vector3 fin = T + up * (2f * (FollowMaxDistance + ConnectorDefaultHeight) * feelScale); fin.z = lastPoint.position.z;
+            lastPoint.SetPositionAndRotation(fin, toRot);
+            lastDirection.localPosition = new Vector3(-FollowMaxDistance, 0f, 0f);
+            ShowMovableCoupler();
+        }
+
+        /// <summary>Back to the rest pose at once (no tween).</summary>
+        public void ResetToRestInstant()
+        {
+            ClearOffset();
+            StopIdle();
+            Kill(ref _returnTween); _returning = false;
+            Kill(ref _snapTween); _snapping = false;
+            _connected = false;
+            _trailValid = false;
+            lastPoint.localPosition = _restLocal; lastPoint.localRotation = _restRot;
+            lastDirection.localPosition = _restDirLocal;
+            ShowMovableCoupler();
         }
 
         void ShowMovableCoupler()
@@ -690,20 +851,21 @@ namespace FlowLegend
             Vector3 offset = Vector3.zero;
             if (idle)
             {
+                EnsureCurves();   // statics are wiped by a script reload during Play (Awake does not run again)
                 float fade = Mathf.SmoothStep(0f, 1f, (Time.time - _dangleStart) / DangleFadeIn);
                 float h = s_dangle.Evaluate(_dangleP * s_dangleEnd) - 0.5f;
-                offset += Vector3.right * (_dangleSide * FLHoseTweenSettings.DangleTargetValue * h * fade);
+                offset += Vector3.right * (_dangleSide * FLHoseTweenSettings.DangleTargetValue * h * fade * feelScale);
                 if (_dangleVP < 1f)
-                    offset += Vector3.up * (_dangleVAmp * FLHoseTweenSettings.VerticalDangleTargetValue * s_dangleV.Evaluate(_dangleVP));
+                    offset += Vector3.up * (_dangleVAmp * FLHoseTweenSettings.VerticalDangleTargetValue * s_dangleV.Evaluate(_dangleVP) * feelScale);
                 if (_hitTween != null)
-                    offset += _hitDir * (FLHoseTweenSettings.HitTargetValue * s_hit.Evaluate(_hitP));
+                    offset += _hitDir * (FLHoseTweenSettings.HitTargetValue * s_hit.Evaluate(_hitP) * feelScale);
             }
             // not while a snap/return tween owns lastPoint (their OnComplete writes an absolute pose)
             if (!dragging && !_snapping && !_returning && _wobbleP < 1f)
             {
                 Vector3 chord = lastPoint.position - firstPoint.position; chord.z = 0f;
                 Vector3 perp = chord.sqrMagnitude > 1e-6f ? new Vector3(-chord.y, chord.x, 0f).normalized : Vector3.up;
-                offset += perp * (FLHoseTweenSettings.MovementDistance * s_movement.Evaluate(_wobbleP));
+                offset += perp * (FLHoseTweenSettings.MovementDistance * s_movement.Evaluate(_wobbleP) * feelScale);
             }
             if (offset != Vector3.zero)
             {
@@ -811,18 +973,77 @@ namespace FlowLegend
         }
 
         void ArrangeNodes(Vector3 first, Vector3 last, Vector3 dF, Vector3 dL, float z, int n)
+            => ArrangeNodes(_nodes, _target, _cubic, first, last, dF, dL, z, n);
+
+        static void ArrangeNodes(Vector3[] nodes, Vector3[] target, Vector3[] cubic,
+            Vector3 first, Vector3 last, Vector3 dF, Vector3 dL, float z, int n)
         {
-            _target[0] = first; _target[n - 1] = last;
+            target[0] = first; target[n - 1] = last;
             HandleNodes(first, last, dF, dL, z, out var n1, out var n2, out var nm2, out var nm3);
-            _target[1] = _nodes[1] = n1; _target[n - 2] = _nodes[n - 2] = nm2;
-            _target[2] = _nodes[2] = n2; _target[n - 3] = _nodes[n - 3] = nm3;
+            target[1] = nodes[1] = n1; target[n - 2] = nodes[n - 2] = nm2;
+            target[2] = nodes[2] = n2; target[n - 3] = nodes[n - 3] = nm3;
             if (n < 7) return;
             float L = Vector3.Distance(n2, nm3);
             Vector3 p1 = n2 + CubicK1 * L * (n2 - n1);
-            Vector3 p2 = _nodes[n - 4] + CubicK2 * L * (nm3 - nm2);
-            int cnt = Mathf.Min(n - 4, _cubic.Length);
-            for (int j = 0; j < cnt; j++) _cubic[j] = Cubic(n2, p1, p2, nm3, cnt > 1 ? j / (float)(cnt - 1) : 0f);
-            for (int i = 3; i < n - 3; i++) { var t = _cubic[i - 2]; t.z = z; _target[i] = t; }
+            Vector3 p2 = nodes[n - 4] + CubicK2 * L * (nm3 - nm2);
+            int cnt = Mathf.Min(n - 4, cubic.Length);
+            for (int j = 0; j < cnt; j++) cubic[j] = Cubic(n2, p1, p2, nm3, cnt > 1 ? j / (float)(cnt - 1) : 0f);
+            for (int i = 3; i < n - 3; i++) { var t = cubic[i - 2]; t.z = z; target[i] = t; }
+        }
+
+        /// <summary>
+        /// Settled spline (no sway, no inertia) this hose would draw with its free end at <paramref name="last"/> and the
+        /// plug pointing along <paramref name="plugDir"/> (rest pose: lastDirection sits behind the plug, so dL = -plugDir).
+        /// Same steps as UpdateSpline at steady state; does not touch the live rope. Used by Plumber Rush to pick rest poses.
+        /// </summary>
+        public void PredictSpline(Vector3 last, Vector3 plugDir, System.Collections.Generic.List<Vector3> outPts)
+        {
+            Vector3 dF = firstDirection.position - firstPoint.position;
+            PredictRope(firstPoint.position, last, dF, -plugDir, Mathf.Max(4, nodesCount), Mathf.Clamp(splinePrecission, 2, 40),
+                realToAverageLerpCoeff, outPts);
+        }
+
+        /// <summary>Settled spline of this hose once <see cref="SnapTo"/> onto <paramref name="target"/> has landed.</summary>
+        public void PredictConnectedSpline(FLEnd target, System.Collections.Generic.List<Vector3> outPts)
+        {
+            Vector3 up = target.Outward; up.z = 0f;
+            up = up.sqrMagnitude > 1e-6f ? up.normalized : Vector3.up;
+            Vector3 T = target.hoseVisual ? target.hoseVisual.position : target.position;
+            Vector3 fin = T + up * (2f * (FollowMaxDistance + ConnectorDefaultHeight) * feelScale); fin.z = lastPoint.position.z;
+            PredictSpline(fin, -up, outPts);
+        }
+
+        /// <summary>
+        /// Settled rope between two ends (world units: NodeOffsetMax is absolute), start tangent dF (out of the fixed end),
+        /// dL = direction from the free end to its lastDirection node (behind the plug). Pure function of the FL rope rules,
+        /// shared with the Plumber Rush generator's hose clash check.
+        /// </summary>
+        public static void PredictRope(Vector3 first, Vector3 last, Vector3 dF, Vector3 dL, int n, int steps, float lerpCoeff,
+            System.Collections.Generic.List<Vector3> outPts)
+        {
+            outPts.Clear();
+            n = Mathf.Max(4, n); steps = Mathf.Clamp(steps, 2, 40);
+            float z = Mathf.Max(first.z, last.z); first.z = z; last.z = z;
+            dF.z = 0f; dF = dF.sqrMagnitude > 1e-8f ? dF.normalized : Vector3.right;
+            dL.z = 0f; dL = dL.sqrMagnitude > 1e-8f ? dL.normalized : Vector3.left;
+            var nodes = new Vector3[n]; var target = new Vector3[n]; var ord = new Vector3[n]; var cubic = new Vector3[16];
+            for (int i = 0; i < n; i++) nodes[i] = Vector3.Lerp(first, last, i / (float)(n - 1));
+            for (int it = 0; it < 12; it++)
+            {
+                ArrangeNodes(nodes, target, cubic, first, last, dF, dL, z, n);
+                for (int i = 0; i < n; i++) nodes[i] = target[i];
+            }
+            Uniform(nodes, ord);
+            float lc = Mathf.Clamp01(lerpCoeff);
+            for (int i = 0; i < n; i++) nodes[i] = nodes[i] + lc * (ord[i] - nodes[i]);
+            for (int j = 0; j < steps; j++)
+            {
+                double t = j / (double)(steps - 1);
+                Vector3 p = Vector3.zero;
+                for (int q = 0; q < n; q++)
+                    p += (float)(Binom(n - 1, q) * System.Math.Pow(t, q) * System.Math.Pow(1 - t, n - 1 - q)) * nodes[q];
+                outPts.Add(p);
+            }
         }
 
         void UpdateSpline()
@@ -902,6 +1123,21 @@ namespace FlowLegend
             _mpb.SetInt(StepsId, steps);
             // RECOVERED (@0x10550D4): _VisiblePart = clamp01(splineLength / 50); the template's x in [1-vp, 1] is unrolled
             _mpb.SetFloat(VisiblePartId, Mathf.Clamp01(len / VisiblePartLength));
+            if (pipe == null && externalLiquid)
+            {
+                float f = Mathf.Clamp01(externalFill);
+                _mpb.SetFloat(WaterStartId, externalReverse ? Mathf.Lerp(LiquidEnd, LiquidStart, f) : LiquidStart);
+                _mpb.SetFloat(WaterEndId, externalReverse ? LiquidEnd : Mathf.Lerp(LiquidStart, LiquidEnd, f));
+                _mpb.SetColor(WaterColorId, externalCore);
+                _mpb.SetColor(WaterBorderId, externalBorder);
+                _mpb.SetInt(FillingId, f > 0f && f < 1f ? 1 : 0);
+            }
+            else if (pipe == null)
+            {
+                _mpb.SetFloat(WaterStartId, LiquidStart);
+                _mpb.SetFloat(WaterEndId, LiquidStart);
+                _mpb.SetInt(FillingId, 0);
+            }
             if (pipe != null)
             {
                 FLLiquidColors.Get(pipe.liquid, out var border, out var core);

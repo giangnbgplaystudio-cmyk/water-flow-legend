@@ -222,7 +222,7 @@ Game chưa có logic cho các loại sau, nên bảng mảnh chưa có: van, ố
 
 Các mục này nằm ở **? > Nâng cao**, GD không cần dùng.
 
-- **Bảng mảnh** là `Assets/02_Gameplay/Res/Pieces/FLPieceLibrary.asset` cùng các file trong `Res/Pieces/Definitions/`. Mỗi mảnh có một prefab 2D (`prefab2D`) dùng cho cả Scene chỉnh sửa lẫn bản dựng.
+- **Bảng mảnh** là `Assets/02_Gameplay/Res/Data/FlowLegend/FLPieceLibrary.asset` cùng các file trong `Res/Data/FlowLegend/PieceDefinitions/`. Prefab 2D của mảnh nằm ở `Res/Prefabs/FlowLegend/<Nhóm>/`, icon palette ở `Res/Sprites/FlowLegend/EditorIcons/`. Mỗi mảnh có một prefab 2D (`prefab2D`) dùng cho cả Scene chỉnh sửa lẫn bản dựng.
 - Thêm một loại mảnh (sau khi bỏ bản 3D, bộ tạo thư viện tự động không còn; cách làm cụ thể do lập trình chốt):
   1. Hành vi mới (van, ống xoay...) phải có logic runtime trong `Controller/` trước. Editor chỉ dùng lại logic game.
   2. Tạo định nghĩa mảnh và prefab 2D, thêm vào thư viện mảnh.

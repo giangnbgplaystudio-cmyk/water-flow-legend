@@ -24,6 +24,12 @@ namespace FlowLegend.PlumberRush
         [Tooltip("Giá trị FlowLegend.LiquidType tương ứng, -1 nếu không có.")]
         public int legacyLiquidType = -1;
 
+        [Header("Leak FX (Res/Prefabs/PlumberRush/FX/Leak, built by FlowLegend/Plumber Rush/Build Leak FX)")]
+        [Tooltip("Rò từ đầu ống cứng / miệng phần tử (bản FL: VFX_Pipe_<liquid>).")]
+        public GameObject leakFxPrefab;
+        [Tooltip("Rò từ đầu vòi mềm đang hở (bản FL: VFX_Hose_<liquid>). Trống = dùng leakFxPrefab.")]
+        public GameObject leakFxHosePrefab;
+
         public bool HasLegacyType => legacyLiquidType >= 0;
     }
 }

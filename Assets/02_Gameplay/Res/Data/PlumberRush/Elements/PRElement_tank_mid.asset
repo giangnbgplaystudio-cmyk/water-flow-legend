@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc1d927c2a0b41e4b30f620b5a1f3249, type: 3}
+  m_Name: PRElement_tank_mid
+  m_EditorClassIdentifier: Assembly-CSharp::FlowLegend.PlumberRush.PRElementDefinition
+  id: tank_mid
+  displayName: "B\xECnh gi\u1EEFa t\u1EA7ng"
+  category: 2
+  rules: 0
+  fromLevel: 2
+  states:
+  - gas
+  - xang
+  - soap
+  prefab2D: {fileID: 6944824468200386221, guid: 33f7258142b9b1d4cb4118c7fabf8588, type: 3}
+  icon: {fileID: 0}
+  notes: "Kh\xF4ng c\xF3 van: lu\xF4n ch\u1EA3y."
+  rotations: 
+  perLiquid: 1
+  liquids:
+  - gas
+  - xang
+  - soap

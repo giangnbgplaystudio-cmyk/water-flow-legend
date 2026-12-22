@@ -11,19 +11,18 @@ namespace FlowLegend.PlumberRush.EditorTools
 {
     /// <summary>
     /// Dựng dữ liệu + prefab 2D cho các phần tử Plumber Rush theo kiểu LẮP GHÉP:
-    /// 1) part prefab dùng chung (Prefabs2D/Parts/&lt;Group&gt;/PR_Part_&lt;Id&gt;.prefab, sprite ở Sprites/PlumberRush2D/Parts/...);
+    /// 1) part prefab dùng chung (Prefabs/PlumberRush/Parts/&lt;Group&gt;/PR_Part_&lt;Id&gt;.prefab, sprite trỏ trong Sprites/PlumberRush2D/manifest.json, xem README.md ở đó);
     /// 2) element prefab = các instance part LỒNG (nested prefab, không unpack), đặt theo bảng bố cục PRElementCatalog.
     /// Thay PNG của part, hoặc sửa part prefab, thì mọi element dùng part đó đổi theo.
     /// Chạy lại bao nhiêu lần cũng được: sửa tại chỗ, giữ GUID của part, element, definition (kể cả prefab 1-sprite cũ).
     /// </summary>
     public static class PRElementBuilder
     {
-        public const string SpriteRoot = "Assets/02_Gameplay/Res/Sprites/PlumberRush2D";
+        public const string SpriteRoot = FLPaths.SpritesPR;
         public const string ManifestPath = SpriteRoot + "/manifest.json";
-        public const string PieceRoot = "Assets/02_Gameplay/Res/Pieces/PlumberRush";
-        public const string PrefabRoot = PieceRoot + "/Prefabs2D";
+        public const string PrefabRoot = FLPaths.PrefabsPR;
         public const string PartPrefabRoot = PrefabRoot + "/Parts";
-        public const string DataRoot = PieceRoot + "/Data";
+        public const string DataRoot = FLPaths.DataPR;
         public const string LiquidDataDir = DataRoot + "/Liquids";
         public const string ElementDataDir = DataRoot + "/Elements";
         public const string LiquidLibraryPath = DataRoot + "/PRLiquidLibrary.asset";
@@ -174,7 +173,17 @@ namespace FlowLegend.PlumberRush.EditorTools
                     AddPart(ctx, p);
                 }
                 p.fromManifest = true;
-                p.ppu = ppu;
+                // PPU riêng từng part (art thật của designer: 140 = ống 56 px ~ 0.4 u); thiếu thì dùng partsInfo.ppu.
+                float pppu = (float)PRMiniJson.GetNumber(d, "ppu", 0);
+                p.ppu = pppu > 0 ? pppu : ppu;
+                if (d != null && d.TryGetValue("borderPx", out var bo) && bo is List<object> bl && bl.Count == 4)
+                    p.borderPx = new Vector4(Convert.ToSingle(bl[0]), Convert.ToSingle(bl[1]), Convert.ToSingle(bl[2]), Convert.ToSingle(bl[3]));
+                var df = ResolvePath(PRMiniJson.GetString(d, "deriveFrom"));
+                if (df != null) p.deriveFrom = df;
+                int de = (int)PRMiniJson.GetNumber(d, "deriveErode", -1);
+                if (de >= 0) p.deriveErode = de;
+                int ord = (int)PRMiniJson.GetNumber(d, "order", -999);
+                if (ord != -999) p.order = ord;
                 var g = PRMiniJson.GetString(d, "group");
                 if (!string.IsNullOrEmpty(g)) p.group = g;
                 var sp = ResolvePath(PRMiniJson.GetString(d, "sprite"));
@@ -184,7 +193,7 @@ namespace FlowLegend.PlumberRush.EditorTools
                 var tint = PRMiniJson.GetString(d, "tint");
                 if (!string.IsNullOrEmpty(tint)) p.liquidTint = tint.Equals("liquid", StringComparison.OrdinalIgnoreCase);
                 if (d != null && d.TryGetValue("pivot", out var pv) && PRMiniJson.TryVec2(pv, out var pivot)) p.pivot = pivot;
-                if (d != null && d.TryGetValue("sizePx", out var sz) && PRMiniJson.TryVec2(sz, out var px)) p.size = px / ppu;
+                if (d != null && d.TryGetValue("sizePx", out var sz) && PRMiniJson.TryVec2(sz, out var px)) p.size = px / p.ppu;
                 if (d != null && d.TryGetValue("anchors", out var an))
                 {
                     if (an is Dictionary<string, object> ad)
@@ -214,8 +223,6 @@ namespace FlowLegend.PlumberRush.EditorTools
 
             EnsureFolder(LiquidDataDir);
             EnsureFolder(ElementDataDir);
-            foreach (PRElementCategory c in Enum.GetValues(typeof(PRElementCategory)))
-                EnsureFolder(PrefabRoot + "/" + c);
 
             // (a) liquids
             int liquidsCreated = 0, liquidIconCount = 0;
@@ -307,8 +314,8 @@ namespace FlowLegend.PlumberRush.EditorTools
                 def.colorDark.a = 1f;
                 def.legacyLiquidType = ls.legacy;
                 icons.TryGetValue(ls.id, out var mi);
-                def.icon = LoadSprite(ResolvePath(PRMiniJson.GetString(mi, "icon")) ?? (SpriteRoot + "/Liquids/" + ls.id + "/icon.png"));
-                def.label = LoadSprite(ResolvePath(PRMiniJson.GetString(mi, "label")) ?? (SpriteRoot + "/Liquids/" + ls.id + "/label.png"));
+                def.icon = LoadSprite(ResolvePath(PRMiniJson.GetString(mi, "icon")) ?? (SpriteRoot + "/Liquid/" + ls.id + "/icon.png"));
+                def.label = LoadSprite(ResolvePath(PRMiniJson.GetString(mi, "label")) ?? (SpriteRoot + "/Liquid/" + ls.id + "/label.png"));
                 if (def.icon != null) liquidIconCount++;
                 EditorUtility.SetDirty(def);
                 liquidList.Add(def);
@@ -325,8 +332,9 @@ namespace FlowLegend.PlumberRush.EditorTools
 
         private static void BuildLeafPart(Ctx ctx, PRPartSpec spec, ref int created, ref int updated, ref int placeholders)
         {
-            if (EnsureSpriteFile(spec)) placeholders++;
-            var sprite = LoadSprite(spec.sprite, spec.ppu, spec.isSingleFallback ? (Vector2?)null : spec.pivot, spec.tiled);
+            if (!string.IsNullOrEmpty(spec.deriveFrom)) EnsureDerivedFile(spec);
+            else if (EnsureSpriteFile(spec)) placeholders++;
+            var sprite = LoadSprite(spec.sprite, spec.ppu, spec.isSingleFallback ? (Vector2?)null : spec.pivot, spec.tiled, spec.borderPx);
             var path = PartPrefabPath(spec);
             EnsureFolder(Path.GetDirectoryName(path)?.Replace('\\', '/'));
             bool existed = AssetDatabase.LoadAssetAtPath<GameObject>(path) != null;
@@ -458,7 +466,7 @@ namespace FlowLegend.PlumberRush.EditorTools
                 {
                     if (byName.TryGetValue(p.relTo, out var t) && ctx.parts.TryGetValue(t.p.part, out var tp) &&
                         tp.anchors.TryGetValue(p.relAnchor ?? "", out var a))
-                        origin = t.pos + Rotate(a, t.rot);
+                        origin = t.pos + Rotate(a * t.p.scale, t.rot);
                     else
                         ctx.log.AppendLine("  ! anchor '" + p.relTo + "." + p.relAnchor + "' not found for " + p.name + " (placed at origin)");
                 }
@@ -506,7 +514,7 @@ namespace FlowLegend.PlumberRush.EditorTools
                 keep.Add(t);
                 t.localPosition = new Vector3(r.pos.x, r.pos.y, 0f);
                 t.localRotation = Quaternion.Euler(0f, 0f, r.rot);
-                t.localScale = Vector3.one;
+                t.localScale = Vector3.one * r.p.scale;
 
                 var sr = t.GetComponent<SpriteRenderer>();
                 var src = prefab.GetComponent<SpriteRenderer>();
@@ -595,6 +603,54 @@ namespace FlowLegend.PlumberRush.EditorTools
             if (AssetImporter.GetAtPath(spec.sprite) is TextureImporter ti)
             {
                 ti.userData = PlaceholderTag + Md5(bytes);
+                ti.SaveAndReimport();
+            }
+            return true;
+        }
+
+        private const string DerivedTag = "PRDerived:";
+
+        /// <summary>Sinh PNG của part từ art nguồn (deriveFrom): bóng alpha của art, co vào deriveErode px, tô trắng
+        /// (để code nhân màu chất). Sinh lại khi art nguồn đổi (md5 nguồn lưu trong userData). Trả về true nếu đã ghi.</summary>
+        private static bool EnsureDerivedFile(PRPartSpec spec)
+        {
+            var srcFull = ToFullPath(spec.deriveFrom);
+            if (!File.Exists(srcFull)) return EnsureSpriteFile(spec);
+            var srcBytes = File.ReadAllBytes(srcFull);
+            var tag = DerivedTag + Md5(srcBytes) + ":" + spec.deriveErode;
+            var full = ToFullPath(spec.sprite);
+            if (File.Exists(full) && AssetImporter.GetAtPath(spec.sprite) is TextureImporter old && old.userData == tag) return false;
+
+            var src = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            src.LoadImage(srcBytes);
+            int w = src.width, h = src.height, e = Mathf.Max(0, spec.deriveErode);
+            var sp = src.GetPixels32();
+            Object.DestroyImmediate(src);
+            var solid = new bool[w * h];
+            for (int i = 0; i < sp.Length; i++) solid[i] = sp[i].a > 160;
+            var px = new Color32[w * h];
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                bool inside = solid[y * w + x];
+                // Co theo trục dọc/ngang (đủ cho ống thẳng, cút, T, chữ thập). Mép trái/phải của ảnh không co,
+                // để dải lát vẫn nối liền.
+                for (int k = 1; inside && k <= e; k++)
+                    inside = (y - k < 0 || solid[(y - k) * w + x]) && (y + k >= h || solid[(y + k) * w + x]) &&
+                             (x - k < 0 || solid[y * w + x - k]) && (x + k >= w || solid[y * w + x + k]) &&
+                             y - k >= 0 && y + k < h;
+                px[y * w + x] = inside ? new Color32(255, 255, 255, 235) : new Color32(255, 255, 255, 0);
+            }
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            tex.SetPixels32(px);
+            tex.Apply();
+            EnsureFolder(Path.GetDirectoryName(spec.sprite)?.Replace('\\', '/'));
+            File.WriteAllBytes(full, tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+            AssetDatabase.ImportAsset(spec.sprite, ImportAssetOptions.ForceSynchronousImport);
+            if (AssetImporter.GetAtPath(spec.sprite) is TextureImporter ti)
+            {
+                ti.userData = tag;
                 ti.SaveAndReimport();
             }
             return true;
@@ -728,7 +784,7 @@ namespace FlowLegend.PlumberRush.EditorTools
                 {
                     var l = liquidLib.Find(ls.id);
                     if (l == null) noStates.Add("liquid " + ls.id + " (no asset)");
-                    else if (l.icon == null) missingPartSprites.Add("liquid " + ls.id + " icon (" + SpriteRoot + "/Liquids/" + ls.id + "/icon.png)");
+                    else if (l.icon == null) missingPartSprites.Add("liquid " + ls.id + " icon (" + SpriteRoot + "/Liquid/" + ls.id + "/icon.png)");
                 }
 
             problems += noPrefab.Count + noStates.Count + badLinks.Count + missingPartSprites.Count + noPartPrefab.Count + placeholderParts.Count;
@@ -873,8 +929,10 @@ namespace FlowLegend.PlumberRush.EditorTools
             return list;
         }
 
+        /// <summary>Sprite nguyên element khi manifest không ghi: chỉ element không có bố cục (fallback 1 sprite) mới dùng,
+        /// builder sinh placeholder ở đây. Có art thật thì ghi "sprite" vào manifest (như customer_mix_badge).</summary>
         internal static string ConventionSpritePath(PRElementSpec spec, string state) =>
-            SpriteRoot + "/" + spec.category + "/" + spec.id + "/" + spec.id + "__" + state + ".png";
+            SpriteRoot + "/" + PRElementCatalog.PartSpriteRoot + "/" + spec.id + "__" + state + ".png";
 
         internal static string PrefabPath(PRElementSpec spec) => PrefabRoot + "/" + spec.category + "/PR_" + Pascal(spec.id) + ".prefab";
 
@@ -894,7 +952,7 @@ namespace FlowLegend.PlumberRush.EditorTools
             Mathf.Round(Mathf.Max(1f, spec.cardPx) / PRElementCatalog.CardWorldSize);
 
         /// <summary>Đặt TextureImporter = Sprite / Single / PPU (+ pivot, Full Rect + Repeat cho sprite lát) — chỉ reimport khi đổi.</summary>
-        private static Sprite LoadSprite(string assetPath, float ppu = 100f, Vector2? pivot = null, bool tiled = false)
+        private static Sprite LoadSprite(string assetPath, float ppu = 100f, Vector2? pivot = null, bool tiled = false, Vector4 border = default)
         {
             if (string.IsNullOrEmpty(assetPath) || !File.Exists(ToFullPath(assetPath))) return null;
             var ti = AssetImporter.GetAtPath(assetPath) as TextureImporter;
@@ -926,6 +984,7 @@ namespace FlowLegend.PlumberRush.EditorTools
                 if (!center && Vector2.Distance(s.spritePivot, pivot.Value) > 0.0001f) { s.spritePivot = pivot.Value; sChanged = true; }
             }
             if (tiled && s.spriteMeshType != SpriteMeshType.FullRect) { s.spriteMeshType = SpriteMeshType.FullRect; sChanged = true; }
+            if (pivot.HasValue && s.spriteBorder != border) { s.spriteBorder = border; sChanged = true; }
             if (sChanged) { ti.SetTextureSettings(s); changed = true; }
             if (changed) ti.SaveAndReimport();
             return AssetDatabase.LoadAssetAtPath<Sprite>(assetPath);

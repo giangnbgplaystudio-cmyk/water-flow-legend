@@ -22,7 +22,7 @@ namespace FlowLegend.LevelDesign.EditorTools
     [InitializeOnLoad]
     public static class FLLevelEditSession
     {
-        public const string EditScenePath = "Assets/02_Gameplay/Res/Scenes/LevelEditor.unity";
+        public const string EditScenePath = FLPaths.LevelEditorScene;
         public const string RootName = "LevelEditRoot";
         const string KeySession = "FL_LE_Session";     // SessionState: "<levelGuid>|<segIndex>"
         const string KeySelection = "FL_LE_Selection"; // SessionState: uids joined by '|'

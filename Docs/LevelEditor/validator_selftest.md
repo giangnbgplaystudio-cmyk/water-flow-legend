@@ -1,6 +1,6 @@
 # Validator self-test (Level_001_Original)
 
-## Segment_P_1: **PASS** (22 ms)
+## Segment_P_1: **PASS** (66 ms)
 - solution: p1_553>p1_501, p1_628>p1_99, p1_76>p1_315
 - combinations 8, winning 1, minimal 1, min hoses 3
 - Info I032: Giải được: 1 cách, cần tối thiểu 3 ống mềm.
@@ -11,12 +11,11 @@
 - Info I051: Đầu ống hở ngoài màn hình (trang trí): Pipe_1x5_00 (10) cổng 0.
 - Info W061: Pipe_1x5_00 (1) nằm ngoài màn hình.
 - Info W061: Pipe_1x5_00 (9) nằm ngoài màn hình.
-- Info W061: Pipe_1x5_00 (10) nằm ngoài màn hình.
 - reach p1_76: p1_315[2] d 6.00 miss 0.10 OK
 - reach p1_553: p1_501[0] d 4.87 miss 0.00 OK
 - reach p1_628: p1_99[1] d 5.30 miss 0.00 OK
 
-## Segment_P_2: **PASS** (21 ms)
+## Segment_P_2: **PASS** (19 ms)
 - solution: p2_101>p2_124, p2_312>p2_191, p2_335>p2_358, p2_386>p2_358
 - combinations 24, winning 1, minimal 1, min hoses 4
 - Info I083: Cô gái dùng điểm cũ GirlSpawnPoint (như bản gốc): bản dựng hiện chỉ sinh nhân vật ở GirlTransform. Level mới hãy dùng mảnh "Cô gái".
@@ -37,7 +36,7 @@
 - reach p2_335: p2_358[1] d 9.70 miss 0.00 OK; p2_124[2] d 12.50 miss 2.54; p2_191[2] d 3.76 miss 2.79
 - reach p2_386: p2_358[0] d 5.25 miss 0.00 OK; p2_358[1] d 7.19 miss 0.00 OK
 
-## Segment_P_3: **PASS** (24 ms)
+## Segment_P_3: **PASS** (21 ms)
 - solution: p3_378>p3_285, p3_429>p3_563, p3_452>p3_285, p3_501>p3_630
 - combinations 40, winning 1, minimal 1, min hoses 4
 - Info I083: Cô gái dùng điểm cũ GirlSpawnPoint (như bản gốc): bản dựng hiện chỉ sinh nhân vật ở GirlTransform. Level mới hãy dùng mảnh "Cô gái".

@@ -6,7 +6,7 @@ namespace FlowLegend.EditorTools
     /// <summary>Quick open / play of the gameplay scene for testing.</summary>
     public static class FlowLegendSceneSwitcher
     {
-        const string GamePlayScene = "Assets/02_Gameplay/Res/Scenes/GamePlay.unity";
+        const string GamePlayScene = FLPaths.GamePlayScene;
 
         [MenuItem("FlowLegend/Open GamePlay Scene %&2")]   // Ctrl+Alt+2
         public static void OpenGamePlay() => Open(GamePlayScene, false);
@@ -14,7 +14,7 @@ namespace FlowLegend.EditorTools
         [MenuItem("FlowLegend/Play GamePlay Scene %&#2")]  // Ctrl+Alt+Shift+2
         public static void PlayGamePlay() => Open(GamePlayScene, true);
 
-        static void Open(string path, bool play)
+        public static void Open(string path, bool play)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode)
             {

@@ -59,7 +59,7 @@ namespace FlowLegend.LevelDesign.EditorTools
         public const string UnlockAnyway = "Vẫn mở khoá để sửa";
         public const string BackToEdit = "Quay lại chỉnh sửa";
         public const string OtherSceneOpen = "Scene khác đang mở.";
-        public const string NoLibrary = "Không tìm thấy bảng mảnh (Res/Pieces/FLPieceLibrary.asset). Báo lập trình.";
+        public const string NoLibrary = "Không tìm thấy bảng mảnh (Res/Data/FlowLegend/FLPieceLibrary.asset). Báo lập trình.";
         public const string Checking = "Đang kiểm tra...";
         public const string Saved = "Đã lưu";
         public const string Unsaved = "Chưa lưu";

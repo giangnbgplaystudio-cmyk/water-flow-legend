@@ -26,6 +26,14 @@ Shader "FlowLegend/Sinusoid2D"
         [Toggle(F_ADDITIVE_FREQ)] _F_Additive_Freq ("Additive Freq", Float) = 0
         [NoScaleOffset] _Mask2D ("2D Visibility Mask", 2D) = "white" {}
         _Mask2DRect ("2D Mask World Rect (x, y, w, h)", Vector) = (0, 0, 1, 1)
+        // Skin clip (FLSkinApplier): 64 / Equal = only inside a SkinBody2D body (tub). Default: off.
+        [IntRange] _ClipRef ("Clip Ref", Range(0, 255)) = 0
+        [IntRange] _ClipMask ("Clip ReadMask", Range(0, 255)) = 0
+        [Enum(UnityEngine.Rendering.CompareFunction)] _ClipComp ("Clip Comp", Float) = 8
+        _SkinAlpha ("Skin liquid opacity", Range(0, 1)) = 1
+        _SkinShiftY ("Skin: liquid drawn shifted by this world y (surface lower in the tub)", Float) = 0
+        _SkinAirAlpha ("Skin: opacity above the surface (0 = air)", Range(0, 1)) = 1
+        _SkinBand ("Skin: surface band width (mask uv; 0 = off)", Vector) = (0, 0, 0, 0)
     }
     SubShader
     {
@@ -36,6 +44,7 @@ Shader "FlowLegend/Sinusoid2D"
             Blend SrcAlpha OneMinusSrcAlpha
             ZWrite Off
             ZTest Always
+            Stencil { Ref [_ClipRef] ReadMask [_ClipMask] Comp [_ClipComp] }
             CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag
@@ -46,7 +55,7 @@ Shader "FlowLegend/Sinusoid2D"
             sampler2D _Mask; float4 _Mask_ST; sampler2D _NoiseTex; float4 _NoiseTex_ST;
             sampler2D _Mask2D; float4 _Mask2DRect;
             half4 _MainTexTint; half4 _SecondTexTint; half4 _Middle_Color;
-            float _Speed, _Freq, _Amp, _Freq_Sin, _Amp_Sin, _MainTex_Speed, _SecondTex_Speed, _Mask_Offset;
+            float4 _SkinBand; float _SkinAlpha, _SkinShiftY, _SkinAirAlpha; float _Speed, _Freq, _Amp, _Freq_Sin, _Amp_Sin, _MainTex_Speed, _SecondTex_Speed, _Mask_Offset;
             struct appdata { float4 vertex : POSITION; float2 uv0 : TEXCOORD0; float2 uv1 : TEXCOORD1; float2 uv3 : TEXCOORD3; float2 uv4 : TEXCOORD4; };
             struct v2f { float4 pos : SV_POSITION; float2 uv0 : TEXCOORD0; float2 uv1 : TEXCOORD1; float2 uv3 : TEXCOORD3; float2 uv4 : TEXCOORD4; float2 m2d : TEXCOORD5; };
             v2f vert (appdata v)
@@ -72,8 +81,9 @@ Shader "FlowLegend/Sinusoid2D"
                 o.uv1 = a1 * _SecondTex_ST.xy + _SecondTex_ST.zw;
                 o.uv3 = (s.xx + v.uv3) * _Mask_ST.xy + _Mask_ST.zw;
                 o.uv4 = float2(v.uv4.x, t * -2.0 + v.uv4.y) * _NoiseTex_ST.xy + _NoiseTex_ST.zw;
-                o.pos = UnityObjectToClipPos(v.vertex);
-                float2 w = mul(unity_ObjectToWorld, float4(v.vertex.xyz, 1.0)).xy;
+                float3 wp = mul(unity_ObjectToWorld, float4(v.vertex.xyz, 1.0)).xyz;
+                o.pos = UnityWorldToClipPos(wp + float3(0, _SkinShiftY, 0));
+                float2 w = wp.xy;   // visibility mask: unshifted (the liquid's own content)
                 o.m2d = (w - _Mask2DRect.xy) / _Mask2DRect.zw;
                 return o;
             }
@@ -87,7 +97,10 @@ Shader "FlowLegend/Sinusoid2D"
                 float m = tex2D(_Mask, i.uv3).x;
                 c1 = (m == 0.0) ? c1 : _Middle_Color;
                 half4 c = (0.2 < m) ? c0 : c1;
-                c.a *= tex2D(_Mask2D, i.m2d).a;
+                c.a *= tex2D(_Mask2D, i.m2d).a * _SkinAlpha;
+                if (m == 0.0) c.a *= _SkinAirAlpha;
+                // lighter band just under the surface (a filled glass): the mask a little further up is already air
+                else if (dot(_SkinBand.xy, _SkinBand.xy) > 0 && tex2D(_Mask, i.uv3 + _SkinBand.xy).x == 0.0) { c.rgb = lerp(c.rgb, 1, 0.55); c.a = max(c.a, 0.85 * _SkinAlpha); }
                 return c;
             }
             ENDCG

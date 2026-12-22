@@ -21,9 +21,9 @@ namespace FlowLegend.EditorTools
     {
         const string UiJsonDir = "Docs/FlowLegendReference/exported/unity/ui";
         const string SpriteSrc = "Docs/FlowLegendReference/exported/sprites";
-        const string SpriteDir = "Assets/02_Gameplay/Res/Sprites/FlowLegend/UI";
-        const string FontPath = "Assets/02_Gameplay/Res/Fonts/FlowLegend/NotoSans-Bold.ttf";
-        const string FontAssetPath = "Assets/02_Gameplay/Res/Fonts/FlowLegend/NotoSans-Bold Merged SDF.asset";
+        const string SpriteDir = FLPaths.SpritesFLUI;
+        const string FontPath = FLPaths.FontsFL + "/NotoSans-Bold.ttf";
+        const string FontAssetPath = FLPaths.FontsFL + "/NotoSans-Bold Merged SDF.asset";
 
         [Serializable] public class LG { public int[] padding; public int align; public float spacing; public bool expandW, expandH, ctrlW, ctrlH, scaleW, scaleH, reverse; }
         [Serializable] public class AnimData { public string type, join, ease, target; public float delay, duration, f; public bool inverted; public float[] v, c, curve; }

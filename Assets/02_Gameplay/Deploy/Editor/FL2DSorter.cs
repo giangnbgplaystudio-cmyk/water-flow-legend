@@ -37,6 +37,8 @@ namespace FlowLegend.EditorTools
             public FLSort2D.Category cat;
             public Rect rect;
             public Action<int, int> apply;    // (sorting layer id, order)
+            public bool pipeLike;             // pipe / hose art (FLCharacterArt2D sorts against these)
+            public int outLayer, outOrder;
         }
 
         /// <summary>Assigns sorting layers / orders to everything under the segment. order = running order across segments
@@ -58,8 +60,10 @@ namespace FlowLegend.EditorTools
                 cat = Mathf.Max(cat, (int)it.cat);
                 counts[cat]++;
                 order += OrderStep;
-                it.apply(layers[LayersBelowDefault[cat]], order);
+                it.outLayer = layers[LayersBelowDefault[cat]]; it.outOrder = order;
+                it.apply(it.outLayer, order);
             }
+            SortCharacterArt(root, sorted);
             var s = $"{seg.name}: {sorted.Count} sorted items, layers " +
                     string.Join(", ", LayersBelowDefault.Select((n, i) => $"{n} {counts[i]}")) + $", last order {order}, cycles broken {s_cycles}";
             order += 100;   // gap between segments
@@ -104,7 +108,8 @@ namespace FlowLegend.EditorTools
                     piece = PieceOf(s.transform), local = s.localOrder, hier = hier++, cat = s.category,
                     shadow = s.kind == FLSort2D.Kind.Shadow, connector = s.kind == FLSort2D.Kind.Connector,
                     transparent = s.queue > 2500, zwrite = s.writesDepth, front = s.Front, srcDepth = s.Depth - s.depthBias,
-                    rect = WorldRect(r), apply = SetterOf(s)
+                    rect = WorldRect(r), apply = SetterOf(s),
+                    pipeLike = s.kind != FLSort2D.Kind.Shadow && s.kind != FLSort2D.Kind.StencilMask && s.GetComponentInParent<FLPipe>(true)
                 });
             }
             // particle systems placed in the pieces (tank bubbles); not the ones inside characters
@@ -135,13 +140,13 @@ namespace FlowLegend.EditorTools
                 foreach (var c in caps) rect = Union(rect, WorldRect(c.target));
                 var hh = h;
                 items.Add(new Item { name = h.name, depth = front, rank = 1, queue = 3000, piece = -1, block = b, sub = 0, hier = hier++, cat = FLSort2D.Category.Hose, rect = rect,
-                                     apply = (l, o) => SetHose(hh, false, l, o) });
+                                     pipeLike = true, apply = (l, o) => SetHose(hh, false, l, o) });
                 int sub = 1;
                 foreach (var c in caps.Where(c => c.kind == FLSort2D.Kind.HoseCap).OrderBy(c => c.localOrder))
                 {
                     var r = c.target;
                     items.Add(new Item { name = c.name, depth = front, rank = 1, queue = c.queue, piece = -1, block = b, sub = sub++, hier = hier++,
-                                         cat = FLSort2D.Category.Hose, rect = rect, apply = Setter(r) });
+                                         cat = FLSort2D.Category.Hose, rect = WorldRect(r), pipeLike = true, apply = Setter(r) });
                 }
                 float shZ = h.material2D && h.material2D.HasProperty("_ShadowRangeZ") ? h.material2D.GetFloat("_ShadowRangeZ") : 6f;
                 items.Add(new Item { name = h.name + " shadow", depth = front + h.largeRadius + shZ, rank = 1, queue = 3000, piece = -1, hier = hier++,
@@ -157,7 +162,9 @@ namespace FlowLegend.EditorTools
             foreach (var ch in root.GetComponentsInChildren<FLCharacter>(true))
             {
                 int b = block++;
-                var rs = ch.GetComponentsInChildren<Renderer>(true).Where(r => !(r is ParticleSystemRenderer)).ToList();
+                var art = ch.GetComponentInChildren<FLCharacterArt2D>(true);
+                var rs = ch.GetComponentsInChildren<Renderer>(true).Where(r => !(r is ParticleSystemRenderer) && r.enabled
+                                                                              && (!art || (r != art.behind && r != art.over))).ToList();
                 if (rs.Count == 0) continue;
                 var bb = rs[0].bounds;
                 foreach (var r in rs) bb.Encapsulate(r.bounds);
@@ -172,6 +179,31 @@ namespace FlowLegend.EditorTools
                 if (float.IsNaN(it.front)) it.front = it.depth;
             }
             return items;
+        }
+
+        /// <summary>FLCharacterArt2D: the body goes just under the lowest pipe / hose art it overlaps, the hands just over the
+        /// highest one (same sorting layer as that item); with nothing overlapping both stay above the segment.</summary>
+        static void SortCharacterArt(Transform root, List<Item> sorted)
+        {
+            foreach (var art in root.GetComponentsInChildren<FLCharacterArt2D>(true))
+            {
+                Item lo = null, hi = null, last = sorted.Count > 0 ? sorted[sorted.Count - 1] : null;
+                int Cmp(Item a, Item b)
+                {
+                    int c = SortingLayer.GetLayerValueFromID(a.outLayer).CompareTo(SortingLayer.GetLayerValueFromID(b.outLayer));
+                    return c != 0 ? c : a.outOrder.CompareTo(b.outOrder);
+                }
+                Rect Of(SpriteRenderer r) => r && r.sprite ? WorldRect(r) : default;
+                var rb = Of(art.behind); var ro = Of(art.over);
+                foreach (var it in sorted)
+                {
+                    if (!it.pipeLike) continue;
+                    if (art.behind && it.rect.Overlaps(rb) && (lo == null || Cmp(it, lo) < 0)) lo = it;
+                    if (art.over && it.rect.Overlaps(ro) && (hi == null || Cmp(it, hi) > 0)) hi = it;
+                }
+                if (art.behind) { var b = lo ?? last; if (b != null) Setter(art.behind)(b.outLayer, b.outOrder - (lo != null ? 3 : -3)); }
+                if (art.over) { var o = hi ?? last; if (o != null) Setter(art.over)(o.outLayer, o.outOrder + 4); }
+            }
         }
 
         /// <summary>Water sprites also place their pipe's mask bubbles (PipeMaskInfo.effect) just above them.</summary>

@@ -556,9 +556,9 @@ namespace FlowLegend.LevelDesign.EditorTools
     }
 
     /// <summary>
-    /// Palette icons from the 2D prefabs (Res/Pieces/Prefabs2D). AssetPreview of those prefabs is often blank or tiny, so the
+    /// Palette icons from the 2D prefabs (Res/Prefabs/FlowLegend). AssetPreview of those prefabs is often blank or tiny, so the
     /// icon is a render of the piece's own renderers, framed to their bounds:
-    ///   1. a baked PNG in Res/Pieces/Icons whose import tag matches the prefab's current dependency hash (menu below);
+    ///   1. a baked PNG in Res/Sprites/FlowLegend/EditorIcons whose import tag matches the prefab's current dependency hash (menu below);
     ///   2. else a live render into a cached texture (queued, a few per editor tick, outside OnGUI);
     ///   3. while that is pending or when it fails: the largest sprite of the prefab, then def.icon, then AssetPreview;
     ///   4. pieces without any renderer (spawn points): the marker shape (FLEditorColors.Marker).
@@ -566,7 +566,7 @@ namespace FlowLegend.LevelDesign.EditorTools
     /// </summary>
     public static class FLPaletteIcons
     {
-        public const string IconsDir = FLLevelSceneBuilder.PiecesDir + "/Icons";
+        public const string IconsDir = FLPaths.EditorIconsFL;
         const string BakeTag = "fl2d-icon:";
         const int LiveSize = 192, BakeSize = 256, PerTick = 2;
         const string BakeMenu = "FlowLegend/Level Editor/Nâng cao/Tạo lại ảnh bảng mảnh (lập trình)";
@@ -816,7 +816,7 @@ namespace FlowLegend.LevelDesign.EditorTools
 
         // ------------------------------------------------------------------ bake menu (programmer tool, runs on demand)
 
-        /// <summary>Writes Res/Pieces/Icons/&lt;id&gt;.png for every piece with a visible 2D prefab, tagged with the prefab's
+        /// <summary>Writes Res/Sprites/FlowLegend/EditorIcons/&lt;id&gt;.png for every piece with a visible 2D prefab, tagged with the prefab's
         /// dependency hash (the palette then uses the PNG until the prefab changes). Existing PNGs keep their GUID, so
         /// FLPieceDefinition.icon references stay valid. Piece definitions are not modified.</summary>
         [MenuItem(BakeMenu, false, 140)]

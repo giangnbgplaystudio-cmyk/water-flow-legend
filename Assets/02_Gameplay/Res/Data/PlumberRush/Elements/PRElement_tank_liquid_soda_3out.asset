@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc1d927c2a0b41e4b30f620b5a1f3249, type: 3}
+  m_Name: PRElement_tank_liquid_soda_3out
+  m_EditorClassIdentifier: Assembly-CSharp::FlowLegend.PlumberRush.PRElementDefinition
+  id: tank_liquid_soda_3out
+  displayName: "B\xECnh soda 3 c\u1EEDa ra"
+  category: 2
+  rules: 1
+  fromLevel: 0
+  states:
+  - default
+  prefab2D: {fileID: 8937397806108361988, guid: c7f061f0bd474c94bb0a8542c7d1a1b7, type: 3}
+  icon: {fileID: 0}
+  notes: 
+  rotations: 
+  perLiquid: 1
+  liquids:
+  - soda

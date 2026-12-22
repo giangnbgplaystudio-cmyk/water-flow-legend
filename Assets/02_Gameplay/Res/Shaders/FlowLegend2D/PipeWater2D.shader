@@ -29,13 +29,19 @@ Shader "FlowLegend/PipeWater2D"
         _Speed ("Speed", Float) = 200
         _Freq ("Freq", Float) = 7
         _Amp ("Amp", Float) = 0.05
+        // Skin clip (FLSkinApplier): 64 / Equal = drawn only where a SkinBody2D body set stencil bit 64. Default: off.
+        [IntRange] _ClipRef ("Clip Ref", Range(0, 255)) = 0
+        [IntRange] _ClipRef2 ("Clip Ref (stencil pass, bit 128 + clip bits)", Range(0, 255)) = 128
+        [IntRange] _ClipMask ("Clip ReadMask", Range(0, 255)) = 0
+        [Enum(UnityEngine.Rendering.CompareFunction)] _ClipComp ("Clip Comp", Float) = 8
+        _SkinAlpha ("Skin water opacity", Range(0, 1)) = 1
     }
     CGINCLUDE
     #include "UnityCG.cginc"
     sampler2D _MainTex; sampler2D _ParamTex; sampler2D _MaskTexture; sampler2D _SideGradTex;
     float4 _Colors[6]; float4 _CoreColor; float4 _BorderColor; float4 _WaveColor;
     float _CoreThikness; float _ColorsThickness; int _ShouldUseMultipleColors;
-    float _CutOff; int _IsFilling; float _WaveThickness; float _Speed; float _Freq; float _Amp;
+    float _CutOff; int _IsFilling; float _WaveThickness; float _Speed; float _Freq; float _Amp; float _SkinAlpha;
     struct appdata { float4 vertex : POSITION; float4 color : COLOR; float2 uv : TEXCOORD0; };
     struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float4 tint : COLOR0; };
     v2f vert (appdata v)
@@ -89,7 +95,7 @@ Shader "FlowLegend/PipeWater2D"
         o.w = (a1 + a2) * cover;
         return o;
     }
-    float4 frag (v2f i) : SV_Target { return water(i); }
+    float4 frag (v2f i) : SV_Target { float4 c = water(i); c.a *= _SkinAlpha; return c; }
     fixed4 fragStencil (v2f i) : SV_Target { clip(water(i).w - 0.5); return 0; }
     ENDCG
     SubShader
@@ -102,6 +108,7 @@ Shader "FlowLegend/PipeWater2D"
         Pass
         {
             Blend SrcAlpha OneMinusSrcAlpha
+            Stencil { Ref [_ClipRef] ReadMask [_ClipMask] Comp [_ClipComp] }
             CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag
@@ -111,7 +118,7 @@ Shader "FlowLegend/PipeWater2D"
         Pass
         {
             ColorMask 0
-            Stencil { Ref 128 WriteMask 128 Comp Always Pass Replace }
+            Stencil { Ref [_ClipRef2] ReadMask [_ClipMask] WriteMask 128 Comp [_ClipComp] Pass Replace }
             CGPROGRAM
             #pragma vertex vert
             #pragma fragment fragStencil
