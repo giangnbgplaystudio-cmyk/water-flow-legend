@@ -173,16 +173,34 @@ namespace WaterFlow
         ///   go.GetComponentInChildren&lt;ParticleSystem&gt;().Play(true); Object.Destroy(go, 2f)
         /// Pop sound at the same moment: mapping ESTIMATED.
         /// </summary>
-        public GameObject PlayHoseConnect(Transform movableRoot, bool pouring)
+        public GameObject PlayHoseConnect(Transform movableRoot, Vector3 junction, float scale, bool pouring)
         {
             StopHoseDrag();
             OneShot(hoseConnect);
             var prefab = pouring || !pipeConnectEmpty ? pipeConnectWater : pipeConnectEmpty;
             if (!prefab || !movableRoot) return null;
             var go = Instantiate(prefab, movableRoot);
+            Vector3 ps = movableRoot.lossyScale;   // the coupler may be stretched: the effect must stay round
+            go.transform.localScale = new Vector3(scale / Mathf.Max(1e-4f, Mathf.Abs(ps.x)), scale / Mathf.Max(1e-4f, Mathf.Abs(ps.y)), scale / Mathf.Max(1e-4f, Mathf.Abs(ps.z)));
+            var burst = go.GetComponentInChildren<ParticleSystem>();
+            Vector3 d = junction - (burst ? burst.transform.position : go.transform.position); d.z = 0f;
+            go.transform.position += d;   // the burst is centred where the two caps touch
+            FollowScale(go);
             PlayAll(go);
             Destroy(go, connectEffectLifetime);
             return go;
+        }
+
+        /// <summary>The effects are authored at hose scale 1 with particles that ignore their parents' scale: make sizes, speeds
+        /// and gravity follow the scale of the hose they hang on.</summary>
+        public static void FollowScale(GameObject go)
+        {
+            foreach (var ps in go.GetComponentsInChildren<ParticleSystem>(true))
+            {
+                var main = ps.main;
+                main.scalingMode = ParticleSystemScalingMode.Hierarchy;
+                main.gravityModifierMultiplier *= Mathf.Abs(go.transform.lossyScale.x);
+            }
         }
 
         /// <summary>Hose released away from any target and tweens back to rest.</summary>

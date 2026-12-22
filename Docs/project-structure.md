@@ -13,11 +13,12 @@ Assets/
 ├─ 02_Gameplay/            gameplay riêng của game (namespace WaterFlow, WaterFlow.EditorTools)
 │  ├─ Deploy/
 │  │  ├─ Model/            luật chơi và dữ liệu, không vẽ: PuzzleEngine, PuzzleBoard, LiquidFlow, BoardGeometry, LevelData, LevelRules, GamePaths, …
-│  │  ├─ View/             BoardView, CorrugatedHose, ElementView, GameHud, LevelResult, VfxAudio, LeakFx, …
+│  │  ├─ View/             BoardView, CorrugatedHose, ElementView, GameHud, LevelResult, VfxAudio, LeakFx, PipeWater, …
+│  │  ├─ Authoring/        LevelPiece, LevelHose: mảnh và vòi trong tab Scene của Level Editor (chỉ có trong Editor)
 │  │  ├─ Controller/       LevelController (vòng chơi), BoardInput (chạm / kéo), Autoplay (tự chơi để kiểm tra)
 │  │  └─ Editor/           CheckMenu, SceneMenu
 │  │     ├─ Elements/      dựng prefab phần tử, tia rò, refresh art
-│  │     ├─ LevelEditor/   cửa sổ sửa màn
+│  │     ├─ LevelEditor/   cửa sổ sửa màn, thả mảnh ra tab Scene
 │  │     ├─ LevelGen/      sinh màn 1–30 từ GDD, bộ giải
 │  │     └─ Tests/         RulesTests, LevelEditTests (EditMode)
 │  └─ Res/

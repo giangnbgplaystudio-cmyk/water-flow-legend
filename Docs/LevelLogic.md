@@ -123,7 +123,8 @@ Mỗi thao tác hợp lệ được đẩy vào stack undo và trả về `Actio
   - Hai ngưỡng lấy từ cột "Còn ≥ giây để 3 / 2 sao" của Level_Curve, tức ceil(time × 0,5) và ceil(time × 0,2).
   - Nếu hai ngưỡng ≤ 0 thì dùng tỉ lệ của Rules_Params: > 50% và > 20%.
 - Xu khi thắng = ceil(thời gian còn lại).
-- Bán kính hút / chạm tính theo đơn vị màn rộng 400. `BoardInput` đổi sang đơn vị thế giới bằng `ScreenUnit`.
+- Vòi hút vào miệng ống khi **đầu vòi** cách vị trí cắm không quá `HoseSettings.SnapDistance` (≈ 1.45 bề ngang ống), giống Flow Legends; ngón tay không tính.
+- Bán kính chạm (khớp, van) tính theo đơn vị màn rộng 400. `BoardInput` đổi sang đơn vị thế giới bằng `ScreenUnit`.
 
 ## 4. Lựa chọn diễn giải (chỗ GDD không nói rõ)
 

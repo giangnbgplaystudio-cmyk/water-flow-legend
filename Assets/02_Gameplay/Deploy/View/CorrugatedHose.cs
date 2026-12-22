@@ -71,7 +71,7 @@ namespace WaterFlow
         //   target = T + 2 (d + h) up, targetOffset = target + up * offsetBeforeConnect
         //   h = HoseData.connectorDefaultHeight 0.35 (shouldUseCustomHeight false everywhere), offsetBeforeConnect 2.5,
         //   d = |movable - Finish| = FollowingNode.MaxDistance 0.3 after a drag
-        const float ConnectorDefaultHeight = 0.35f, OffsetBeforeConnect = 2.5f, FollowMaxDistance = 0.3f;
+        const float ConnectorDefaultHeight = 0.35f, FollowMaxDistance = 0.3f;
         // RECOVERED: FollowingNode.AutoRotationSpeed 0.96 (slerp factor per frame, @0x1058890)
         const float AutoRotationSpeed = 0.96f;
         // RECOVERED HoseMovementHandler.boundAngle (serialized, 0 on every hose of P_1..P_3)
@@ -534,7 +534,9 @@ namespace WaterFlow
             Vector3 e1 = Quaternion.Euler(0f, 0f, boundAngle) * _wallOut;
             Vector3 e2 = Quaternion.Euler(0f, 0f, -boundAngle) * _wallOut;
             float d1 = Vector3.Dot(e1, v), d2 = Vector3.Dot(e2, v);
-            float min = minOffsetFromStart, max = Mathf.Max(min, maxDragDistance);   // RECOVERED: outer radius = maxDragDistance around the root
+            // beside / behind the outlet the hose has to turn round: keep the plug further out there
+            float turn = v.sqrMagnitude > 1e-6f ? Vector2.Angle(_wallOut, v) : 0f;
+            float min = minOffsetFromStart * Mathf.Lerp(1f, 2f, Mathf.InverseLerp(40f, 130f, turn)), max = Mathf.Max(min, maxDragDistance);   // RECOVERED: outer radius = maxDragDistance around the root
             if (d1 < 0f && d2 < 0f)   // behind the fixed end: project onto the 180° boundary line
             {
                 Vector3 n = Vector3.Cross(d1 > d2 ? e1 : e2, Vector3.back);
@@ -589,12 +591,12 @@ namespace WaterFlow
 
         /// <summary>
         /// RECOVERED HoseMovementHandler.Connector_OnConnectionAttempt @0x10DEC98 + HoseTweener.CreateConnectionTween
-        /// @0x10DF17C: Finish hovers at target + 2.5 up (0.25 s, FollowingNode turns to face -up at MaxDistance 0.3),
+        /// @0x10DF17C: Finish hovers at target + hover up (0.25 s; 2.5 in the original, FollowingNode turns to face -up at MaxDistance 0.3),
         /// waits 0.1 s, plunges to target = T + 2 (0.3 + 0.35) up = T + 1.3 up (0.2 s). The movable coupler root ends at
         /// T + 1.6 up: its cap (Mesh at y -0.29) meets the pipe cap flush, both stay visible (MEASURED vid2 286-330).
         /// target: up = out of the mouth. onConnected = the tween's OnComplete (connect FX).
         /// </summary>
-        public void SnapTo(Transform target, System.Action onConnected = null)
+        public void SnapTo(Transform target, float hoverDistance, System.Action onConnected = null)
         {
             ClearOffset();
             StopIdle();
@@ -610,7 +612,7 @@ namespace WaterFlow
             Vector3 T = target.position;
             Vector3 fin = T + up * (2f * (FollowMaxDistance + ConnectorDefaultHeight) * feelScale);
             fin.z = lastPoint.position.z;   // original writes z = 0 (hose plane); keep our hose plane
-            Vector3 hover = fin + up * (OffsetBeforeConnect * feelScale);
+            Vector3 hover = fin + up * hoverDistance;
 
             Transform par = lastPoint.parent;
             Vector3 hoverL = par ? par.InverseTransformPoint(hover) : hover;
@@ -763,8 +765,10 @@ namespace WaterFlow
             if (chord.sqrMagnitude > 1e-4f)
             {
                 float a = Vector3.SignedAngle(chord, face, Vector3.forward);
-                if (Mathf.Abs(a) > MaxTipFacingFromChord)
-                    face = Quaternion.Euler(0f, 0f, Mathf.Sign(a) * MaxTipFacingFromChord) * chord.normalized;
+                // the shorter the hose, the straighter the plug has to point away from the fixed end, or the hose folds
+                float max = Mathf.Lerp(20f, MaxTipFacingFromChord, Mathf.InverseLerp(1f, 3f, chord.magnitude / Mathf.Max(0.01f, minOffsetFromStart)));
+                if (Mathf.Abs(a) > max)
+                    face = Quaternion.Euler(0f, 0f, Mathf.Sign(a) * max) * chord.normalized;
             }
             float ang = Mathf.Atan2(face.y, face.x) * Mathf.Rad2Deg;
             lastPoint.rotation = Quaternion.Slerp(lastPoint.rotation, Quaternion.Euler(0f, 0f, ang), AutoRotationSpeed);

@@ -290,11 +290,11 @@ namespace WaterFlow
                         case "plug":
                         {
                             drags++;
-                            yield return Drag(b.EyeWorld(a.hose), b.PlugPoint(a.element, a.port));
+                            yield return Drag(b.EyeWorld(a.hose), b.PlugPoint(a.hose, a.element, a.port));
                             var s2 = controller.Engine.State;
                             bool ok = s2.eyeElement[a.hose] == a.element && s2.eyePort[a.hose] == a.port;
                             if (ok) dragsOk++;
-                            sb.AppendLine("L" + n + " drag hose h" + a.hose + " -> e" + a.element + ":p" + a.port + " " + (ok ? "plugged" : "NOT PLUGGED (eye e" + s2.eyeElement[a.hose] + ") [" + input.LastEvent + "] target" + (Vector2)b.PlugPoint(a.element, a.port)));
+                            sb.AppendLine("L" + n + " drag hose h" + a.hose + " -> e" + a.element + ":p" + a.port + " " + (ok ? "plugged" : "NOT PLUGGED (eye e" + s2.eyeElement[a.hose] + ") [" + input.LastEvent + "] target" + (Vector2)b.PlugPoint(a.hose, a.element, a.port)));
                             break;
                         }
                         case "unplug":

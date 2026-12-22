@@ -6,7 +6,7 @@ namespace WaterFlow
 {
     /// <summary>
     /// Pointer input (new Input System: mouse + touch via Pointer.current). Press on a hose eye = drag it (valid ports
-    /// glow), release = snap to the nearest valid port within the snap radius (engine Plug) or back to rest (Unplug if it
+    /// glow), release = snap to the nearest valid port the plug is close to (engine Plug) or back to rest (Unplug if it
     /// was plugged). A tap (no drag) on a valve wheel toggles it, on a rotatable joint's knob rotates it. Radii are the GDD
     /// screen radii (units of a 400-wide screen). <see cref="Feed"/> is the single entry point (device or test driver).
     /// </summary>
@@ -97,7 +97,7 @@ namespace WaterFlow
             {
                 int h = _drag; _drag = -1;
                 if (VfxAudio.Instance) VfxAudio.Instance.StopHoseDrag();
-                bool snap = Board.FindSnap(h, w, LevelRules.SnapRadiusScreen * ScreenUnit, out int e, out int p);
+                bool snap = Board.FindSnap(h, out int e, out int p);
                 LastEvent += " | up h" + h + (snap ? " snap e" + e + ":p" + p : " no snap") + " eye" + (Vector2)Board.EyeWorld(h) + " finger" + (Vector2)w;
                 Board.EndDrag(h);
                 var st = controller.Engine.State;

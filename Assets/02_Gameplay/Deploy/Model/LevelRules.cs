@@ -22,8 +22,8 @@ namespace WaterFlow
         public const float Star3Ratio = 0.5f;
         public const float Star2Ratio = 0.2f;
         public const int MaxSameLiquidCustomers = 2;
-        /// <summary>Bán kính hút đầu ống vào lỗ / chạm khớp / chạm van, theo đơn vị màn GDD (màn rộng 400).</summary>
-        public const float SnapRadiusScreen = 36f, JointTapRadiusScreen = 23f, ValveTapRadiusScreen = 26f, ScreenWidthUnits = 400f;
+        /// <summary>Bán kính chạm khớp / chạm van, theo đơn vị màn GDD (màn rộng 400).</summary>
+        public const float JointTapRadiusScreen = 23f, ValveTapRadiusScreen = 26f, ScreenWidthUnits = 400f;
 
         public static int GridSizeForLevel(int level) => level <= 4 ? 3 : 4;
 

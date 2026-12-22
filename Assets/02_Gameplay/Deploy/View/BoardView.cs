@@ -37,8 +37,14 @@ namespace WaterFlow
         [Tooltip("Top of the floor strip (board y); tub / tanks / plumber stand on it.")]
         public float floorTopY = -0.95f;
         public float plumberScale = 0.8f;
-        [Tooltip("Hose plug sits this far (board units) out from the mouth centre.")]
-        public float plugInset = 0.02f;
+        [Tooltip("How far (board units) the pipe caps are pulled back over the pipe end, so cap + hose plug fit in a one-cell gap.")]
+        public float mouthSleeve = 0.054f;
+        [Tooltip("One-cell pipes are drawn this much shorter per arm (prefab units), which leaves the hoses room to bend instead of folding.")]
+        public float armTrim = 0.13f;
+        [Tooltip("Pipe fill sprites (<pipe sprite>_fill): the liquid in every rigid pipe.")]
+        public Sprite[] pipeFills = new Sprite[0];
+        [Tooltip("Overlap (board units) of the pipe cap and the hose plug when connected: their outlines merge.")]
+        public float capOverlap = 0.012f;
         [Tooltip("Rest pose bend of free hoses (deg, alternating sign).")]
         public float restBend = 22f;
 
@@ -69,6 +75,11 @@ namespace WaterFlow
             public Transform[] leakAnchor;
             public ElementView badge;
             public Tween rotTween;
+            public PipeWater water;
+            /// <summary>Liquid front through the element's pipes (0..1) and the port it came in by (-1: a source).</summary>
+            public float fill;
+            public int inPort = -1;
+            public SpriteRenderer tank;
         }
 
         public class Hose
@@ -78,7 +89,9 @@ namespace WaterFlow
             public Transform endT;
             public int plugE = -1, plugP = -1;
             public bool dragging;
-            public float plugAlong, plugSide;
+            /// <summary>The plug has touched the port it is plugged into. Until then the view treats the hose as open.</summary>
+            public bool landed;
+            public float plugAlong, plugSide, plugHalf;
             public float fill;
             public int inputElem = -1, nearE = -1, nearP = -1;
             public Vector3 dragGoal;
@@ -150,7 +163,7 @@ namespace WaterFlow
             hoses.Clear();
             if (_root) { _root.DOKill(); Destroy(_root.gameObject); }
             _root = null;
-            Engine = null;
+            Engine = null; _viewState = null; _viewFlow = null;
         }
 
         public void Build(PuzzleEngine engine)
@@ -201,7 +214,7 @@ namespace WaterFlow
             }
         }
 
-        static bool TryBounds(GameObject go, out Bounds b, System.Func<Renderer, bool> skip = null)
+        public static bool TryBounds(GameObject go, out Bounds b, System.Func<Renderer, bool> skip = null)
         {
             b = default; bool any = false;
             foreach (var r in go.GetComponentsInChildren<SpriteRenderer>(false))
@@ -297,9 +310,7 @@ namespace WaterFlow
         Elem BuildElement(ElementData d, int topCustomers)
         {
             var e = new Elem { d = d };
-            string pid = d.prefabId;
-            if (d.kind == ElementKinds.TankCorner && !string.IsNullOrEmpty(d.valvePrefabId)) pid = d.valvePrefabId;
-            if (d.kind == ElementKinds.CustomerMid && !string.IsNullOrEmpty(d.customerId) && Def(d.customerId)?.prefab2D) pid = d.customerId;
+            string pid = PrefabIdOf(d, elementLibrary);
             var def = Def(pid);
             GameObject go;
             if (def != null && def.prefab2D) go = Instantiate(def.prefab2D, _root);
@@ -327,42 +338,14 @@ namespace WaterFlow
             {
                 e.view.ApplyAll();
                 e.rotRoot.localRotation = Quaternion.identity;
-                if (d.kind == ElementKinds.TankCorner || d.kind == ElementKinds.TankMid)
-                {
-                    var liq = Liquid(d.liquid);
-                    if (liq && e.view.HasState(liq.id)) e.view.SetState(liq.id);
-                    if (pid != d.prefabId) MatchValveBody(e, d.liquid);
-                }
+                ShowTankLiquid(e.view, d, elementLibrary);
             }
 
             // ports -> mouths (rot 0 frame)
             int np = d.ports != null ? d.ports.Count : 0;
             e.mouth = new Transform[np];
             e.leakAnchor = new Transform[np];
-            var cands = new List<Transform>();
-            foreach (var t in go.GetComponentsInChildren<Transform>(false))
-                if (t.name.StartsWith("PipeMouth") || t.name.StartsWith("PipeFlange")) cands.Add(t);
-            Vector3 sum = Vector3.zero; int cnt = 0;
-            for (int p = 0; p < np; p++)
-            {
-                var pd = d.ports[p];
-                Vector2 dv = DirVec(pd.dir);
-                Vector3 want = new Vector3(pd.dx * K, pd.dy * K, 0f);
-                Transform best = null; float bd = float.MaxValue;
-                foreach (var t in cands)
-                {
-                    if (!ElementKinds.IsCustomer(d.kind) && Vector2.Dot(t.right, dv) < 0.7f) continue;   // customer inlets are re-laid by FinishCustomer
-                    bool used = false;
-                    for (int q = 0; q < p; q++) if (e.mouth[q] == t) used = true;
-                    if (used) continue;
-                    float dd = (t.position - want).sqrMagnitude;
-                    if (dd < bd) { bd = dd; best = t; }
-                }
-                e.mouth[p] = best;
-                if (best) { sum += want - best.position; cnt++; }
-            }
-            e.offset0 = cnt > 0 ? sum / cnt : Vector3.zero;
-            e.offset0.z = 0f;
+            e.offset0 = MatchMouths(go, d, K, e.mouth);
             for (int p = 0; p < np; p++)
             {
                 var m = e.mouth[p];
@@ -401,17 +384,96 @@ namespace WaterFlow
                     foreach (var r in b.GetComponentsInChildren<SpriteRenderer>(true)) r.sortingOrder += 12;
                 }
             }
+            bool oneCell = System.Array.IndexOf(OneCellPipes, pid) >= 0;
+            if (oneCell) PipeWater.ShortenArms(go, armTrim);
+            foreach (var m in e.mouth) if (m) m.position -= m.right * (mouthSleeve * K + (oneCell ? armTrim * ElementScale : 0f));
+            e.water = new PipeWater(go, pipeFills);
+            if (d.kind == ElementKinds.Tub) AddTankLiquid(e);
             return e;
         }
 
-        /// <summary>The valve prefabs carry one corner-tank body (valve_lock: gas, valve_open_decoy: soap). Show the tank's
-        /// real liquid: take the body sprite of tank_corner's state for that liquid.</summary>
-        void MatchValveBody(Elem e, string liquid)
+        static readonly string[] OneCellPipes = { "joint_i_fixed", "joint_i_rot", "joint_l_fixed", "joint_l_rot", "joint_t_fixed", "joint_t_rot", "joint_cross" };
+
+        /// <summary>Liquid standing in the open tub: the body's own shape, with waves and rising bubbles (Liquid2D path mode 4).</summary>
+        void AddTankLiquid(Elem e)
         {
-            var tank = Def(ElementIds.TankCorner);
-            if (tank == null || !tank.prefab2D || string.IsNullOrEmpty(liquid)) return;
-            var src = tank.prefab2D.transform.Find("RotationRoot/" + liquid + "/body_" + liquid);
-            var dst = e.go.transform.Find("RotationRoot/Base/body");
+            SpriteRenderer body = null;
+            foreach (var r in e.go.GetComponentsInChildren<SpriteRenderer>(true)) if (r.sprite && r.sprite.name == "tub_body") body = r;
+            var liq = Liquid(e.d.liquid);
+            if (!liq) liq = Liquid(ElementIds.Water);
+            if (!body || !liq || !liq.flowMaterial) return;
+            foreach (var r in e.go.GetComponentsInChildren<SpriteRenderer>(true)) if (r.sortingOrder > body.sortingOrder) r.sortingOrder++;
+            var go = new GameObject("TankLiquid");
+            go.transform.SetParent(body.transform, false);
+            const float inset = 0.92f;
+            Vector3 c = body.sprite.bounds.center;
+            go.transform.localScale = new Vector3(inset, inset, 1f);
+            go.transform.localPosition = c * (1f - inset);
+            var sr = e.tank = go.AddComponent<SpriteRenderer>();
+            sr.sprite = body.sprite;
+            sr.sortingLayerID = body.sortingLayerID; sr.sortingOrder = body.sortingOrder + 1;
+            ElementView.Paint(sr, liq);
+            var mpb = new MaterialPropertyBlock();
+            sr.GetPropertyBlock(mpb);
+            mpb.SetFloat("_PathMode", 4f);
+            mpb.SetVector("_PathCorner", sr.bounds.center);
+            mpb.SetVector("_PathDir", sr.bounds.size);
+            mpb.SetVector("_PathParams", new Vector4(0f, 0f, 0.84f, 0f));
+            sr.SetPropertyBlock(mpb);
+        }
+
+        /// <summary>Prefab drawn for an element: a corner tank with a valve and a mid-floor customer use their own prefab.</summary>
+        public static string PrefabIdOf(ElementData d, ElementLibrary lib)
+        {
+            if (d.kind == ElementKinds.TankCorner && !string.IsNullOrEmpty(d.valvePrefabId)) return d.valvePrefabId;
+            if (d.kind == ElementKinds.CustomerMid && lib && lib.Find(d.customerId)?.prefab2D) return d.customerId;
+            return d.prefabId;
+        }
+
+        /// <summary>
+        /// Finds the pipe mouth of every port (prefab at the origin, rotation 0, k = world size of a board unit) and returns
+        /// how far the prefab must shift so its mouths sit on the ports.
+        /// </summary>
+        public static Vector3 MatchMouths(GameObject go, ElementData d, float k, Transform[] mouth)
+        {
+            var cands = new List<Transform>();
+            foreach (var t in go.GetComponentsInChildren<Transform>(false))
+                if (t.name.StartsWith("PipeMouth") || t.name.StartsWith("PipeFlange")) cands.Add(t);
+            Vector3 sum = Vector3.zero; int cnt = 0;
+            for (int p = 0; p < mouth.Length; p++)
+            {
+                var pd = d.ports[p];
+                Vector2 dv = DirVec(pd.dir);
+                Vector3 want = new Vector3(pd.dx * k, pd.dy * k, 0f);
+                Transform best = null; float bd = float.MaxValue;
+                foreach (var t in cands)
+                {
+                    if (!ElementKinds.IsCustomer(d.kind) && Vector2.Dot(t.right, dv) < 0.7f) continue;   // customer inlets are re-laid by FinishCustomer
+                    bool used = false;
+                    for (int q = 0; q < p; q++) if (mouth[q] == t) used = true;
+                    if (used) continue;
+                    float dd = (t.position - want).sqrMagnitude;
+                    if (dd < bd) { bd = dd; best = t; }
+                }
+                mouth[p] = best;
+                if (best) { sum += want - best.position; cnt++; }
+            }
+            if (cnt > 0) sum /= cnt;
+            sum.z = 0f;
+            return sum;
+        }
+
+        /// <summary>Shows a tank's own liquid. The valve prefabs carry one corner-tank body (valve_lock: gas, valve_open_decoy:
+        /// soap), so they borrow the body sprite of tank_corner's state for that liquid.</summary>
+        public static void ShowTankLiquid(ElementView view, ElementData d, ElementLibrary lib)
+        {
+            if (d.kind != ElementKinds.TankCorner && d.kind != ElementKinds.TankMid) return;
+            if (view.HasState(d.liquid)) view.SetState(d.liquid);
+            if (d.kind != ElementKinds.TankCorner || string.IsNullOrEmpty(d.valvePrefabId) || string.IsNullOrEmpty(d.liquid)) return;
+            var tank = lib ? lib.Find(ElementIds.TankCorner) : null;
+            if (tank == null || !tank.prefab2D) return;
+            var src = tank.prefab2D.transform.Find("RotationRoot/" + d.liquid + "/body_" + d.liquid);
+            var dst = view.transform.Find("RotationRoot/Base/body");
             var ss = src ? src.GetComponent<SpriteRenderer>() : null;
             var ds = dst ? dst.GetComponent<SpriteRenderer>() : null;
             if (ss && ds && ds.sprite != ss.sprite) ds.sprite = ss.sprite;
@@ -419,7 +481,7 @@ namespace WaterFlow
 
         // ------------------------------------------------------------------ ref layout: shared customer frame, mid frames
 
-        static bool IsPipePart(Renderer r) => r.name.StartsWith("Pipe");
+        public static bool IsPipePart(Renderer r) => r.name.StartsWith("Pipe");
 
         /// <summary>World rect of the shared customer frame (outer edge): board x 0..N, screen y frameTop..frameBottom.</summary>
         public Rect FrameRect()
@@ -591,6 +653,9 @@ namespace WaterFlow
             e.rotRoot.localRotation = q;
         }
 
+        /// <summary>Closest the plug may be dragged to the hose's own fixed end (pipe widths): any closer and the hose folds.</summary>
+        const float MinHose = 1.35f;
+
         Hose BuildHose(HoseData d, int index)
         {
             var hv = new Hose { d = d, order = 30 + index * 3 };
@@ -629,7 +694,7 @@ namespace WaterFlow
             rope.lastPoint.position = rest;
             rope.lastPoint.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(rdir.y, rdir.x) * Mathf.Rad2Deg);
 
-            rope.minOffsetFromStart = 0.18f * K;
+            rope.minOffsetFromStart = MinHose * PipeWorld;
             rope.maxDragDistance = 100f;
             rope.boundAngle = 90f;   // reach is distance only (no wall side)
             rope.feelScale = s;
@@ -754,6 +819,7 @@ namespace WaterFlow
         {
             var rope = hv.rope;
             if (!rope || !rope.movableConnectorMesh) return;
+            hv.plugHalf = HalfLength(rope.movableConnectorMesh);
             hv.endT.position = rope.transform.position + Vector3.right * 5f;
             hv.endT.rotation = Quaternion.identity;   // up = +Y
             rope.SnapToInstant(hv.endT);
@@ -1097,15 +1163,26 @@ namespace WaterFlow
         }
 
         /// <summary>World centre of a sprite (works on inactive renderers, unlike Renderer.bounds).</summary>
+        /// <remarks>Measured at the cap's rest size, not while it is pulsing.</remarks>
         public static Vector3 SpriteCenter(Renderer r)
         {
             var sr = r as SpriteRenderer;
             if (!sr || !sr.sprite) return r ? r.transform.position : Vector3.zero;
             var c = sr.drawMode == SpriteDrawMode.Simple ? sr.sprite.bounds.center : Vector3.zero;
-            var w = sr.transform.TransformPoint(c); w.z = 0f; return w;
+            var w = sr.transform.TransformPoint(c * ConnectorBlink.RestRatio(sr)); w.z = 0f; return w;
         }
 
-        public Vector3 PlugPoint(int e, int p) => MouthCenter(elems[e], p) + (Vector3)(PortOutward(elems[e], p) * plugInset * K);
+        /// <summary>Where the plug centre of a connected hose sits: in front of the pipe cap, the two wide faces touching
+        /// (both caps stay visible, as in Flow Legends).</summary>
+        public Vector3 PlugPoint(int h, int e, int p) =>
+            MouthCenter(elems[e], p) + (Vector3)(PortOutward(elems[e], p) * (CapHalf(elems[e], p) + hoses[h].plugHalf - capOverlap * K));
+
+        /// <summary>Contact point of the pipe cap and the plug.</summary>
+        Vector3 JunctionPoint(int e, int p) => MouthCenter(elems[e], p) + (Vector3)(PortOutward(elems[e], p) * CapHalf(elems[e], p));
+
+        static float HalfLength(Renderer r) =>
+            r is SpriteRenderer sr && sr.sprite ? sr.sprite.bounds.extents.x * Mathf.Abs(sr.transform.lossyScale.x) * ConnectorBlink.RestRatio(sr) : 0f;
+        static float CapHalf(Elem e, int p) => p < e.mouth.Length && e.mouth[p] ? HalfLength(e.mouth[p].GetComponent<SpriteRenderer>()) : 0f;
 
         public Vector3 EyeWorld(int h)
         {
@@ -1120,7 +1197,7 @@ namespace WaterFlow
         {
             Vector2 up = PortOutward(elems[e], p);
             Vector2 side = new Vector2(up.y, -up.x);
-            Vector3 D = PlugPoint(e, p);
+            Vector3 D = PlugPoint(hv.d.id, e, p);
             Vector3 T = D - (Vector3)(up * hv.plugAlong) - (Vector3)(side * hv.plugSide);
             T.z = 0f;
             hv.endT.position = T;
@@ -1181,10 +1258,11 @@ namespace WaterFlow
                             var fx = VfxAudio.Instance;
                             if (fx) fx.PlayHoseSnapStart();
                             var hh = hv; int te = ee, tp = ep;
-                            hv.rope.SnapTo(hv.endT, () => OnHoseLanded(hh, te, tp));
+                            hv.landed = false;
+                            hv.rope.SnapTo(hv.endT, HoverRoom(hv, ee, ep), () => OnHoseLanded(hh, te, tp));
                             _busyUntil = Mathf.Max(_busyUntil, Time.time + 0.6f);
                         }
-                        else hv.rope.SnapToInstant(hv.endT);
+                        else { hv.rope.SnapToInstant(hv.endT); hv.landed = true; }
                         hv.plugE = ee; hv.plugP = ep;
                     }
                 }
@@ -1198,29 +1276,47 @@ namespace WaterFlow
                         hv.rope.ReturnToRest(); _busyUntil = Mathf.Max(_busyUntil, Time.time + 0.4f);
                     }
                     else hv.rope.ResetToRestInstant();
-                    hv.plugE = -1; hv.plugP = -1;
+                    hv.plugE = -1; hv.plugP = -1; hv.landed = false;
                 }
             }
             // free hoses re-posed for the new board (after the rotation tweens land, or right away)
             if (_repickWhenSettled) { } else if (plugsChanged || !animate) RepickRests(animate);
-            UpdateMouths(st);
+            UpdateMouths();
+            UpdateViewFlow();
             // liquid front (WaterFlowController port): joints, customers and leaks follow it; instant on build / undo
             if (!animate) StepFlow(1e4f);
         }
 
         // ------------------------------------------------------------------ feel (hose feedback)
 
+        /// <summary>How far in front of the port the plug may hover before it plunges: one cap length, less when the hose's
+        /// own fixed end is close (one-cell gaps), so the hose never folds over its anchor.</summary>
+        float HoverRoom(Hose hv, int e, int p)
+        {
+            float s = hv.rope.feelScale;
+            Vector2 toAnchor = AnchorWorld(hv.d.id) - PlugPoint(hv.d.id, e, p), up = PortOutward(elems[e], p);
+            float along = Vector2.Dot(toAnchor, up), side = Mathf.Abs(up.x * toAnchor.y - up.y * toAnchor.x);
+            float room = HoseSettings.SnapHover * s;
+            return along > 0f && side < 2f * PipeWorld ? Mathf.Clamp(along * 0.35f, 0.25f * s, room) : room;
+        }
+
         /// <summary>End of the connection tween: VFX_PipeConnect_Water when either end pours (our leak at the eye or
         /// at the target port), VFX_PipeConnect_Empty otherwise, plus the pop sound; both blinks stop.</summary>
         void OnHoseLanded(Hose hv, int e, int p)
         {
-            var fx = VfxAudio.Instance;
-            if (!fx || !hv.rope) return;
+            if (!hv.rope || hv.dragging || hv.plugE != e || hv.plugP != p) return;
+            // read before the landing closes the two open ends
             bool pouring = (hv.rope.movableConnector && _leaking.Contains(hv.rope.movableConnector))
-                           || (e < elems.Count && p < elems[e].leakAnchor.Length && elems[e].leakAnchor[p] && _leaking.Contains(elems[e].leakAnchor[p]));
+                           || (p < elems[e].leakAnchor.Length && elems[e].leakAnchor[p] && _leaking.Contains(elems[e].leakAnchor[p]));
+            hv.landed = true;
+            UpdateViewFlow();
+            var plug = PlugBlink(hv); if (plug) plug.Pop();
+            var cap = MouthBlink(e, p); if (cap) cap.Pop();
+            var fx = VfxAudio.Instance;
+            if (!fx) return;
             var mc = hv.rope.movableConnector;
             Transform root = mc && mc.childCount > 0 ? mc.GetChild(0) : mc;
-            fx.PlayHoseConnect(root, pouring);
+            fx.PlayHoseConnect(root, JunctionPoint(e, p), hv.rope.feelScale, pouring);
         }
 
         /// <summary>Puzzle cleared: every customer bubbles and bounces once more (with the win sound + confetti).</summary>
@@ -1283,6 +1379,36 @@ namespace WaterFlow
         // the same duration. Here the pipes are the hoses (elements are short and count as instant): an element is reached
         // when it is an active source or when a hose leading into it is full. Joints, customers and leaks follow the front.
 
+        // The view runs on what is really connected on screen: a hose being dragged, or still on its way to the port, is open
+        // (the original links the two ends only when the connection tween completes).
+        BoardState _viewState;
+        FlowResult _viewFlow;
+
+        void UpdateViewFlow()
+        {
+            _viewState = Engine.State; _viewFlow = Engine.Flow;
+            BoardState open = null;
+            for (int h = 0; h < hoses.Count; h++)
+            {
+                if (Engine.State.eyeElement[h] < 0 || (hoses[h].landed && !hoses[h].dragging)) continue;
+                open ??= Engine.State.Clone();
+                open.eyeElement[h] = -1; open.eyePort[h] = -1;
+            }
+            if (open == null) return;
+            _viewState = open; _viewFlow = LiquidFlow.Evaluate(Engine.Board, open);
+        }
+
+        /// <summary>A hose is plugged in the engine but its plug has not touched the port yet.</summary>
+        public bool PlugInFlight
+        {
+            get
+            {
+                if (Engine == null) return false;
+                for (int h = 0; h < hoses.Count; h++) if (Engine.State.eyeElement[h] >= 0 && !hoses[h].landed) return true;
+                return false;
+            }
+        }
+
         bool[] _eReached = new bool[0], _eShown = new bool[0], _hReached = new bool[0];
         readonly Queue<(int e, float budget)> _flowQ = new Queue<(int, float)>();
 
@@ -1300,7 +1426,9 @@ namespace WaterFlow
             get
             {
                 if (Engine == null) return true;
-                var flow = Engine.Flow;
+                if (PlugInFlight) return false;
+                foreach (var el in elems) if (el.fill > 0f && el.fill < 1f) return false;
+                var flow = _viewFlow;
                 for (int h = 0; h < hoses.Count; h++)
                 {
                     bool wet = flow.hoseLiquid != null && h < flow.hoseLiquid.Length && flow.hoseLiquid[h] != 0;
@@ -1309,22 +1437,53 @@ namespace WaterFlow
                 }
                 for (int e = 0; e < elems.Count && e < _eReached.Length; e++)
                     if (flow.elementLiquid != null && flow.elementLiquid[e] != 0 && !_eReached[e]
-                        && Engine.Board.SourceActive(e, Engine.State)) return false;
+                        && Engine.Board.SourceActive(e, _viewState)) return false;
                 return true;
             }
+        }
+
+        /// <summary>Elements the front has entered this step; _eReached = it has run all the way through.</summary>
+        readonly HashSet<int> _wet = new HashSet<int>();
+
+        /// <summary>The front arrives at a port: it runs through the element's pipes, then on into the hoses behind it.</summary>
+        void Enter(int i, int port, float budget)
+        {
+            if (!_wet.Add(i)) return;
+            var e = elems[i];
+            if (e.inPort != port && e.fill <= 0f) e.inPort = port;
+            if (e.fill < 1f)
+            {
+                // same speed as in the hoses (their length is counted in hose units x dynamicLengthMultiplier)
+                float len = e.water.Any ? e.water.Length / (ElementScale / HoseArtScale) * 0.45f : 0f;
+                float time = Mathf.Max(0.05f, len / HoseSettings.WaterSpeed);
+                e.fill += budget / time;
+                if (e.fill < 1f) { e.fill = Mathf.Max(e.fill, 1e-3f); return; }
+                budget = (e.fill - 1f) * time;
+                e.fill = 1f;
+            }
+            _eReached[i] = true;
+            _flowQ.Enqueue((i, budget));
+        }
+
+        void ShowWater(Elem e, FlowResult flow)
+        {
+            int m = e.d.id < flow.elementLiquid.Length ? flow.elementLiquid[e.d.id] : 0;
+            if (e.fill <= 0f || m == 0) { e.water.Hide(); return; }
+            Vector2 inlet = e.inPort >= 0 ? (Vector2)MouthCenter(e, e.inPort) : (Vector2)e.go.transform.position;
+            e.water.Show(Liquid(ElementIds.LiquidOfBit(m & -m)), inlet, e.fill);
         }
 
         void StepFlow(float dt)
         {
             if (Engine == null) return;
-            var st = Engine.State; var flow = Engine.Flow; var b = Engine.Board;
+            var st = _viewState; var flow = _viewFlow; var b = Engine.Board;
             int n = elems.Count, H = hoses.Count;
             if (_eReached.Length != n) { _eReached = new bool[n]; _eShown = new bool[n]; for (int i = 0; i < n; i++) _eShown[i] = true; }
             if (_hReached.Length != H) _hReached = new bool[H];
             System.Array.Clear(_eReached, 0, n); System.Array.Clear(_hReached, 0, H);
-            _flowQ.Clear();
+            _flowQ.Clear(); _wet.Clear();
             for (int e = 0; e < n; e++)
-                if (b.SourceActive(e, st) && flow.elementLiquid[e] != 0) { _eReached[e] = true; _flowQ.Enqueue((e, dt)); }
+                if (b.SourceActive(e, st) && flow.elementLiquid[e] != 0) { _eReached[e] = true; _wet.Add(e); elems[e].fill = 1f; elems[e].inPort = -1; _flowQ.Enqueue((e, dt)); }
             var fx = VfxAudio.Instance;
             while (_flowQ.Count > 0)
             {
@@ -1336,7 +1495,7 @@ namespace WaterFlow
                     int a = hv.d.anchorElement, eye = st.eyeElement[h];
                     if (a != e && eye != e) continue;
                     bool fromAnchor = a == e;
-                    int other = fromAnchor ? eye : a;
+                    int other = fromAnchor ? eye : a, port = fromAnchor ? st.eyePort[h] : hv.d.anchorPort;
                     _hReached[h] = true;
                     string lid = ElementIds.LiquidOfBit(flow.hoseLiquid[h] & -flow.hoseLiquid[h]);
                     LiquidColors(lid, out hv.core, out hv.border);
@@ -1351,11 +1510,12 @@ namespace WaterFlow
                         float rest = (hv.fill - 1f) * FlowDuration(hv);
                         hv.fill = 1f;
                         if (fx && dt < 1f) fx.PlayPipeFilled();   // RECOVERED tube_full_up_01..05 per filled pipe
-                        if (other >= 0 && !_eReached[other]) { _eReached[other] = true; _flowQ.Enqueue((other, rest)); }
+                        if (other >= 0) Enter(other, port, rest);
                     }
-                    else if (other >= 0 && !_eReached[other]) { _eReached[other] = true; _flowQ.Enqueue((other, budget)); }
+                    else if (other >= 0) Enter(other, port, budget);
                 }
             }
+            for (int e = 0; e < n; e++) if (!_wet.Contains(e)) { elems[e].fill = 0f; elems[e].inPort = -1; }
             bool anyFlow = false;
             for (int h = 0; h < H; h++)
             {
@@ -1379,6 +1539,7 @@ namespace WaterFlow
             {
                 var e = elems[i]; var d = e.d; var v = e.view;
                 bool reached = _eReached[i];
+                ShowWater(e, flow);
                 if (ElementKinds.IsCustomer(d.kind))
                 {
                     bool fed = reached && flow.fedCustomers.Contains(d.id);
@@ -1389,7 +1550,7 @@ namespace WaterFlow
                 }
                 else if (d.kind == ElementKinds.Joint && v)
                 {
-                    int m = reached && flow.elementLiquid != null && d.id < flow.elementLiquid.Length ? flow.elementLiquid[d.id] : 0;
+                    int m = (reached || (e.water.Any && e.fill > 0f)) && flow.elementLiquid != null && d.id < flow.elementLiquid.Length ? flow.elementLiquid[d.id] : 0;
                     if (m != 0)
                     {
                         var liq = Liquid(ElementIds.LiquidOfBit(m & -m));
@@ -1420,23 +1581,18 @@ namespace WaterFlow
 
         public int HappyCount { get; private set; }
 
-        /// <summary>A port with a hose on it shows the hose's own clamp (anchor) or plug (plugged) instead of the o_1 mouth
-        /// cap, so the two never draw on top of each other.</summary>
-        void UpdateMouths(BoardState st)
+        /// <summary>The fixed end of a hose has its own clamp, so the pipe cap under it is hidden. A plugged port keeps its cap:
+        /// the hose plug sits in front of it.</summary>
+        void UpdateMouths()
         {
             foreach (var e in elems)
                 for (int p = 0; p < e.mouth.Length; p++)
                 {
                     var m = e.mouth[p]; if (!m) continue;
                     var sr = m.GetComponent<SpriteRenderer>(); if (!sr) continue;
-                    bool covered = false;
-                    for (int h = 0; h < hoses.Count && !covered; h++)
-                    {
-                        var hd = hoses[h].d;
-                        if (hd.anchorElement == e.d.id && hd.anchorPort == p) covered = true;
-                        else if (st.eyeElement[h] == e.d.id && st.eyePort[h] == p && !hoses[h].dragging) covered = true;
-                    }
-                    sr.enabled = !covered;
+                    bool anchor = false;
+                    foreach (var h in hoses) if (h.d.anchorElement == e.d.id && h.d.anchorPort == p) { anchor = true; break; }
+                    sr.enabled = !anchor;
                 }
         }
 
@@ -1509,7 +1665,7 @@ namespace WaterFlow
         void Update()
         {
             if (_repickWhenSettled && RotationsSettled()) { _repickWhenSettled = false; RepickRests(true); }
-            if (Engine != null) StepFlow(Time.deltaTime);
+            if (Engine != null && _viewState != null) StepFlow(Time.deltaTime);
             foreach (var hv in hoses)
             {
                 if (!hv.rope) continue;
@@ -1568,13 +1724,14 @@ namespace WaterFlow
         public void BeginDrag(int h)
         {
             var hv = hoses[h];
-            hv.dragging = true;
+            hv.dragging = true; hv.landed = false;
             hv.plugE = -2; hv.plugP = -2;   // unknown: the next Refresh re-snaps / returns
             hv.rope.dragging = true;
             hv.hasGoal = false; hv.nearE = -1; hv.nearP = -1;
             hv.rope.SetSorting2D("Default", 90, 89);
             foreach (var r in hv.rope.GetComponentsInChildren<SpriteRenderer>(true)) r.sortingOrder = 91;
             ShowHighlights(h);
+            UpdateViewFlow();   // grabbing a plugged hose opens both ends at once
         }
 
         /// <summary>
@@ -1609,8 +1766,8 @@ namespace WaterFlow
             }
         }
 
-        // ---- connector blink (HoseConnector.FixedUpdate): the nearest free valid port within reach pulses with the
-        // star sparkle, and the dragged plug pulses while it has one
+        // ---- connector blink (HoseConnector.FixedUpdate): the port the hose would connect to if released now
+        // pulses with the star sparkle, and the dragged plug pulses with it
         ConnectorBlink MouthBlink(int e, int p)
         {
             if (e < 0 || e >= elems.Count || p < 0 || p >= elems[e].mouth.Length || !elems[e].mouth[p]) return null;
@@ -1629,16 +1786,7 @@ namespace WaterFlow
         {
             var hv = hoses[h];
             if (Engine == null) return;
-            Vector3 eye = EyeWorld(h), a = AnchorWorld(h);
-            float reach = (hv.d.reach + 0.15f) * K, bd = float.MaxValue;
-            int be = -1, bp = -1;
-            foreach (var t in Engine.GetPlugTargets(h))
-            {
-                Vector3 c = PlugPoint(t.element, t.port);
-                if (((Vector2)(c - a)).magnitude > reach) continue;
-                float d = ((Vector2)(c - eye)).magnitude;
-                if (d < bd) { bd = d; be = t.element; bp = t.port; }
-            }
+            FindSnap(h, out int be, out int bp);
             if (be != hv.nearE || bp != hv.nearP)
             {
                 var ob = MouthBlink(hv.nearE, hv.nearP); if (ob) ob.StopBlink();
@@ -1656,30 +1804,31 @@ namespace WaterFlow
             var own = PlugBlink(hv); if (own) own.StopBlink();
         }
 
-        /// <summary>Snap target for the dragged eye: nearest valid port whose plug point is within radius of eye or finger.</summary>
-        public bool FindSnap(int h, Vector3 finger, float radius, out int e, out int p)
+        /// <summary>
+        /// Port the dragged plug connects to when released: a valid one whose connected plug position is within
+        /// HoseSettings.SnapDistance of the plug itself (the finger, which is below the plug, does not count). Of several, the
+        /// one whose mouth is nearest: two mouths facing each other across one cell share almost the same plug position.
+        /// </summary>
+        public bool FindSnap(int h, out int e, out int p)
         {
             e = -1; p = -1;
             if (Engine == null) return false;
+            var hv = hoses[h];
             Vector3 eye = EyeWorld(h);
-            // the lifted target the plug is heading for counts like the plug itself (the end may still be catching up)
-            Vector3 goal = hoses[h].hasGoal ? hoses[h].dragGoal : eye;
-            float bd = radius;
-            foreach (var t in Engine.GetPlugTargets(h))
-            {
-                Vector3 c = PlugPoint(t.element, t.port);
-                float d = Mathf.Min(Mathf.Min(((Vector2)(c - eye)).magnitude, ((Vector2)(c - finger)).magnitude), ((Vector2)(c - goal)).magnitude);
-                if (d <= bd) { bd = d; e = t.element; p = t.port; }
-            }
-            // its current port (engine lists only free ports)
-            int ce = Engine.State.eyeElement[h], cp = Engine.State.eyePort[h];
-            if (ce >= 0)
-            {
-                Vector3 c = PlugPoint(ce, cp);
-                float d = Mathf.Min(Mathf.Min(((Vector2)(c - eye)).magnitude, ((Vector2)(c - finger)).magnitude), ((Vector2)(c - goal)).magnitude);
-                if (d <= bd) { e = ce; p = cp; }
-            }
+            Vector3 goal = hv.hasGoal ? hv.dragGoal : eye;   // the plug may still be catching up with a quick release
+            float reach = HoseSettings.SnapDistance * hv.rope.feelScale, bd = float.MaxValue;
+            foreach (var t in Engine.GetPlugTargets(h)) Try(t.element, t.port, ref e, ref p);
+            // its current port (the engine lists only free ports)
+            if (Engine.State.eyeElement[h] >= 0) Try(Engine.State.eyeElement[h], Engine.State.eyePort[h], ref e, ref p);
             return e >= 0;
+
+            void Try(int te, int tp, ref int be, ref int bp)
+            {
+                Vector2 c = PlugPoint(h, te, tp);
+                if (Mathf.Min((c - (Vector2)eye).magnitude, (c - (Vector2)goal).magnitude) > reach) return;
+                float d = (MouthCenter(elems[te], tp) - (hv.hasGoal ? goal : eye)).sqrMagnitude;
+                if (d < bd) { bd = d; be = te; bp = tp; }
+            }
         }
 
         public void EndDrag(int h)

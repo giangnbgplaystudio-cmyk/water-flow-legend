@@ -3,27 +3,33 @@
 Mở: menu **Water Flow > Level Editor** hoặc **Ctrl+Alt+L**.
 Mỗi màn là một file `Assets/Resources/Levels/Level_{số}.txt` (màn 1–30).
 
-## Sửa một màn
+## Cửa sổ có hai phần
 
-1. Chọn màn ở thanh trên (◀ ▶ hoặc danh sách).
-2. Chọn câu đố ở hàng nút bên dưới. Dấu trước tên: ✓ chơi được, ▲ có cảnh báo, ✕ chưa chơi được, … đang kiểm tra.
-3. Sửa trên bàn, xem mục **Kiểm tra** bên phải.
-4. Bấm **Lưu**, hoặc **▶ CHƠI THỬ TỪ CÂU NÀY** (tự lưu trước). Chơi thử không đổi tiến trình người chơi; thắng màn thì tự thoát Play.
+1. **Chọn level**: bấm level, rồi bấm câu đố bên dưới. Câu đố hiện ra trong tab **Scene**. Dấu trước tên câu: ✓ chơi được, ▲ có cảnh báo, ✕ chưa chơi được, … đang kiểm tra.
+2. **Khay mảnh**: ống, vòi mềm, bình dung dịch, khách. Bấm một mảnh là nó hiện ra trong tab Scene.
 
-## Thao tác trên bàn
+Dòng dưới cùng cho biết câu đang mở giải được mấy bước, hoặc sai chỗ nào.
+
+Sửa xong bấm **Lưu**, hoặc **▶ Chơi thử** để xem trong game (tự lưu trước). Chơi thử không đổi tiến trình người chơi; thắng màn thì tự thoát Play.
+
+## Thao tác trong tab Scene
 
 | Muốn | Làm |
 |---|---|
-| Đặt mảnh | Chọn mảnh ở cột trái, bấm ô trống |
-| Dời / đổi chỗ | Kéo mảnh sang ô khác; thả lên mảnh khác để đổi chỗ |
-| Xoay góc lúc vào tầng | Chuột phải, hoặc chọn rồi bấm R |
-| Nối ống mềm | Kéo từ miệng này sang miệng kia |
-| Xoá | Chọn rồi bấm Delete |
-| Hoàn tác | Ctrl+Z / Ctrl+Y |
+| Dời mảnh | Chọn rồi kéo như object thường (phím W) |
+| Xoay góc lúc vào tầng | Phím E rồi xoay (tự nắn về 90°), hoặc nút **Xoay 90°** |
+| Nhân bản / xoá / hoàn tác | Ctrl+D / Delete / Ctrl+Z |
+| Nối vòi mềm | Kéo từ chấm này sang chấm kia, hoặc bấm **Vòi mềm** rồi kéo hai đầu vào miệng ống |
+| Đổi chỗ cắm của vòi | Kéo chấm ở đầu vòi sang miệng khác |
+| Đổi loại ống, chất, van, khách | Chọn mảnh, sửa ở **Inspector** |
 
-- Ống nét chấm = ống chưa cắm, chấm tới chỗ dự kiến cắm. Chọn ống để chỉnh **Tầm kéo** hoặc cho **cắm sẵn** (kể cả cắm nhầm để làm bẫy).
-- Bấm nút **Màn** (hoặc chỗ trống) để sửa bồn nước, bình góc, khách khung trên, chữ hướng dẫn, thời gian và mốc sao.
-- Thanh **Xem lời giải** chạy từng bước lời giải của bộ giải.
+- Chấm trắng = miệng ống trống, chấm xanh = đã nối, chấm cam = đầu vòi chưa gắn.
+- **Hút vào tâm ô**: bật thì mảnh thả gần tâm ô sẽ vào đúng tâm; tắt để đặt tự do.
+- Khách khung trên tự xếp đều, kéo ngang để đổi thứ tự.
+- Vòi xanh mờ = lúc vào tầng còn rời, người chơi phải cắm. Vòi tím = cắm sẵn. Muốn làm bẫy: bật **Cắm sẵn** rồi cắm vào miệng sai.
+- Chỉ vòi đã gắn ít nhất một đầu vào ống hoặc bình mới được lưu.
+- Muốn quay lại scene đang làm: bấm **Scenes** ở góc trên tab Scene. Phần đã sửa vẫn còn trong cửa sổ.
+- Tên, thời gian, mốc sao, chữ hướng dẫn: mở **Thông tin level** dưới danh sách level.
 
 ## Cần biết
 

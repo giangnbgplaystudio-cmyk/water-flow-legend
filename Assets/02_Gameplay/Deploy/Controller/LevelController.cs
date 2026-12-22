@@ -226,6 +226,7 @@ namespace WaterFlow
         IEnumerator OopsRoutine(ActionResult r)
         {
             Phase = GamePhase.Oops;
+            while (board.PlugInFlight) yield return null;   // the plug touches the port first
             Timer.OnOops();
             if (hud) { hud.ShowOops(OopsText(r.oopsReason), LevelRules.OopsAnimSec); hud.PulseTime(); }
             board.PlayOops(r.oopsElement, LevelRules.OopsAnimSec, oopsFxPrefab);

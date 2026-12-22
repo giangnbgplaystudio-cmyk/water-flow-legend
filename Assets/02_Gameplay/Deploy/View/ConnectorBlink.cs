@@ -20,7 +20,12 @@ namespace WaterFlow
     /// </summary>
     public class ConnectorBlink : MonoBehaviour
     {
-        const float HalfPulse = 0.5f, PeakTint = 2f, PeakScale = 1.2f;
+        const float HalfPulse = 0.5f, PeakScale = 1.2f;
+        // the original doubles the colour of a saturated green cap; our caps are pastel and would burn out to plain white
+        const float PopScale = 1.2f, PopDuration = 0.22f;
+        const float PeakTint = 1.2f;
+        /// <summary>The cap art is drawn at 2.76 x the hose scale; effects are authored at hose scale 1.</summary>
+        const float ArtScale = 2.76f;
         static readonly Vector3 StarOffset = new Vector3(-1f, 0f, -5f);
         static readonly int TintId = Shader.PropertyToID("_FalloffPower");
 
@@ -51,6 +56,10 @@ namespace WaterFlow
             _baseScale = transform.localScale;
         }
 
+        /// <summary>Rest size / current size of a cap (1 unless it is pulsing).</summary>
+        public static float RestRatio(Renderer r) =>
+            r.TryGetComponent<ConnectorBlink>(out var b) && Mathf.Abs(r.transform.localScale.x) > 1e-5f ? b._baseScale.x / r.transform.localScale.x : 1f;
+
         void SetTint(float p)
         {
             if (!_r) return;
@@ -64,7 +73,9 @@ namespace WaterFlow
             if (!_star && starPrefab)
             {
                 _star = Instantiate(starPrefab, transform);
-                _star.transform.position += StarOffset;
+                _star.transform.localScale = Vector3.one / ArtScale;
+                _star.transform.position += StarOffset * (Mathf.Abs(transform.lossyScale.x) / ArtScale);
+                VfxAudio.FollowScale(_star);
             }
             var ps = _star ? _star.GetComponentInChildren<ParticleSystem>() : null;
             if (ps) ps.Play();
@@ -95,6 +106,19 @@ namespace WaterFlow
             // with the stop.
             var ps = _star ? _star.GetComponentInChildren<ParticleSystem>() : null;
             if (ps) ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        }
+
+        /// <summary>The two caps meet: the pulse ends at once in a short squash and flash.</summary>
+        public void Pop()
+        {
+            StopBlink();
+            if (_seq != null && _seq.IsActive()) _seq.Kill();
+            transform.localScale = _baseScale * PopScale;
+            var s = DOTween.Sequence();
+            s.Append(transform.DOScale(_baseScale, PopDuration).SetEase(Ease.OutBack, 3f));
+            s.Join(DOVirtual.Float(PeakTint, 1f, PopDuration, SetTint));
+            s.SetLink(gameObject);
+            _seq = s;
         }
 
         void OnDisable()
