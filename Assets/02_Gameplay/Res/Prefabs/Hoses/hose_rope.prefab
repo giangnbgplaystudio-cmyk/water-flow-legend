@@ -268,7 +268,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3f1e1f60fa122724789f1c8c2809bb31, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterFlow.CorrugatedHose
-  maxDragDistance: 6
   minOffsetFromStart: 1.2
   isLengthDynamic: 1
   dynamicLengthMultiplier: 0.45
@@ -277,12 +276,9 @@ MonoBehaviour:
   firstDirection: {fileID: 8059220569205577014}
   lastPoint: {fileID: 8815964913150631865}
   lastDirection: {fileID: 6459106215057794839}
-  nodesCount: 8
   largeRadius: 0.65
   smallRadius: 0.45
-  splinePrecission: 20
   returnTime: 0.6
-  realToAverageLerpCoeff: 1
   inertiaCoeff: 0.9
   movableConnector: {fileID: 2550998164427623732}
   startConnectorMesh: {fileID: 5958969676728394020}
@@ -297,7 +293,6 @@ MonoBehaviour:
   startAnchor2D: {fileID: 236554357354241458}
   shadowSortingLayerName2D: Default
   shadowSortingOrder2D: -1
-  boundAngle: 0
 --- !u!1 &3502256650902834591
 GameObject:
   m_ObjectHideFlags: 0

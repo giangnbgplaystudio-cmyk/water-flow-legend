@@ -6,33 +6,30 @@ namespace WaterFlow
     /// <summary>
     /// Port of LogThrower.Pipes.CorrugatedHose + ElasticRopeController (serialized values RECOVERED).
     /// Rendering: a flat camera-facing ribbon along the spline (WaterFlow/Hose2D, TubeShader's ring layout), see Setup2D.
-    /// Spline (RECOVERED pipeline, ElasticRopeController.Update @0x1054E7C): 8 rope nodes -> Uniform (equal arc length)
-    /// -> LerpLines(realToAverageLerpCoeff) -> one degree-(n-1) Bernstein curve sampled at SplinePrecission points.
-    /// Node placement: ends + direction nodes RECOVERED (ArrangeNodesBySpline @0x10537CC), middle node targets ESTIMATED.
+    /// Spline: rope nodes along HosePath (bends no tighter than the art can take), the body trailing like the original's
+    /// ElasticRopeNode -> Uniform (equal arc length) -> cubic B-spline. The original's own node placement folds on our board,
+    /// where hoses turn round within a cell.
     ///
     /// Hose feel (HoseTweener / HoseMovementHandler port; the numbers are in HoseSettings, how they are used is ESTIMATED):
     ///  - SnapTo: hover + plunge sequence of CreateConnectionTween (RECOVERED, see SnapTo).
     ///  - ReturnToRest: free end tweens back over HoseMovementHandler.returnTime (CreateReturnSequence).
     ///  - Free (not dragged, not connected): the end swings about the fixed start like a pendulum, see StepSway.
     /// The swing is an additive offset on lastPoint, removed again at the next LateUpdate, so the base position owned
-    /// by SetFree / SnapTo / ReturnToRest is never drifted.
+    /// by DragTowards / SnapTo / ReturnToRest is never drifted.
     /// </summary>
     public class CorrugatedHose : MonoBehaviour
     {
         [Header("CorrugatedHose (RECOVERED)")]
-        public float maxDragDistance = 6f, minOffsetFromStart = 1.2f;
+        public float minOffsetFromStart = 1.2f;
         public bool isLengthDynamic = true;
         public float dynamicLengthMultiplier = 0.45f;
         [Header("ElasticRopeController (RECOVERED)")]
         public int meshSegmentsCount = 210;
         public Transform firstPoint, firstDirection, lastPoint, lastDirection;
-        public int nodesCount = 8;
         public float largeRadius = 0.7f, smallRadius = 0.5f;
-        public int splinePrecission = 30;
         [Header("HoseMovementHandler (RECOVERED)")]
         public float returnTime = 0.6f;   // RECOVERED: serialized returnTime on every hose in P_1..P_3
         [Header("ElasticRopeController rope (RECOVERED per hose)")]
-        public float realToAverageLerpCoeff = 0.7f;   // 0.7 main hose, 1.0 small hoses
         public float inertiaCoeff = 0.9f;
         [Header("Runtime")]
         public Transform movableConnector;   // Connector_Hose_Movable
@@ -72,10 +69,6 @@ namespace WaterFlow
         //   h = HoseData.connectorDefaultHeight 0.35 (shouldUseCustomHeight false everywhere), offsetBeforeConnect 2.5,
         //   d = |movable - Finish| = FollowingNode.MaxDistance 0.3 after a drag
         const float ConnectorDefaultHeight = 0.35f, FollowMaxDistance = 0.3f;
-        // RECOVERED HoseMovementHandler.boundAngle (serialized, 0 on every hose of P_1..P_3): the plug is dragged only in the
-        // half plane in front of the fixed end
-        public float boundAngle = 0f;
-
         // ---- set by the board view
         /// <summary>Multiplies the world-space feel offsets (snap hover / plunge, trail): scale of this hose on the board.</summary>
         [System.NonSerialized] public float feelScale = 1f;
@@ -84,15 +77,11 @@ namespace WaterFlow
         [System.NonSerialized] public float liquidFill;
         [System.NonSerialized] public bool liquidReverse;
         [System.NonSerialized] public Color liquidCore, liquidBorder;
-        // ESTIMATED: the tip (following the trailing node) may not face more than this away from the start->tip chord,
-        // otherwise the tube folds back into its own cap when the drag reverses
-        const float MaxTipFacingFromChord = 90f;
-        // RECOVERED: ArrangeNodesBySpline @0x10537CC: off = clamp(0.25 |First - Last|, 0.001, 1.2); first handle turned
-        // 0.5 of the way, last handle 0.3 of the way towards the chord; cubic handles 0.5 / 0.25 x chord length
-        const float NodeOffsetK = 0.25f, NodeOffsetMin = 0.001f, NodeOffsetMax = 1.2f;
-        // Ours: how much further the handle of an end pointing away from the other end reaches out (0 = as the original)
-        const float TurnBackReach = 1f;
-        const float FirstHandleTurn = 0.5f, LastHandleTurn = 0.3f, CubicK1 = 0.5f, CubicK2 = 0.25f;
+        // the tip follows the trailing node, but only this far (degrees) off the way one round bend from the fixed end would
+        // arrive: near the fixed end little, further out more
+        const float TipOffArc = 15f, TipOffArcFar = 60f;
+        // rope nodes, and samples of the drawn curve (the shader takes 40 at most)
+        const int Nodes = 14, Steps = 40;
         // RECOVERED ElasticRopeNode.ApplyPrecalculations @0x10544D4: v = inertia + 0.15 (target - pos); pos += v;
         // inertia = v * InertiaCoeff. Runs from ElasticRopeController.FixedUpdate. RECOVERED step: the original never sets
         // Time.fixedDeltaTime (no caller of set_fixedDeltaTime in libil2cpp.so) and its TimeManager.asset Fixed Timestep is
@@ -161,12 +150,13 @@ namespace WaterFlow
         float _halfWidth2D, _shadowRange2D;
         static readonly int Hose2DShadowId = Shader.PropertyToID("_Hose2DShadow");
         // rope state
-        Vector3[] _nodes, _target, _inertia, _ord, _line;
-        Vector3[] _prevNodes, _draw;   // nodes before the last rope step, and the interpolated nodes that are drawn
-        readonly Vector3[] _cubic = new Vector3[16];
-        bool _nodesInit;
+        Vector3[] _place, _ord;                // nodes on the path, and evenly spaced as drawn
+        Vector3 _mid, _prevMid, _inertia;      // the middle of the hose trails its place on the path; one rope step ago; its speed
+        HosePath _path; float _newWay;   // the way the hose runs now; 1 -> 0 after it changed
+        float _side;                     // side (sign of the angle) the plug is held on while the finger is behind the fixed end
+        bool _midValid;
         float _ropeClock;
-        float[,] _bern; int _bernN, _bernPrec;
+        static float[,] s_curve;   // weight of node k at sample j
         Vector3 _applied;           // swing offset in lastPoint.localPosition since the last LateUpdate (parent space: the joint may turn)
         float _appliedTurn;         // and the plug's turn with it (degrees)
 
@@ -505,50 +495,41 @@ namespace WaterFlow
         /// <summary>The seen pose, swing included, becomes the pose.</summary>
         void ForgetOffset() { _applied = Vector3.zero; _appliedTurn = 0f; }
 
-        public void SetFree(Vector3 worldPos)
+        /// <summary>
+        /// Moves the dragged plug the share k of the way to a world position. It stays in front of the fixed end (RECOVERED
+        /// HoseMovementHandler.boundAngle 0) and swings round it: angle and distance move separately, so a finger behind the
+        /// fixed end holds the plug still beside it. Beside the fixed end it keeps further out, the hose has to turn round there.
+        /// </summary>
+        public void DragTowards(Vector3 worldPos, float k)
         {
-            // SetFree writes an absolute position, so the old offset is simply forgotten (not subtracted)
+            // an absolute position: the swing offset is simply forgotten (not subtracted)
             ForgetOffset();
             Kill(ref _snapTween); _snapping = false;
             Kill(ref _returnTween); _returning = false;
             _connected = false;
-            Vector3 root = transform.position;
-            var d = BoundPosition(worldPos - root);
-            Vector3 p = root + d; p.z = lastPoint.position.z;
+            Vector3 root = firstPoint.position, wallOut = WallOut();
+            Vector2 to = worldPos - root, now = lastPoint.position - root;
+            float a = Vector2.SignedAngle(wallOut, to), at = Vector2.SignedAngle(wallOut, now), far = to.magnitude;
+            if (Mathf.Abs(a) <= 90f || _side == 0f) _side = Mathf.Sign(Mathf.Abs(a) > 90f ? at : a);
+            if (Mathf.Abs(a) > 90f)
+            {
+                if (Mathf.Abs(a) < 150f) _side = Mathf.Sign(a);   // straight behind: it stays on the side it is
+                far *= Mathf.Abs(Mathf.Sin(a * Mathf.Deg2Rad));
+                a = 90f * _side;
+            }
+            float turn = Mathf.Min(Mathf.Abs(a - at) * k, MaxSwing * Time.deltaTime);
+            a = Mathf.MoveTowards(at, a, turn);
+            float min = minOffsetFromStart * Mathf.Lerp(1f, BesideOffset, Mathf.SmoothStep(0f, 1f, Mathf.Abs(a) / 90f));
+            float r = Mathf.Max(min, Mathf.Lerp(now.magnitude, far, k));
+            Vector3 p = root + Quaternion.Euler(0f, 0f, a) * wallOut * r; p.z = lastPoint.position.z;
             lastPoint.position = p;
             ShowMovableCoupler();
         }
 
-        /// <summary>
-        /// RECOVERED HoseMovementHandler.BoundPosition @0x10DE560 (v relative to hoseStartRootPosition, z dropped):
-        /// e1/e2 = Euler(0,0,+-boundAngle) * -hoseRightVector; if v is behind both (dot &lt; 0) it is projected onto the
-        /// edge it is closest to; if |v| &lt; min it is pushed out along -hoseRightVector by sqrt(min^2 - |v|^2); finally
-        /// ClampMagnitude(v, min, max). min = minOffsetFromStart (minMaxDragDistance.x). max: ESTIMATED (rest reach +
-        /// maxDragDistance; the original's MaxDragDistance setter for dynamic length is not decoded).
-        /// </summary>
-        Vector3 BoundPosition(Vector3 v)
-        {
-            v.z = 0f;
-            Vector3 wallOut = WallOut();   // the joint may have turned since the last drag
-            Vector3 e1 = Quaternion.Euler(0f, 0f, boundAngle) * wallOut;
-            Vector3 e2 = Quaternion.Euler(0f, 0f, -boundAngle) * wallOut;
-            float d1 = Vector3.Dot(e1, v), d2 = Vector3.Dot(e2, v);
-            // beside / behind the outlet the hose has to turn round: keep the plug further out there
-            float turn = v.sqrMagnitude > 1e-6f ? Vector2.Angle(wallOut, v) : 0f;
-            float min = minOffsetFromStart * Mathf.Lerp(1f, 2f, Mathf.InverseLerp(40f, 130f, turn)), max = Mathf.Max(min, maxDragDistance);   // RECOVERED: outer radius = maxDragDistance around the root
-            if (d1 < 0f && d2 < 0f)   // behind the fixed end: project onto the 180° boundary line
-            {
-                Vector3 n = Vector3.Cross(d1 > d2 ? e1 : e2, Vector3.back);
-                float nn = n.sqrMagnitude;
-                v = nn < Mathf.Epsilon ? Vector3.zero : n * (Vector3.Dot(n, v) / nn);
-                float pm = v.magnitude;   // push forward to the min radius only after a projection (as in the original)
-                if (pm < min) v += wallOut * Mathf.Sqrt(min * min - pm * pm);
-            }
-            float m = v.magnitude;   // Utils.Vector3Util.ClampMagnitude(v, min, max) @0x108A558
-            if (m > max) v *= max / m;
-            else if (m < min) v = m > 1e-6f ? v * (min / m) : wallOut * min;
-            return v;
-        }
+        /// <summary>The plug beside the fixed end keeps this much more distance than one straight in front.</summary>
+        const float BesideOffset = 1.7f;
+        /// <summary>Fastest the plug swings round the fixed end (degrees a second).</summary>
+        const float MaxSwing = 540f;
 
         /// <summary>-hoseRightVector from the fixed start (CorrugatedHose.Awake, see there).</summary>
         Vector3 WallOut()
@@ -741,7 +722,7 @@ namespace WaterFlow
 
         void LateUpdate()
         {
-            // take last frame's additive offset back out (SetFree already discarded it if it ran this frame)
+            // take last frame's additive offset back out (DragTowards already discarded it if it ran this frame)
             ClearOffset();
             Transform par = lastPoint.parent;
 
@@ -757,7 +738,7 @@ namespace WaterFlow
                 lastDirection.localPosition = Vector3.LerpUnclamped(_returnDirFrom, _restDirLocal, _returnE);
             }
             if (dragging) UpdateFollowingNode();
-            else _trailValid = false;
+            else { _trailValid = false; _side = 0f; }
 
             Vector3 offset = StepSway(!dragging && !_connected && !_snapping && !_returning, Time.deltaTime);
             _applied = par ? par.InverseTransformVector(offset) : offset;
@@ -781,45 +762,44 @@ namespace WaterFlow
             if (back.sqrMagnitude < 1e-8f) back = -lastPoint.right;
             Vector3 face = -back.normalized;
             Vector3 chord = tip - firstPoint.position; chord.z = 0f;
+            float arcAngle = 0f, max = 180f;
             if (chord.sqrMagnitude > 1e-4f)
             {
-                float a = Vector3.SignedAngle(chord, face, Vector3.forward);
-                // the shorter the hose, the straighter the plug has to point away from the fixed end, or the hose folds
-                float max = Mathf.Lerp(20f, MaxTipFacingFromChord, Mathf.InverseLerp(1f, 3f, chord.magnitude / Mathf.Max(0.01f, minOffsetFromStart)));
-                if (Mathf.Abs(a) > max)
-                    face = Quaternion.Euler(0f, 0f, Mathf.Sign(a) * max) * chord.normalized;
+                Vector3 arc = Quaternion.Euler(0f, 0f, Vector2.SignedAngle(WallOut(), chord)) * chord.normalized;
+                max = Mathf.Lerp(TipOffArc, TipOffArcFar, Mathf.InverseLerp(1f, 4f, chord.magnitude / Mathf.Max(0.01f, minOffsetFromStart)));
+                arcAngle = Mathf.Atan2(arc.y, arc.x) * Mathf.Rad2Deg;
             }
-            float ang = Mathf.Atan2(face.y, face.x) * Mathf.Rad2Deg;
-            lastPoint.rotation = Quaternion.Slerp(lastPoint.rotation, Quaternion.Euler(0f, 0f, ang), 1f - Mathf.Exp(-DragTurnRate * Time.deltaTime));
+            float Near(float angle, float limit) => arcAngle + Mathf.Clamp(Mathf.DeltaAngle(arcAngle, angle), -limit, limit);
+            float ang = Near(Mathf.Atan2(face.y, face.x) * Mathf.Rad2Deg, max);
+            face = Quaternion.Euler(0f, 0f, ang) * Vector3.right;
+            // turns there softly, but not so late that the hose has to double back
+            ang = Mathf.LerpAngle(lastPoint.eulerAngles.z, ang, 1f - Mathf.Exp(-DragTurnRate * Time.deltaTime));
+            lastPoint.rotation = Quaternion.Euler(0f, 0f, Near(ang, max + 15f));
             lastDirection.localPosition = new Vector3(-FollowMaxDistance, 0f, 0f);
             _trail = tip - face * (DragTrail * feelScale);
             _trail.z = tip.z;
         }
 
-        void EnsureRopeBuffers(int n, int prec)
+        /// <summary>Clamped uniform cubic B-spline over the nodes: starts and ends in the first / last node, along the line to the next.</summary>
+        static float[,] Curve()
         {
-            if (_nodes == null || _nodes.Length != n)
+            if (s_curve != null) return s_curve;
+            var w = new float[Nodes, Steps];
+            float Knot(int i) => Mathf.Clamp(i - 3, 0, Nodes - 3);
+            var b = new float[Nodes + 3];
+            for (int j = 0; j < Steps; j++)
             {
-                _nodes = new Vector3[n]; _target = new Vector3[n]; _inertia = new Vector3[n];
-                _ord = new Vector3[n]; _line = new Vector3[n]; _nodesInit = false;
-                _prevNodes = new Vector3[n]; _draw = new Vector3[n];
+                float u = Mathf.Min(j / (Steps - 1f), 0.99999f) * (Nodes - 3);
+                for (int i = 0; i < b.Length; i++) b[i] = u >= Knot(i) && u < Knot(i + 1) ? 1f : 0f;
+                for (int q = 1; q <= 3; q++)
+                    for (int i = 0; i < b.Length - q; i++)
+                    {
+                        float l = Knot(i + q) - Knot(i), r = Knot(i + q + 1) - Knot(i + 1);
+                        b[i] = (l > 0f ? (u - Knot(i)) / l * b[i] : 0f) + (r > 0f ? (Knot(i + q + 1) - u) / r * b[i + 1] : 0f);
+                    }
+                for (int k = 0; k < Nodes; k++) w[k, j] = b[k];
             }
-            if (_bern != null && _bernN == n && _bernPrec == prec) return;
-            // RECOVERED Bezier.PrepareMullers @0x105AC6C: m[k, j] = C(n-1, k) t^k (1-t)^(n-1-k), t = j / (prec - 1)
-            _bern = new float[n, prec]; _bernN = n; _bernPrec = prec;
-            for (int j = 0; j < prec; j++)
-            {
-                double t = j / (double)(prec - 1);
-                for (int k = 0; k < n; k++)
-                    _bern[k, j] = (float)(Binom(n - 1, k) * System.Math.Pow(t, k) * System.Math.Pow(1 - t, n - 1 - k));
-            }
-        }
-
-        static double Binom(int n, int k)
-        {
-            double r = 1;
-            for (int i = 1; i <= k; i++) r = r * (n - k + i) / i;
-            return r;
+            return s_curve = w;
         }
 
         /// <summary>RECOVERED ElasticRopeController.Uniform @0x10555D0: same count, ends kept, equal arc-length spacing.</summary>
@@ -841,54 +821,6 @@ namespace WaterFlow
             }
         }
 
-        static Vector3 Cubic(Vector3 a, Vector3 b, Vector3 c, Vector3 d, float t)
-        {
-            float u = 1f - t;
-            return u * u * u * a + 3f * u * u * t * b + 3f * u * t * t * c + t * t * t * d;
-        }
-
-        /// <summary>
-        /// RECOVERED ElasticRopeController.ArrangeNodesBySpline @0x10537CC (one fixed step). Ends = First/Last; nodes 1 and
-        /// n-2 = ends + dir * off; nodes 2 and n-3 = those + their handle turned 0.5 / 0.3 of the signed angle towards
-        /// the chord A = node[n-2] - node[1] (Euler(0,0,..) * handle); those four are written to position AND target.
-        /// Middle targets (3 .. n-4) = GetCubicSpline(P0 = node[2], P1 = node[2] + 0.5 L (node[2] - node[1]),
-        /// P2 = node[n-4].position + 0.25 L (node[n-3] - node[n-2]), P3 = node[n-3], n-4 points), L = |node[2]-node[n-3]|.
-        /// </summary>
-        static void HandleNodes(Vector3 first, Vector3 last, Vector3 dF, Vector3 dL, float z,
-            out Vector3 n1, out Vector3 n2, out Vector3 nm2, out Vector3 nm3)
-        {
-            float off = Mathf.Clamp(NodeOffsetK * Vector3.Distance(first, last), NodeOffsetMin, NodeOffsetMax);
-            // an end that points away from the other one swings out wider, or the hose folds at its mouth
-            Vector3 chord = (last - first).normalized;
-            Vector3 hF = dF * (off * (1f + TurnBackReach * Mathf.Max(0f, -Vector3.Dot(dF, chord))));
-            Vector3 hL = dL * (off * (1f + TurnBackReach * Mathf.Max(0f, Vector3.Dot(dL, chord))));
-            n1 = first + hF; nm2 = last + hL;
-            Vector3 A = nm2 - n1;
-            Vector3 h1 = Quaternion.Euler(0f, 0f, Vector3.SignedAngle(hF, A, Vector3.forward) * FirstHandleTurn) * hF;
-            Vector3 h2 = Quaternion.Euler(0f, 0f, Vector3.SignedAngle(hL, -A, Vector3.forward) * LastHandleTurn) * hL;
-            n2 = n1 + h1; nm3 = nm2 + h2;
-            n1.z = nm2.z = n2.z = nm3.z = z;
-        }
-
-        void ArrangeNodes(Vector3 first, Vector3 last, Vector3 dF, Vector3 dL, float z, int n)
-            => ArrangeNodes(_nodes, _target, _cubic, first, last, dF, dL, z, n);
-
-        static void ArrangeNodes(Vector3[] nodes, Vector3[] target, Vector3[] cubic,
-            Vector3 first, Vector3 last, Vector3 dF, Vector3 dL, float z, int n)
-        {
-            target[0] = first; target[n - 1] = last;
-            HandleNodes(first, last, dF, dL, z, out var n1, out var n2, out var nm2, out var nm3);
-            target[1] = nodes[1] = n1; target[n - 2] = nodes[n - 2] = nm2;
-            target[2] = nodes[2] = n2; target[n - 3] = nodes[n - 3] = nm3;
-            if (n < 7) return;
-            float L = Vector3.Distance(n2, nm3);
-            Vector3 p1 = n2 + CubicK1 * L * (n2 - n1);
-            Vector3 p2 = nodes[n - 4] + CubicK2 * L * (nm3 - nm2);
-            int cnt = Mathf.Min(n - 4, cubic.Length);
-            for (int j = 0; j < cnt; j++) cubic[j] = Cubic(n2, p1, p2, nm3, cnt > 1 ? j / (float)(cnt - 1) : 0f);
-            for (int i = 3; i < n - 3; i++) { var t = cubic[i - 2]; t.z = z; target[i] = t; }
-        }
-
         /// <summary>
         /// Settled spline (no sway, no inertia) this hose would draw with its free end at <paramref name="last"/> and the
         /// plug pointing along <paramref name="plugDir"/> (rest pose: lastDirection sits behind the plug, so dL = -plugDir).
@@ -897,8 +829,7 @@ namespace WaterFlow
         public void PredictSpline(Vector3 last, Vector3 plugDir, System.Collections.Generic.List<Vector3> outPts)
         {
             Vector3 dF = firstDirection.position - firstPoint.position;
-            PredictRope(firstPoint.position, last, dF, -plugDir, Mathf.Max(4, nodesCount), Mathf.Clamp(splinePrecission, 2, 40),
-                realToAverageLerpCoeff, outPts);
+            PredictRope(firstPoint.position, last, dF, plugDir, PipeWidth, outPts);
         }
 
         /// <summary>Settled spline of this hose once <see cref="SnapTo"/> onto <paramref name="target"/> has landed.</summary>
@@ -911,65 +842,60 @@ namespace WaterFlow
             PredictSpline(fin, -up, outPts);
         }
 
+        /// <summary>One pipe width in world units: feelScale is the hose art's scale, drawn at 2.76 for pipes of 0.4.</summary>
+        float PipeWidth => 2.76f * 0.4f * feelScale;
+
         /// <summary>
-        /// Settled rope between two ends (world units: NodeOffsetMax is absolute), start tangent dF (out of the fixed end),
-        /// dL = direction from the free end to its lastDirection node (behind the plug). Pure function of the rope rules,
-        /// shared with the level generator's hose clash check.
+        /// Settled rope between two ends: out of the fixed end along dirOut, into the plug along plugDir. pipe = one pipe width in
+        /// the same units; fine = every sample the game draws, else half of them. Shared with the level generator's hose clash check.
         /// </summary>
-        public static void PredictRope(Vector3 first, Vector3 last, Vector3 dF, Vector3 dL, int n, int steps, float lerpCoeff,
-            System.Collections.Generic.List<Vector3> outPts)
+        public static void PredictRope(Vector3 first, Vector3 last, Vector2 dirOut, Vector2 plugDir, float pipe,
+            System.Collections.Generic.List<Vector3> outPts, bool fine = false)
         {
             outPts.Clear();
-            n = Mathf.Max(4, n); steps = Mathf.Clamp(steps, 2, 40);
-            float z = Mathf.Max(first.z, last.z); first.z = z; last.z = z;
-            dF.z = 0f; dF = dF.sqrMagnitude > 1e-8f ? dF.normalized : Vector3.right;
-            dL.z = 0f; dL = dL.sqrMagnitude > 1e-8f ? dL.normalized : Vector3.left;
-            var nodes = new Vector3[n]; var target = new Vector3[n]; var ord = new Vector3[n]; var cubic = new Vector3[16];
-            for (int i = 0; i < n; i++) nodes[i] = Vector3.Lerp(first, last, i / (float)(n - 1));
-            for (int it = 0; it < 12; it++)
+            var path = HosePath.Find(first, last, dirOut, plugDir, pipe, default);
+            float z = Mathf.Max(first.z, last.z);
+            for (int i = 0; i < Nodes; i++) s_nodes[i] = path.Point(i / (Nodes - 1f));
+            var w = Curve();
+            int count = fine ? Steps : Steps / 2;
+            for (int i = 0; i < count; i++)
             {
-                ArrangeNodes(nodes, target, cubic, first, last, dF, dL, z, n);
-                for (int i = 0; i < n; i++) nodes[i] = target[i];
-            }
-            Uniform(nodes, ord);
-            float lc = Mathf.Clamp01(lerpCoeff);
-            for (int i = 0; i < n; i++) nodes[i] = nodes[i] + lc * (ord[i] - nodes[i]);
-            for (int j = 0; j < steps; j++)
-            {
-                double t = j / (double)(steps - 1);
+                int j = i * (Steps - 1) / (count - 1);
                 Vector3 p = Vector3.zero;
-                for (int q = 0; q < n; q++)
-                    p += (float)(Binom(n - 1, q) * System.Math.Pow(t, q) * System.Math.Pow(1 - t, n - 1 - q)) * nodes[q];
+                for (int k = 0; k < Nodes; k++) p += w[k, j] * s_nodes[k];
+                p.z = z;
                 outPts.Add(p);
             }
         }
+        static readonly Vector3[] s_nodes = new Vector3[Nodes];
 
-        /// <summary>Most a middle node may trail its place on the curve (x the distance between the two ends): beyond that a
+        /// <summary>Most the middle may trail its place on the path (x the distance between the two ends): beyond that a
         /// short hose folds over itself.</summary>
-        const float MaxNodeLag = 0.12f;
+        const float MaxLag = 0.12f;
+        /// <summary>Seconds the hose may take to swing over when it goes another way round.</summary>
+        const float NewWayTime = 0.35f;
         Vector3 _carryPos; Quaternion _carryRot; bool _carryValid;
 
         /// <summary>The body turns and moves with the fixed end (joint rotation); only the free end's own motion makes it trail.</summary>
-        void CarryNodes(int n)
+        void CarryMiddle()
         {
             Vector3 pos = firstPoint.position; Quaternion rot = firstPoint.rotation;
             Quaternion turn = rot * Quaternion.Inverse(_carryRot);
             if (_carryValid && (pos != _carryPos || Quaternion.Angle(turn, Quaternion.identity) > 0.01f))
-                for (int i = 1; i < n - 1; i++)
-                {
-                    _nodes[i] = pos + turn * (_nodes[i] - _carryPos);
-                    _prevNodes[i] = pos + turn * (_prevNodes[i] - _carryPos);
-                    _inertia[i] = turn * _inertia[i];
-                }
+            {
+                _mid = pos + turn * (_mid - _carryPos);
+                _prevMid = pos + turn * (_prevMid - _carryPos);
+                _inertia = turn * _inertia;
+            }
             _carryPos = pos; _carryRot = rot; _carryValid = true;
         }
 
         void UpdateSpline()
         {
             var meshT = _mr.transform;
-            int n = Mathf.Max(4, nodesCount);
-            int steps = Mathf.Clamp(splinePrecission, 2, 40);
-            EnsureRopeBuffers(n, steps);
+            const int n = Nodes, steps = Steps;
+            if (_ord == null) { _place = new Vector3[n]; _ord = new Vector3[n]; }
+            var curve = Curve();
             // RECOVERED (Update @0x1054F28): every node flattened to zPlane = max(FirstPoint.z, LastPoint.z)
             Vector3 first = firstPoint.position, last = lastPoint.position;
             float z = Mathf.Max(first.z, last.z);
@@ -978,51 +904,40 @@ namespace WaterFlow
             dF = dF.sqrMagnitude > 1e-8f ? dF.normalized : Vector3.right;
             Vector3 dL = lastDirection.position - lastPoint.position; dL.z = 0f;
             dL = dL.sqrMagnitude > 1e-8f ? dL.normalized : Vector3.left;
-            // RECOVERED ElasticRopeController.FixedUpdate -> UpdateSelf: ArrangeNodesBySpline + ApplyPrecalculations per
-            // node, on the original 50 Hz fixed step (replayed on a virtual clock so our frame rate does not matter).
-            if (!_nodesInit)
-            {
-                for (int i = 0; i < n; i++) _nodes[i] = Vector3.Lerp(first, last, i / (float)(n - 1));
-                for (int it = 0; it < 3; it++)
-                {
-                    ArrangeNodes(first, last, dF, dL, z, n);
-                    for (int i = 0; i < n; i++) { _nodes[i] = _target[i]; _inertia[i] = Vector3.zero; }
-                }
-                _nodesInit = true; _ropeClock = 0f;
-                System.Array.Copy(_nodes, _prevNodes, n);
-            }
-            CarryNodes(n);
-            float maxLag = MaxNodeLag * Vector3.Distance(first, last);
+            var path = HosePath.Find(first, last, dF, -dL, PipeWidth, _path);
+            if (_midValid && !path.SameWay(_path)) _newWay = 1f;   // it swings over to the other side instead of jumping
+            _path = path;
+            _newWay = Mathf.MoveTowards(_newWay, 0f, Time.deltaTime / NewWayTime);
+            for (int i = 0; i < n; i++) { Vector3 p = path.Point(i / (n - 1f)); p.z = z; _place[i] = p; }
+            // The body trails its place on the path on the original's 50 Hz fixed step (RECOVERED ElasticRopeNode /
+            // ElasticRopeController.FixedUpdate), replayed on a virtual clock so our frame rate does not matter. The original lets
+            // every node trail for itself; ours is one movement for the whole body, or a short hose bunches up into folds.
+            Vector3 place = path.Point(0.5f); place.z = z;
+            if (!_midValid) { _mid = _prevMid = place; _inertia = Vector3.zero; _midValid = true; _ropeClock = 0f; }
+            CarryMiddle();
+            float maxLag = MaxLag * Vector3.Distance(first, last) + _newWay * 4f * PipeWidth;
             _ropeClock += Mathf.Max(0f, Time.deltaTime);
             int guard = 0;
             while (_ropeClock >= RopeStep && guard++ < 8)
             {
                 _ropeClock -= RopeStep;
-                System.Array.Copy(_nodes, _prevNodes, n);
-                ArrangeNodes(first, last, dF, dL, z, n);
-                for (int i = 1; i < n - 1; i++)
-                {
-                    Vector3 v = _inertia[i] + (_target[i] - _nodes[i]) * RopeSpring;
-                    Vector3 p = _nodes[i] + v; p.z = z;
-                    Vector3 lag = p - _target[i];
-                    if (lag.sqrMagnitude > maxLag * maxLag) { p = _target[i] + lag.normalized * maxLag; v = p - _nodes[i]; }
-                    _nodes[i] = p;
-                    _inertia[i] = v * inertiaCoeff;
-                }
+                _prevMid = _mid;
+                Vector3 v = _inertia + (place - _mid) * RopeSpring;
+                Vector3 p = place + Vector3.ClampMagnitude(_mid + v - place, maxLag);
+                p.z = z;
+                _inertia = (p - _mid) * inertiaCoeff;
+                _mid = p;
             }
             if (guard >= 8) _ropeClock = 0f;
-            _nodes[0] = first; _nodes[n - 1] = last;
-            // Render interpolation (ESTIMATED): inertial nodes are drawn between the last two 50 Hz steps; the ends
-            // follow the live pose and the four handle nodes (no inertia, pure functions of the ends) are rebuilt from it,
-            // so the tip never lags the finger more than the step physics itself.
-            float alpha = Mathf.Clamp01(_ropeClock / RopeStep);
-            for (int i = 1; i < n - 1; i++) _draw[i] = Vector3.LerpUnclamped(_prevNodes[i], _nodes[i], alpha);
-            _draw[0] = first; _draw[n - 1] = last;
-            HandleNodes(first, last, dF, dL, z, out _draw[1], out _draw[2], out _draw[n - 2], out _draw[n - 3]);
-            // RECOVERED: ord = Uniform(pre); line = LerpLines(pre, ord, clamp01(realToAverageLerpCoeff))
-            Uniform(_draw, _ord);
-            float lc = Mathf.Clamp01(realToAverageLerpCoeff);
-            for (int i = 0; i < n; i++) _line[i] = _draw[i] + lc * (_ord[i] - _draw[i]);
+            // Drawn between the last two 50 Hz steps, most in the middle, not at all at both ends: they follow the live pose
+            Vector3 trail = Vector3.LerpUnclamped(_prevMid, _mid, Mathf.Clamp01(_ropeClock / RopeStep)) - place;
+            trail = Vector3.ClampMagnitude(trail, maxLag);
+            for (int i = 0; i < n; i++)
+            {
+                float free = Mathf.Sin(Mathf.PI * i / (n - 1f));
+                _place[i] += trail * (free * free);
+            }
+            Uniform(_place, _ord);   // RECOVERED
             Vector3 wobble = Vector3.zero;
             if (_flow > 0f)
             {
@@ -1036,7 +951,7 @@ namespace WaterFlow
             for (int j = 0; j < steps; j++)
             {
                 Vector3 p = Vector3.zero;
-                for (int q = 0; q < n; q++) p += _bern[q, j] * _line[q];
+                for (int q = 0; q < n; q++) p += curve[q, j] * _ord[q];
                 if (_flow > 0f) p += wobble * Mathf.Sin(Mathf.PI * Mathf.Pow(j / (float)(steps - 1), FlowSkew));
                 SplineWorld.Add(p);
                 Vector3 l = meshT.InverseTransformPoint(p);

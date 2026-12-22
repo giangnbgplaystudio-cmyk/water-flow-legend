@@ -125,6 +125,15 @@ namespace WaterFlow
         public Vector3 B2W(float bx, float by) => Origin + new Vector3(bx * K, by * K, 0f);
         static Vector2 DirVec(int dir) => new Vector2(Dir.Dx(dir), Dir.Dy(dir));
 
+        /// <summary>The device screen in board cells: as large as an n x n board fits. The floor strip is anchored to the bottom
+        /// of the screen; the inlet stubs take up whatever is left up to the customer frame.</summary>
+        public Rect ScreenInCells(int n, float aspect)
+        {
+            float bw = n + boundLeft + boundRight, bh = n + boundBottom + boundTop;
+            float height = Mathf.Max(bw / (aspect * (1f - 2f * sideMargin)), bh / (1f - topReserved - bottomReserved)), width = height * aspect;
+            return new Rect((n - boundLeft + boundRight - width) * 0.5f, -boundBottom - bottomReserved * height, width, height);
+        }
+
         void Layout(int n)
         {
             if (!cam) cam = Camera.main;
@@ -132,13 +141,9 @@ namespace WaterFlow
             float h = cam.orthographicSize * 2f, w = h * cam.aspect;
             ScreenWorldWidth = w;
             Vector3 c = cam.transform.position;
-            float availW = w * (1f - 2f * sideMargin), availH = h * (1f - topReserved - bottomReserved);
-            float bw = n + boundLeft + boundRight, bh = n + boundBottom + boundTop;
-            K = Mathf.Min(availW / bw, availH / bh);
-            // floor strip anchored to the bottom of the screen; the inlet stubs take up whatever is left up to the frame
-            float bottomW = c.y - h * 0.5f + h * bottomReserved;
-            float midBx = (-boundLeft + n + boundRight) * 0.5f;
-            Origin = new Vector3(c.x - midBx * K, bottomW + boundBottom * K, 0f);
+            var screen = ScreenInCells(n, cam.aspect);
+            K = h / screen.height;
+            Origin = new Vector3(c.x - w * 0.5f - screen.xMin * K, c.y - h * 0.5f - screen.yMin * K, 0f);
             ElementScale = PrefabBaseScale * K / PrefabWorldPerBoard;
             FrameTopW = c.y + h * 0.5f - h * frameTop;
             FrameBottomW = c.y + h * 0.5f - h * frameBottom;
@@ -685,6 +690,7 @@ namespace WaterFlow
             hv.rope = rope;
 
             float s = ElementScale / HoseArtScale;
+            rope.feelScale = s;
             Transform par = anchor.rotRoot;
             go.transform.localScale = Vector3.one * s;   // holder + board root are unscaled
 
@@ -706,9 +712,6 @@ namespace WaterFlow
             rope.lastPoint.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(rdir.y, rdir.x) * Mathf.Rad2Deg);
 
             rope.minOffsetFromStart = MinHose * PipeWorld;
-            rope.maxDragDistance = 100f;
-            rope.boundAngle = 0f;    // dragged in front of the port only; ports behind it are still in reach (FindSnap)
-            rope.feelScale = s;
             rope.sortingLayerName2D = "Default"; rope.sortingOrder2D = hv.order;
             rope.shadowSortingLayerName2D = "Default"; rope.shadowSortingOrder2D = hv.order - 1;
             foreach (var r in go.GetComponentsInChildren<Renderer>(true))
@@ -773,7 +776,7 @@ namespace WaterFlow
         }
 
         /// <summary>Tightest bend (pipe widths) the hose art takes without its inner side folding.</summary>
-        const float SmoothBend = 0.5f;
+        const float SmoothBend = 0.65f;
 
         static float MinRadius(List<Vector3> pts)
         {
@@ -1826,7 +1829,7 @@ namespace WaterFlow
                 Vector3 lp = hv.rope.lastPoint.position;
                 Vector3 t = hv.plugGoal + (lp - eye); t.z = lp.z;
                 if (((Vector2)(t - lp)).sqrMagnitude < Mathf.Epsilon) continue;
-                hv.rope.SetFree(lp + (t - lp) * k);
+                hv.rope.DragTowards(t, k);
             }
         }
 

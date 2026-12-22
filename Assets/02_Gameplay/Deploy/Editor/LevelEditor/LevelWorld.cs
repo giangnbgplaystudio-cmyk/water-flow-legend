@@ -3,23 +3,25 @@ using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 namespace WaterFlow.EditorTools
 {
     /// <summary>
-    /// "Phòng" riêng của Level Editor trong tab Scene (như Prefab Mode): chỉ có các mảnh của câu đố đang mở, không đụng tới
-    /// scene đang làm. Dời / xoay / nhân bản / xoá / undo là đồ có sẵn của Unity; ở đây chỉ thêm lưới, chấm miệng ống và
-    /// việc kéo đầu vòi.
+    /// Câu đố đang mở, dựng thẳng ra world của scene hiện tại (góc dưới trái lưới = gốc toạ độ, 1 ô = 1 đơn vị). Object chỉ
+    /// để sửa màn: không lưu vào scene, không làm scene dirty, tự dọn khi vào Play. Dời / xoay / nhân bản / xoá / undo là đồ
+    /// có sẵn của Unity; ở đây chỉ thêm lưới, khung màn hình máy, chấm miệng ống và việc kéo đầu vòi.
     /// </summary>
-    public class LevelStage : PreviewSceneStage
+    public class LevelWorld : ScriptableSingleton<LevelWorld>
     {
         const float DropRadius = 0.32f, GrabPixels = 11f;
 
         [SerializeField] Transform _root;
         [SerializeField] int _n = 3;
-        [SerializeField] PuzzleData _puzzle;
-        [SerializeField] string _title = "";
+        [SerializeField] SpriteRenderer _wall;
+        /// <summary>Khung màn hình máy, tính bằng ô; cỡ máy lấy theo tab Game.</summary>
+        Rect _screen;
+        Vector2 _screenPx;
+        int _screenN;
 
         /// <summary>Mảnh thả gần tâm ô thì hút vào tâm.</summary>
         public static bool Magnet
@@ -28,10 +30,8 @@ namespace WaterFlow.EditorTools
             set => EditorPrefs.SetBool("WaterFlow.LevelEditor.Magnet", value);
         }
 
-        /// <summary>Gọi ngay trước khi phòng đóng, lúc các mảnh còn đó.</summary>
-        public static event Action<LevelStage> Closing;
-
-        public static LevelStage Current => StageUtility.GetCurrentStage() as LevelStage;
+        /// <summary>null khi chưa có câu nào trong scene (chưa mở, hoặc object gốc đã bị xoá).</summary>
+        public static LevelWorld Current => instance._root ? instance : null;
         public Transform Root => _root;
 
         // kéo đầu vòi: hose = null là đang kéo vòi mới từ một miệng ống
@@ -42,85 +42,85 @@ namespace WaterFlow.EditorTools
 
         // ------------------------------------------------------------------ mở / đóng
 
-        /// <summary>Mở phòng (hoặc dùng phòng đang mở) và dựng câu đố.</summary>
-        public static LevelStage Show(PuzzleData p, string title)
+        /// <summary>Dựng câu đố ra scene đang mở, thay cho câu đang có.</summary>
+        public static LevelWorld Show(PuzzleData p, string title)
         {
-            var st = Current;
-            bool isNew = !st;
-            if (isNew) st = CreateInstance<LevelStage>();
-            st._puzzle = p; st._title = title; st._n = Mathf.Max(1, p.gridSize);
-            if (isNew)
-            {
-                if (SceneView.sceneViews.Count == 0) EditorWindow.GetWindow<SceneView>();
-                StageUtility.GoToStage(st, true);
-                if (Current != st) return null;   // người dùng huỷ lúc Unity hỏi lưu Prefab Mode
-            }
-            else st.Rebuild();
-            st.Frame();
-            return st;
+            if (!(StageUtility.GetCurrentStage() is MainStage)) StageUtility.GoToMainStage();   // đang ở Prefab Mode
+            var w = instance;
+            w._n = Mathf.Max(1, p.gridSize);
+            w._drag = false;
+            if (!w._root) w._root = new GameObject { hideFlags = Flags }.transform;
+            w._root.name = title;
+            SceneBoard.Build(w._root, p);
+            w.Keep();
+            w.DrawHoses();
+            w.Frame();
+            return w;
         }
 
-        protected override GUIContent CreateHeaderContent() => new GUIContent("Level Editor", EditorGUIUtility.IconContent("Grid Icon").image);
-
-        protected override bool OnOpenStage()
+        /// <summary>Dọn câu đố khỏi scene.</summary>
+        public static void Close()
         {
-            if (!base.OnOpenStage()) return false;
-            var go = new GameObject("Level");
-            SceneManager.MoveGameObjectToScene(go, scene);
-            _root = go.transform;
-            AddWall();
-            Rebuild();
-            return true;
-        }
-
-        /// <summary>Nền màu tường phía sau các mảnh, che bầu trời của tab Scene; không bấm trúng, không hiện trong Hierarchy.</summary>
-        void AddWall()
-        {
-            var go = new GameObject("Wall") { hideFlags = HideFlags.HideInHierarchy };
-            SceneManager.MoveGameObjectToScene(go, scene);
-            go.transform.localScale = Vector3.one * 400f;
-            var sr = go.AddComponent<SpriteRenderer>();
-            sr.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Background.psd");
-            sr.color = new Color(0.36f, 0.42f, 0.62f);
-            sr.sortingOrder = -1000;
-            SceneVisibilityManager.instance.DisablePicking(go, false);
-        }
-
-        protected override void OnCloseStage()
-        {
-            Closing?.Invoke(this);
+            var w = instance;
+            w._drag = false;
             Tools.hidden = false;
-            base.OnCloseStage();
+            if (w._root) DestroyImmediate(w._root.gameObject);
+            if (w._wall) DestroyImmediate(w._wall.gameObject);
         }
 
-        void Rebuild()
+        const HideFlags Flags = HideFlags.DontSaveInEditor | HideFlags.DontSaveInBuild;
+
+        /// <summary>Object gốc đứng yên ở gốc toạ độ; mọi mảnh, kể cả mảnh vừa nhân bản, không lưu vào scene.</summary>
+        void Keep()
         {
-            _drag = false;
-            _root.name = _title;
-            SceneBoard.Build(_root, _puzzle);
-            DrawHoses();
+            if (_root.localToWorldMatrix != Matrix4x4.identity)
+            {
+                _root.SetParent(null);
+                _root.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                _root.localScale = Vector3.one;
+            }
+            foreach (var t in _root.GetComponentsInChildren<Transform>(true)) if (t.gameObject.hideFlags != Flags) t.gameObject.hideFlags = Flags;
+            var size = Handles.GetMainGameViewSize();
+            if (_wall && _screenPx == size && _screenN == _n) return;
+            _screenPx = size; _screenN = _n;
+            var view = FindFirstObjectByType<BoardView>(FindObjectsInactive.Include);
+            var temp = view ? null : new GameObject { hideFlags = HideFlags.HideAndDontSave };
+            if (temp) view = temp.AddComponent<BoardView>();
+            _screen = view.ScreenInCells(_n, size.x / Mathf.Max(1f, size.y));
+            if (temp) DestroyImmediate(temp);
+            if (!_wall)
+            {
+                // nền màu tường trong khung máy: không bấm trúng, không hiện trong Hierarchy
+                var go = new GameObject("Wall") { hideFlags = Flags | HideFlags.HideInHierarchy };
+                _wall = go.AddComponent<SpriteRenderer>();
+                _wall.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Background.psd");
+                _wall.color = new Color(0.36f, 0.42f, 0.62f);
+                _wall.drawMode = SpriteDrawMode.Sliced;
+                _wall.sortingOrder = -1000;
+                SceneVisibilityManager.instance.DisablePicking(go, false);
+            }
+            _wall.transform.position = _screen.center;
+            _wall.size = _screen.size;
         }
 
         void Frame()
         {
+            if (SceneView.sceneViews.Count == 0) EditorWindow.GetWindow<SceneView>();
             var sv = SceneView.lastActiveSceneView;
             if (!sv) return;
             sv.in2DMode = true;
             sv.orthographic = true;
-            float top = _n + BoardGeometry.RoomGap + BoardGeometry.RoomHeight;
-            sv.Frame(new Bounds(new Vector3(_n * 0.5f, (top - 1.7f) * 0.5f, 0f), new Vector3(_n + 1.4f, top + 1.7f, 1f)), true);
+            sv.Frame(new Bounds(_screen.center, _screen.size), true);
         }
 
-        protected override void OnEnable()
+        void OnEnable()
         {
-            base.OnEnable();
             SceneView.duringSceneGui += OnScene;
             EditorApplication.update += Tick;
         }
 
-        protected override void OnDisable()
+        void OnDisable()
         {
-            base.OnDisable();
             SceneView.duringSceneGui -= OnScene;
             EditorApplication.update -= Tick;
         }
@@ -150,6 +150,7 @@ namespace WaterFlow.EditorTools
 
         static void Added(GameObject go, string name)
         {
+            instance.Keep();   // trước khi ghi Undo, không thì scene bị đánh dấu chưa lưu
             Undo.IncrementCurrentGroup();   // mỗi lần bấm là một bước Ctrl+Z riêng
             Undo.RegisterCreatedObjectUndo(go, name);
             Selection.activeGameObject = go;
@@ -191,7 +192,8 @@ namespace WaterFlow.EditorTools
 
         void Tick()
         {
-            if (!_root || Current != this) return;
+            if (!_root || EditorApplication.isPlayingOrWillChangePlaymode) return;
+            Keep();
             var sel = Selection.activeGameObject;
             Tools.hidden = sel && sel.GetComponent<LevelHose>();   // vòi: kéo hai đầu, không dời cả cục
             if (GUIUtility.hotControl == 0) SceneBoard.Refresh(_root, _n, Magnet);
@@ -217,18 +219,20 @@ namespace WaterFlow.EditorTools
 
         // ------------------------------------------------------------------ vẽ + kéo trong tab Scene
 
-        static readonly Color GridCol = new Color(1f, 1f, 1f, 0.22f), Free = new Color(1f, 1f, 1f, 0.95f), Used = new Color(0.35f, 0.85f, 0.3f, 0.95f),
+        static readonly Color GridCol = new Color(1f, 1f, 1f, 0.22f), DeviceCol = new Color(1f, 0.92f, 0.2f, 1f), Free = new Color(1f, 1f, 1f, 0.95f), Used = new Color(0.35f, 0.85f, 0.3f, 0.95f),
                               Loose = new Color(1f, 0.45f, 0.2f, 1f), Hot = new Color(1f, 0.85f, 0.1f, 1f);
 
         void OnScene(SceneView sv)
         {
-            if (!_root || Current != this) return;
+            if (!_root || EditorApplication.isPlayingOrWillChangePlaymode) return;
             if (Event.current.type == EventType.Repaint) DrawGuides();
             Drag(GUIUtility.GetControlID("LevelHoseDrag".GetHashCode(), FocusType.Passive));
         }
 
         void DrawGuides()
         {
+            Handles.DrawSolidRectangleWithOutline(_screen, Color.clear, DeviceCol);
+            Handles.Label(new Vector3(_screen.xMin, _screen.yMax + HandleUtility.GetHandleSize(_screen.center) * 0.25f), "Màn hình " + _screenPx.x + "×" + _screenPx.y, EditorStyles.whiteLabel);
             Handles.color = GridCol;
             for (int i = 0; i <= _n; i++)
             {

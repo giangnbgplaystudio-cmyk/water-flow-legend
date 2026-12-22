@@ -132,7 +132,7 @@ namespace WaterFlow
             // lastDirection behind the plug = outward of the plugged port
             Vector3 first = new Vector3(ax - ua.x * 0.03f, ay - ua.y * 0.03f) * w;
             Vector3 last = new Vector3(tx - ut.x * 0.07f, ty - ut.y * 0.07f) * w;
-            CorrugatedHose.PredictRope(first, last, ua, ut, 8, 20, 1f, outPts);
+            CorrugatedHose.PredictRope(first, last, ua, -ut, 0.2f * w, outPts);
             for (int i = 0; i < outPts.Count; i++) outPts[i] /= w;
         }
 

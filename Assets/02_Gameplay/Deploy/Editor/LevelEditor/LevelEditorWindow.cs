@@ -12,7 +12,7 @@ namespace WaterFlow.EditorTools
     /// <summary>
     /// Level Editor: mở / sửa / kiểm tra / chơi thử Assets/Resources/Levels/Level_{n}.txt.
     /// Cửa sổ có: (1) chọn level, (2) khay mảnh, (3) đổi loại mảnh đang chọn. Bấm một mảnh là nó hiện ra trong tab Scene
-    /// (<see cref="LevelStage"/>), căn chỉnh ở đó bằng công cụ có sẵn của Unity. Luật, bộ giải và cách ghi file dùng chung
+    /// đang mở (<see cref="LevelWorld"/>), căn chỉnh ở đó bằng công cụ có sẵn của Unity. Luật, bộ giải và cách ghi file dùng chung
     /// với game và bộ sinh màn; phần dữ liệu nằm ở <see cref="LevelEdit"/>.
     /// </summary>
     public class LevelEditorWindow : EditorWindow
@@ -26,7 +26,7 @@ namespace WaterFlow.EditorTools
         [SerializeField] int _index;
         [SerializeField] string _savedText = "", _diskText = "";
         [SerializeField] Vector2 _levelScroll, _partScroll, _selScroll;
-        [SerializeField] bool _levelInfo, _midRoom;
+        [SerializeField] bool _levelInfo, _midRoom, _back;
         [SerializeField] int _tab;
         float _levelsW, _selH, _statusH;
 
@@ -61,7 +61,6 @@ namespace WaterFlow.EditorTools
             _statusH = EditorPrefs.GetFloat(SizeKey + "Status", DefStatusH);
             wantsMouseMove = true;   // vạch chia sáng lên khi rê chuột tới
             saveChangesMessage = "Màn đang sửa chưa lưu.";
-            LevelStage.Closing += OnStageClosing;
             EditorApplication.playModeStateChanged += OnPlayMode;
             RefreshList();
             if (Level == null) Open(_number); else Changed();
@@ -69,18 +68,25 @@ namespace WaterFlow.EditorTools
 
         void OnDisable()
         {
-            LevelStage.Closing -= OnStageClosing;
             EditorApplication.playModeStateChanged -= OnPlayMode;
         }
 
-        void OnDestroy() { if (LevelStage.Current) StageUtility.GoToMainStage(); }
+        void OnDestroy() => PutAway();
 
-        void OnStageClosing(LevelStage st) { Sync(st); Repaint(); }
+        /// <summary>Đọc phần đang sửa vào cửa sổ rồi dọn câu đố khỏi scene.</summary>
+        void PutAway()
+        {
+            Sync(LevelWorld.Current);
+            LevelWorld.Close();
+            _loose.Clear();
+            Repaint();
+        }
 
         void OnPlayMode(PlayModeStateChange s)
         {
-            // vào Play: trả tab Scene về scene thật
-            if (s == PlayModeStateChange.ExitingEditMode && LevelStage.Current) StageUtility.GoToMainStage();
+            // vào Play: dọn các mảnh khỏi scene, thoát Play thì đặt lại
+            if (s == PlayModeStateChange.ExitingEditMode && LevelWorld.Current) { _back = true; PutAway(); }
+            if (s == PlayModeStateChange.EnteredEditMode && _back) { _back = false; ShowPuzzle(); }
         }
 
         static string PathOf(int n) => GamePaths.LevelsDir + "/" + string.Format(GamePaths.LevelFileFormat, n) + ".txt";
@@ -119,28 +125,28 @@ namespace WaterFlow.EditorTools
             _savedText = LevelJsonWriter.Write(data);
             _hint = "";
             Changed();
-            if (LevelStage.Current) ShowPuzzle();
+            if (LevelWorld.Current) ShowPuzzle();
         }
 
         /// <summary>true = được phép rời màn đang sửa (đã lưu, hoặc chọn bỏ).</summary>
         bool LeaveOk()
         {
-            Sync(LevelStage.Current);
+            Sync(LevelWorld.Current);
             if (!hasUnsavedChanges) return LooseOk();
             int c = EditorUtility.DisplayDialogComplex("Level Editor", "Màn " + _number + " chưa lưu.", "Lưu", "Huỷ", "Bỏ thay đổi");
             return c == 2 || (c == 0 && Save(true));
         }
 
         /// <summary>Vòi chưa gắn không nằm trong dữ liệu màn: hỏi trước khi bỏ.</summary>
-        bool LooseOk() => !LevelStage.Current || _loose.Count == 0 ||
+        bool LooseOk() => !LevelWorld.Current || _loose.Count == 0 ||
             EditorUtility.DisplayDialog("Level Editor", _loose[0] + "\nRời câu đố này thì các vòi đó bị xoá.", "Rời đi", "Ở lại");
 
         /// <summary>Đưa câu đố đang chọn ra tab Scene.</summary>
-        LevelStage ShowPuzzle()
+        LevelWorld ShowPuzzle()
         {
             var slots = Slots();
-            if (_index >= slots.Count) { if (LevelStage.Current) StageUtility.GoToMainStage(); return null; }
-            var st = LevelStage.Show(slots[_index].p, "Màn " + _number + " · " + Title(slots[_index]));
+            if (_index >= slots.Count) { LevelWorld.Close(); return null; }
+            var st = LevelWorld.Show(slots[_index].p, "Màn " + _number + " · " + Title(slots[_index]));
             _loose.Clear();
             return st;
         }
@@ -148,7 +154,7 @@ namespace WaterFlow.EditorTools
         void OnFocus()
         {
             // file đổi từ bên ngoài (sinh lại từ GDD, git): nạp lại nếu chưa sửa gì
-            Sync(LevelStage.Current);
+            Sync(LevelWorld.Current);
             if (Level == null || hasUnsavedChanges || _loose.Count > 0) return;
             var t = ReadFile(_number);
             if (t.Length > 0 && t != _diskText) Open(_number);
@@ -169,7 +175,7 @@ namespace WaterFlow.EditorTools
         PuzzleData Puzzle { get { var l = Slots(); return _index >= 0 && _index < l.Count ? l[_index].p : null; } }
 
         /// <summary>Đọc các mảnh trong tab Scene vào câu đố đang chọn.</summary>
-        void Sync(LevelStage st)
+        void Sync(LevelWorld st)
         {
             var slots = Slots();
             if (!st || !st.Root || _index >= slots.Count) return;
@@ -197,7 +203,7 @@ namespace WaterFlow.EditorTools
         {
             if (Level == null || EditorApplication.timeSinceStartup < _syncAt) return;
             _syncAt = EditorApplication.timeSinceStartup + 0.25;
-            if (GUIUtility.hotControl == 0) Sync(LevelStage.Current);
+            if (GUIUtility.hotControl == 0) Sync(LevelWorld.Current);
             // câu đang xem trước, mỗi nhịp một câu để cửa sổ không khựng
             int todo = CheckOf(_index) == null && _index < _keys.Length ? _index : -1;
             for (int i = 0; todo < 0 && i < _keys.Length; i++) if (CheckOf(i) == null) todo = i;
@@ -217,7 +223,7 @@ namespace WaterFlow.EditorTools
         bool Save(bool ask)
         {
             if (Level == null) return false;
-            Sync(LevelStage.Current);
+            Sync(LevelWorld.Current);
             if (ReadFile(_number) != _diskText &&
                 !EditorUtility.DisplayDialog("Level Editor", PathOf(_number) + " đã đổi từ bên ngoài sau khi bạn mở.\nGhi đè bằng bản đang sửa?", "Ghi đè", "Huỷ")) return false;
 
@@ -234,7 +240,7 @@ namespace WaterFlow.EditorTools
                 if (!c.Ok) bad.Add(Title(s) + ": " + c.errors[0]);
             }
             Changed();
-            var st = LevelStage.Current;
+            var st = LevelWorld.Current;
             if (st && st.Root) SceneBoard.Adopt(st.Root, Slots()[_index].p);
             if (ask && bad.Count > 0 &&
                 !EditorUtility.DisplayDialog("Level Editor", "Còn câu đố chưa chơi được:\n\n" + string.Join("\n", bad) + "\n\nVẫn lưu?", "Vẫn lưu", "Quay lại sửa")) return false;
@@ -257,10 +263,11 @@ namespace WaterFlow.EditorTools
 
         void PlayTest()
         {
-            Sync(LevelStage.Current);
+            Sync(LevelWorld.Current);
             if (hasUnsavedChanges ? !Save(true) : !LooseOk()) return;
-            StageUtility.GoToMainStage();
-            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            PutAway();
+            _back = true;
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) { _back = false; ShowPuzzle(); return; }
             EditorSceneManager.OpenScene(GamePaths.GamePlayScene, OpenSceneMode.Single);
             SessionState.SetString(LevelController.EditorTestKey, _number + ":" + _index);
             EditorApplication.isPlaying = true;
@@ -275,7 +282,6 @@ namespace WaterFlow.EditorTools
                 SessionState.EraseString(LevelController.EditorTestKey);
                 if (!HasOpenInstances<LevelEditorWindow>()) return;
                 FocusWindowIfItsOpen<LevelEditorWindow>();
-                GetWindow<LevelEditorWindow>().ShowPuzzle();
             };
         }
 
@@ -377,6 +383,8 @@ namespace WaterFlow.EditorTools
                 }
                 GUILayout.Label(_hint, EditorStyles.miniLabel);
                 GUILayout.FlexibleSpace();
+                using (new EditorGUI.DisabledScope(!LevelWorld.Current))
+                    if (GUILayout.Button("Dọn khỏi scene", EditorStyles.toolbarButton, GUILayout.Width(95)) && LooseOk()) PutAway();
                 using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
                     if (GUILayout.Button("▶ Chơi thử", EditorStyles.toolbarButton, GUILayout.Width(90))) { PlayTest(); GUIUtility.ExitGUI(); }
             }
@@ -399,7 +407,7 @@ namespace WaterFlow.EditorTools
                 if (EditorGUI.EndChangeCheck())
                 {
                     if (!cur && LeaveOk()) { Open(n); ShowPuzzle(); }
-                    else if (cur && !LevelStage.Current) ShowPuzzle();
+                    else if (cur && !LevelWorld.Current) ShowPuzzle();
                     GUIUtility.ExitGUI();
                 }
                 if (cur) DrawPuzzles();
@@ -422,10 +430,10 @@ namespace WaterFlow.EditorTools
                     EditorGUI.BeginChangeCheck();
                     GUILayout.Toggle(i == _index, mark + Title(slots[i]), RowStyle, GUILayout.Width(LevelsW - 46f));
                     if (!EditorGUI.EndChangeCheck()) continue;
-                    if (LevelStage.Current)
+                    if (LevelWorld.Current)
                     {
                         if (i == _index) continue;
-                        Sync(LevelStage.Current);
+                        Sync(LevelWorld.Current);
                         if (!LooseOk()) continue;
                     }
                     _index = i;
@@ -445,7 +453,7 @@ namespace WaterFlow.EditorTools
                     {
                         slots[_index].f.puzzles.Remove(slots[_index].p);
                         Changed();
-                        if (LevelStage.Current) ShowPuzzle();
+                        if (LevelWorld.Current) ShowPuzzle();
                         GUIUtility.ExitGUI();
                     }
             }
@@ -454,7 +462,7 @@ namespace WaterFlow.EditorTools
 
         void InsertPuzzle(PuzzleData p)
         {
-            Sync(LevelStage.Current);
+            Sync(LevelWorld.Current);
             if (!LooseOk()) return;
             var slots = Slots();
             if (slots.Count == 0)
@@ -514,7 +522,7 @@ namespace WaterFlow.EditorTools
                     else Group("Cần 2 chất (khách pha)", Array.FindAll(all, c => c.recipe.Length > 1));
                 }
             GUILayout.Space(8f);
-            LevelStage.Magnet = EditorGUILayout.ToggleLeft("Hút vào tâm ô khi thả gần", LevelStage.Magnet);
+            LevelWorld.Magnet = EditorGUILayout.ToggleLeft("Hút vào tâm ô khi thả gần", LevelWorld.Magnet);
             Note("Trong tab Scene:\n• Dời, xoay, nhân bản, xoá như object thường (W, E, Ctrl+D, Delete, Ctrl+Z).\n• Kéo từ chấm này sang chấm kia để nối vòi.");
         }
 
@@ -522,8 +530,8 @@ namespace WaterFlow.EditorTools
 
         static void Note(string s) => GUILayout.Label(s, EditorStyles.wordWrappedMiniLabel);
 
-        /// <summary>Phòng Scene của câu đang chọn, mở ra nếu đang đóng.</summary>
-        LevelStage Stage() => LevelStage.Current ? LevelStage.Current : ShowPuzzle();
+        /// <summary>Câu đang chọn ở ngoài scene, dựng ra nếu chưa có.</summary>
+        LevelWorld Stage() => LevelWorld.Current ? LevelWorld.Current : ShowPuzzle();
 
         /// <summary>Bề ngang cho lưới nút ở cột phải (trừ lề và thanh cuộn).</summary>
         float GridW => position.width - LevelsW - 26f;
@@ -543,7 +551,7 @@ namespace WaterFlow.EditorTools
         /// <summary>Đổi loại mảnh đang chọn trong tab Scene.</summary>
         void DrawSelected()
         {
-            var l = LevelStage.Selected();
+            var l = LevelWorld.Selected();
             var hose = Selection.activeGameObject ? Selection.activeGameObject.GetComponentInParent<LevelHose>() : null;
             if (l.Count == 0 && !hose) { Note("Chọn một ống, bình, khách hoặc vòi trong tab Scene để đổi ở đây."); return; }
             using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))

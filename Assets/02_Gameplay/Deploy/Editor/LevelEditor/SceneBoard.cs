@@ -249,20 +249,20 @@ namespace WaterFlow.EditorTools
         public static void DrawHose(LevelHose h, LevelHose.End a, LevelHose.End b)
         {
             Vector2 p0 = a.Pos, p3 = b.Pos;
-            float pull = Mathf.Clamp(Vector2.Distance(p0, p3) * 0.5f, 0.15f, 0.8f);
-            Vector2 p1 = p0 + Out(a, p3 - p0) * pull, p2 = p3 + Out(b, p0 - p3) * pull;
+            CorrugatedHose.PredictRope(p0, p3, Out(a, p3 - p0), -Out(b, p0 - p3), PipeW, s_rope, true);   // đúng dáng trong game
             // chưa cắm sẵn = vòi còn rời lúc vào tầng, đầu kia chỉ là đích: vẽ mờ
             var col = h.preplugged ? Purple : Green;
             col.a = h.preplugged ? 1f : 0.7f;
-            Line(h.gameObject, 31, PipeW * 0.75f, col, p0, p1, p2, p3);
+            Line(h.gameObject, 31, PipeW * 0.75f, col, s_rope);
         }
 
         static Vector2 Out(LevelHose.End e, Vector2 toOther) =>
             e.Attached ? e.piece.PortDir(e.port) : toOther.sqrMagnitude > 1e-6f ? toOther.normalized : Vector2.down;
 
-        static void Line(GameObject go, int order, float width, Color col, Vector2 p0, Vector2 p1, Vector2 p2, Vector2 p3)
+        static readonly List<Vector3> s_rope = new List<Vector3>(40);
+
+        static void Line(GameObject go, int order, float width, Color col, List<Vector3> pts)
         {
-            const int N = 24;
             var l = go.GetComponent<LineRenderer>();
             if (!l)
             {
@@ -271,18 +271,13 @@ namespace WaterFlow.EditorTools
                 l.sharedMaterial = s_line;
                 l.useWorldSpace = true;
                 l.numCapVertices = 6;
-                l.positionCount = N;
                 l.sortingOrder = order;
                 l.hideFlags = HideFlags.HideInInspector;
             }
             if (l.startColor != col) l.startColor = l.endColor = col;
             if (!Mathf.Approximately(l.startWidth, width)) l.startWidth = l.endWidth = width;
-            for (int i = 0; i < N; i++)
-            {
-                float t = i / (N - 1f), u = 1f - t;
-                Vector3 q = u * u * u * p0 + 3f * u * u * t * p1 + 3f * u * t * t * p2 + t * t * t * p3;
-                if (l.GetPosition(i) != q) l.SetPosition(i, q);
-            }
+            if (l.positionCount != pts.Count) l.positionCount = pts.Count;
+            for (int i = 0; i < pts.Count; i++) if (l.GetPosition(i) != pts[i]) l.SetPosition(i, pts[i]);
         }
 
         // ------------------------------------------------------------------ đọc ngược ra dữ liệu

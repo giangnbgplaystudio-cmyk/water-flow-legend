@@ -5,7 +5,7 @@ Mỗi màn là một file `Assets/Resources/Levels/Level_{số}.txt` (màn 1–3
 
 ## Cửa sổ có ba phần
 
-1. **Chọn level**: bấm level, rồi bấm câu đố bên dưới. Câu đố hiện ra trong tab **Scene**. Dấu trước tên câu: ✓ chơi được, ▲ có cảnh báo, ✕ chưa chơi được, … đang kiểm tra.
+1. **Chọn level**: bấm level, rồi bấm câu đố bên dưới. Câu đố được dựng thẳng ra **world của scene đang mở** (góc dưới trái lưới ở gốc toạ độ, 1 ô = 1 đơn vị). Dấu trước tên câu: ✓ chơi được, ▲ có cảnh báo, ✕ chưa chơi được, … đang kiểm tra.
 2. **Khay mảnh**, ba thẻ. Bấm một hình là mảnh hiện ra trong tab Scene.
    - **Ống**: ống cố định (thẳng, L, T, đầu bịt), ống xoay (thẳng, L, T), vòi mềm.
    - **Bình + van**: bồn 1 / 2 vòi, bình giữa tầng, bình góc không van, bình góc van khoá sẵn, bình góc mồi.
@@ -29,12 +29,14 @@ Sửa xong bấm **Lưu**, hoặc **▶ Chơi thử** để xem trong game (tự
 | Đổi chỗ cắm của vòi | Kéo chấm ở đầu vòi sang miệng khác |
 | Đổi loại ống, chất, van, khách | Chọn mảnh, bấm loại khác ở phần **Mảnh đang chọn** |
 
+- **Khung vàng = màn hình máy**, theo cỡ đang chọn ở tab **Game**. Đổi máy ở tab Game thì khung đổi theo.
+- Các mảnh không lưu vào scene và không làm scene phải lưu lại. Vào Play thì tự dọn, thoát Play thì đặt lại.
 - Chấm trắng = miệng ống trống, chấm xanh = đã nối, chấm cam = đầu vòi chưa gắn.
 - **Hút vào tâm ô**: bật thì mảnh thả gần tâm ô sẽ vào đúng tâm; tắt để đặt tự do.
 - Khách khung trên tự xếp đều, kéo ngang để đổi thứ tự.
 - Vòi xanh mờ = lúc vào tầng còn rời, người chơi phải cắm. Vòi tím = cắm sẵn. Muốn làm bẫy: bật **Cắm sẵn** rồi cắm vào miệng sai.
 - Chỉ vòi đã gắn ít nhất một đầu vào ống hoặc bình mới được lưu.
-- Muốn quay lại scene đang làm: bấm **Scenes** ở góc trên tab Scene. Phần đã sửa vẫn còn trong cửa sổ.
+- Xong việc bấm **Dọn khỏi scene** (hoặc đóng cửa sổ). Phần đã sửa vẫn còn trong cửa sổ.
 - Tên, thời gian, mốc sao, chữ hướng dẫn: mở **Thông tin level** dưới danh sách level.
 
 ## Cần biết

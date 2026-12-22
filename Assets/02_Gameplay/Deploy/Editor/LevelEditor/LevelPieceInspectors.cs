@@ -20,11 +20,11 @@ namespace WaterFlow.EditorTools
             using (new GUILayout.HorizontalScope())
             {
                 GUILayout.Label(LevelEdit.NameOf(d) + need + (pieces.Count > 1 ? " (+" + (pieces.Count - 1) + " mảnh)" : ""), EditorStyles.boldLabel, GUILayout.MinWidth(40f));
-                if (LevelEdit.CanTurn(d) && LevelStage.Current && GUILayout.Button("Xoay 90°", EditorStyles.miniButton, GUILayout.Width(70f))) LevelStage.Current.TurnSelected();
+                if (LevelEdit.CanTurn(d) && LevelWorld.Current && GUILayout.Button("Xoay 90°", EditorStyles.miniButton, GUILayout.Width(70f))) LevelWorld.Current.TurnSelected();
                 GUILayout.FlexibleSpace();
             }
             var to = LevelPart.Grid(width, LevelPart.ChoicesFor(d), d);
-            if (to != null) { LevelStage.Change(pieces, to); GUIUtility.ExitGUI(); }
+            if (to != null) { LevelWorld.Change(pieces, to); GUIUtility.ExitGUI(); }
             if (d.kind == ElementKinds.Customer) GUILayout.Label("Khách khung trên tự xếp đều. Kéo ngang để đổi thứ tự.", EditorStyles.wordWrappedMiniLabel);
         }
     }
