@@ -19,7 +19,6 @@ namespace WaterFlow
         [Header("VFX prefabs (Res/VFX/Prefabs)")]
         public GameObject hoseLeakWater;        // VFX_Hose_Water          RECOVERED: "VFX/InGame/VFX_" + "Hose_" + liquid (open hose end)
         public GameObject pipeLeakWater;        // VFX_Pipe_Water          RECOVERED: "VFX/InGame/VFX_" + "Pipe_" + liquid (open pipe end)
-        public GameObject finalBubbles;         // VFX_Final_Bubbles       RECOVERED: literal "Final_Bubbles"
         public GameObject pipeConnectWater;     // VFX_PipeConnect_Water   RECOVERED: "VFX/InGame/ConnectEffects/VFX_" + "PipeConnect_Water"
         public GameObject pipeConnectEmpty;     // VFX_PipeConnect_Empty   RECOVERED: LoadConnectEffect(None) when neither end IsPouring
         public GameObject connectorStar;        // VFX_ConnectorStar       RECOVERED: HoseConnectorTweener.VFXStarEffect
@@ -261,7 +260,6 @@ namespace WaterFlow
             OneShot(waterDrip);
         }
 
-        public void PlayFinalBubbles(Vector3 worldPos) => SpawnOneShot(finalBubbles, worldPos, Quaternion.identity, -1f);
 
         public void PlayValve(Vector3 worldPos)
         {
@@ -286,12 +284,12 @@ namespace WaterFlow
         // ================================================================== helpers
         public void OneShot(AudioClip c, float volume = 1f) { if (c && sfx) sfx.PlayOneShot(c, volume); }
 
-        GameObject SpawnOneShot(GameObject prefab, Vector3 pos, Quaternion rot, float life = 0f)
+        GameObject SpawnOneShot(GameObject prefab, Vector3 pos, Quaternion rot)
         {
             if (!prefab) return null;
             var go = Instantiate(prefab, pos, rot);
             PlayAll(go);
-            Destroy(go, life > 0f ? life : (life < 0f ? 8f : oneShotLifetime));
+            Destroy(go, oneShotLifetime);
             return go;
         }
 

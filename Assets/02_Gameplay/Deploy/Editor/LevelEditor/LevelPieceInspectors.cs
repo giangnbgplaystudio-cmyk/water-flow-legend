@@ -5,80 +5,36 @@ using UnityEngine;
 
 namespace WaterFlow.EditorTools
 {
-    /// <summary>Thuộc tính của mảnh đang chọn trong tab Scene.</summary>
-    [CustomEditor(typeof(LevelPiece))]
+    /// <summary>Thuộc tính của mảnh đang chọn trong tab Scene: bấm hình để đổi loại.</summary>
+    [CustomEditor(typeof(LevelPiece)), CanEditMultipleObjects]
     class LevelPieceInspector : Editor
     {
-        static readonly string[] ShapeIds = { "I", "L", "T" }, ShapeNames = { "Thẳng", "L", "T" };
-        static readonly string[] TankIds = { ElementIds.Gas, ElementIds.Xang, ElementIds.Soap }, TankNames = { "Gas", "Xăng", "Xà bông" };
-        static readonly string[] ValveIds = { "", ElementIds.ValveLocked, ElementIds.ValveDecoy }, ValveNames = { "Không van", "Van khoá sẵn", "Bình mồi (van mở)" };
+        public override void OnInspectorGUI() =>
+            Draw(new List<LevelPiece>(Array.ConvertAll(targets, t => (LevelPiece)t)), EditorGUIUtility.currentViewWidth - 40f);
 
-        static string Pick(string label, string cur, string[] ids, string[] names)
+        /// <summary>Dùng chung cho Inspector và cửa sổ Level Editor.</summary>
+        public static void Draw(List<LevelPiece> pieces, float width)
         {
-            int i = EditorGUILayout.Popup(label, Array.IndexOf(ids, cur), names);
-            return i >= 0 ? ids[i] : cur;
+            var d = pieces[0].data;
+            string need = d.recipe.Count > 0 ? ", cần " + string.Join(" + ", d.recipe.ConvertAll(LevelEdit.LiquidName)) : "";
+            GUILayout.Label(LevelEdit.NameOf(d) + need + (pieces.Count > 1 ? " (+" + (pieces.Count - 1) + " mảnh)" : ""), EditorStyles.boldLabel);
+            if (LevelEdit.CanTurn(d) && LevelStage.Current && GUILayout.Button("Xoay 90°", GUILayout.Width(100f))) LevelStage.Current.TurnSelected();
+            GUILayout.Label("Bấm để đổi thành:", EditorStyles.miniLabel);
+            var to = LevelPart.Grid(width, LevelPart.ChoicesFor(d), d);
+            if (to != null) { LevelStage.Change(pieces, to); GUIUtility.ExitGUI(); }
+            if (d.kind == ElementKinds.Customer) GUILayout.Label("Khách khung trên tự xếp đều. Kéo ngang để đổi thứ tự.", EditorStyles.wordWrappedMiniLabel);
         }
-
-        static string PickCustomer(string cur, bool allowMix)
-        {
-            var l = new List<CustomerTable.Entry>();
-            foreach (var c in CustomerTable.All) if (allowMix || c.recipe.Length == 1) l.Add(c);
-            return Pick("Khách", cur, l.ConvertAll(c => c.id).ToArray(),
-                l.ConvertAll(c => c.name + " (" + string.Join(" + ", Array.ConvertAll(c.recipe, LevelEdit.LiquidName)) + ")").ToArray());
-        }
-
-        public override void OnInspectorGUI()
-        {
-            var o = (LevelPiece)target;
-            var d = o.data;
-            GUILayout.Label(LevelEdit.NameOf(d), EditorStyles.boldLabel);
-            switch (d.kind)
-            {
-                case ElementKinds.Joint:
-                {
-                    string sh = Pick("Hình", d.shape, ShapeIds, ShapeNames);
-                    bool rot = EditorGUILayout.Toggle("Người chơi xoay được", d.rotatable);
-                    if (sh != d.shape || rot != d.rotatable) Edit(o, () => LevelEdit.SetJoint(d, sh, rot));
-                    break;
-                }
-                case ElementKinds.Tub:
-                {
-                    int taps = EditorGUILayout.IntPopup("Số vòi", d.ports.Count, new[] { "1 vòi", "2 vòi" }, new[] { 1, 2 });
-                    if (taps != d.ports.Count) Edit(o, () => LevelEdit.SetTub(d, taps));
-                    break;
-                }
-                case ElementKinds.TankCorner:
-                case ElementKinds.TankMid:
-                {
-                    string q = Pick("Chất", d.liquid, TankIds, TankNames);
-                    if (q != d.liquid) Edit(o, () => d.liquid = q);
-                    if (d.kind != ElementKinds.TankCorner) break;
-                    string v = Pick("Van", d.valve, ValveIds, ValveNames);
-                    if (v != d.valve) Edit(o, () => LevelEdit.SetValve(d, v));
-                    break;
-                }
-                case ElementKinds.Customer:
-                case ElementKinds.CustomerMid:
-                {
-                    string c = PickCustomer(d.customerId, d.kind == ElementKinds.Customer);
-                    if (c != d.customerId) Edit(o, () => LevelEdit.SetCustomer(d, c));
-                    if (d.kind == ElementKinds.Customer) EditorGUILayout.HelpBox("Khách khung trên tự xếp đều. Kéo ngang để đổi thứ tự.", MessageType.None);
-                    break;
-                }
-            }
-            if (LevelEdit.CanTurn(d) && LevelStage.Current && GUILayout.Button("Xoay 90°")) LevelStage.Current.TurnSelected();
-        }
-
-        static void Edit(LevelPiece o, Action a) { Undo.RecordObject(o, "Sửa mảnh"); a(); EditorUtility.SetDirty(o); }
     }
 
     /// <summary>Thuộc tính của vòi đang chọn trong tab Scene.</summary>
     [CustomEditor(typeof(LevelHose))]
     class LevelHoseInspector : Editor
     {
-        public override void OnInspectorGUI()
+        public override void OnInspectorGUI() => Draw((LevelHose)target);
+
+        /// <summary>Dùng chung cho Inspector và cửa sổ Level Editor.</summary>
+        public static void Draw(LevelHose h)
         {
-            var h = (LevelHose)target;
             GUILayout.Label("Vòi", EditorStyles.boldLabel);
             EditorGUILayout.LabelField("Đầu gốc", NameOf(h.anchor));
             EditorGUILayout.LabelField("Đầu cắm", NameOf(h.plug));

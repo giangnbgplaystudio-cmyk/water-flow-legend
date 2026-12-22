@@ -13,7 +13,7 @@ namespace WaterFlow
     /// (<c>UseProfile.CurrentLevel</c>, PlayerPrefs StringHelper.CURRENT_LEVEL, shared with the Base flow); a win saves
     /// level + 1 there. Progress levels above <see cref="LevelCount"/> replay the files <see cref="LoopFrom"/>..30 in a loop
     /// (<see cref="FileForLevel"/>) and say so on a card ("coming soon"). Plays buildings → floors →
-    /// puzzles in file order with one LevelTimer. Puzzle clear: +10 s / +10 coins and a 1.4 s floor-clear banner.
+    /// puzzles in file order with one LevelTimer. Puzzle clear: +10 s / +10 coins, then the PERFECT card until CONTINUE.
     /// Oops: −5 s, Oops feedback for LevelRules.OopsAnimSec, then engine.Undo(). FTUE card pauses the timer.
     /// Win: stars / coins into the level result screen, then the next level. Time out: lose panel → retry.
     /// All moves go through <see cref="TryRotate"/>, <see cref="TryPlug"/>, <see cref="TryUnplug"/>, <see cref="TryValve"/>,
@@ -36,6 +36,7 @@ namespace WaterFlow
         public BoardView board;
         public GameHud hud;
         public LevelResult result;
+        [Tooltip("Shown after every solved puzzle, until CONTINUE.")] public PerfectCard perfectCard;
         public GameObject oopsFxPrefab;
         [Tooltip("Level used when PlayerPrefs has none.")] public int defaultLevel = 1;
         [Tooltip("Autoplay / tests: skip cards and the result screen.")] public bool autoMode;
@@ -59,6 +60,7 @@ namespace WaterFlow
 
         readonly List<PuzzleData> _puzzles = new List<PuzzleData>();
         Coroutine _flow;
+        PerfectCard _card;
 
         void Start()
         {
@@ -102,6 +104,7 @@ namespace WaterFlow
         {
             if (_flow != null) StopCoroutine(_flow);
             StopAllCoroutines();
+            DropCard();
             LevelNumber = Mathf.Max(1, n);
             LevelFile = FileForLevel(LevelNumber);
             Level = LoadLevelData(LevelFile);
@@ -118,6 +121,7 @@ namespace WaterFlow
         public void JumpToPuzzle(int i)
         {
             StopAllCoroutines();
+            DropCard();
             if (hud) { hud.HideAll(); hud.SetStages(_puzzles.Count, i, false); }
             StartPuzzle(Mathf.Clamp(i, 0, _puzzles.Count - 1));
         }
@@ -259,14 +263,25 @@ namespace WaterFlow
             yield return new WaitForSeconds(0.25f);   // let the last snap land
             while (!board.FlowSettled && Time.time < waitUntil) yield return null;
             yield return new WaitForSeconds(0.1f);
-            if (VfxAudio.Instance) { VfxAudio.Instance.PlayPuzzleComplete(); VfxAudio.Instance.PlayConfetti(); }
+            if (VfxAudio.Instance) VfxAudio.Instance.PlayPuzzleComplete();
             board.PlayClearBurst();
+            yield return new WaitForSeconds(LevelRules.ClearHoldSec);
             bool last = PuzzleIndex + 1 >= _puzzles.Count;
-            if (hud) hud.ShowClear(last ? "Hoàn thành!  +10s" : "Xong tầng!  +10s", LevelRules.ClearProgressSec);
-            yield return new WaitForSeconds(LevelRules.ClearProgressSec);
-            if (hud) hud.HideClear();
+            if (perfectCard && result && !autoMode)
+            {
+                _card = PerfectCard.Open(perfectCard, result.transform, board, PuzzleIndex);
+                while (!_card.Continued) yield return null;
+            }
             if (last) Win();
             else StartPuzzle(PuzzleIndex + 1);
+            if (_card) _card.Close(last ? 1f : 0f);   // last: the result screen comes up over the blue
+            _card = null;
+        }
+
+        void DropCard()
+        {
+            if (_card) Destroy(_card.gameObject);
+            _card = null;
         }
 
         void Win()

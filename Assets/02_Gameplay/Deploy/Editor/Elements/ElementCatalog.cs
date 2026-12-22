@@ -25,10 +25,11 @@ namespace WaterFlow.EditorTools
 
     internal struct LiquidSpec
     {
-        public string id, displayName, hex;
-        public LiquidSpec(string id, string vn, string hex)
+        /// <summary>hex: màu hình tạm; core / border: màu lõi và viền của chất lỏng khi chảy.</summary>
+        public string id, displayName, hex, core, border;
+        public LiquidSpec(string id, string vn, string hex, string core, string border)
         {
-            this.id = id; displayName = vn; this.hex = hex;
+            this.id = id; displayName = vn; this.hex = hex; this.core = core; this.border = border;
         }
     }
 
@@ -37,21 +38,21 @@ namespace WaterFlow.EditorTools
     {
         public static readonly LiquidSpec[] Liquids =
         {
-            new LiquidSpec("water", "Nước", "#3FA9F5"),
-            new LiquidSpec("fire", "Lửa", "#F0563A"),
-            new LiquidSpec("air", "Khí", "#DDEBF7"),
-            new LiquidSpec("oil", "Dầu", "#F2B81B"),
-            new LiquidSpec("honey", "Mật", "#F59A2C"),
-            new LiquidSpec("cold", "Lạnh", "#9FB4F5"),
-            new LiquidSpec("foam", "Bọt", "#F7A1D6"),
-            new LiquidSpec("hotwater", "Nước nóng", "#F2607A"),
-            new LiquidSpec("milk", "Sữa", "#F5F0E1"),
-            new LiquidSpec("paint", "Sơn", "#2EC4A6"),
-            new LiquidSpec("soda", "Soda", "#7BD64A"),
-            new LiquidSpec("chocolate", "Sô-cô-la", "#8B5A3C"),
-            new LiquidSpec("gas", "Gas", "#E8412E"),
-            new LiquidSpec("xang", "Xăng", "#6B4A2B"),
-            new LiquidSpec("soap", "Xà bông", "#F7A1D6"),
+            new LiquidSpec("water", "Nước", "#3FA9F5", "#17E1FD", "#1694F9"),
+            new LiquidSpec("fire", "Lửa", "#F0563A", "#FF8A29", "#E03C0D"),
+            new LiquidSpec("air", "Khí", "#DDEBF7", "#F3F9FF", "#B4CDE6"),
+            new LiquidSpec("oil", "Dầu", "#F2B81B", "#FFD93B", "#F0A100"),
+            new LiquidSpec("honey", "Mật", "#F59A2C", "#FFB03A", "#E27A0C"),
+            new LiquidSpec("cold", "Lạnh", "#9FB4F5", "#C4D4FF", "#86A0F2"),
+            new LiquidSpec("foam", "Bọt", "#F7A1D6", "#FFF3FF", "#AF7EDD"),
+            new LiquidSpec("hotwater", "Nước nóng", "#F2607A", "#FF8FA3", "#E8435F"),
+            new LiquidSpec("milk", "Sữa", "#F5F0E1", "#FFFDF4", "#E3D3B0"),
+            new LiquidSpec("paint", "Sơn", "#2EC4A6", "#45E6C4", "#149C84"),
+            new LiquidSpec("soda", "Soda", "#7BD64A", "#9BF04F", "#45AE1E"),
+            new LiquidSpec("chocolate", "Sô-cô-la", "#8B5A3C", "#9A5A38", "#5C2F1C"),
+            new LiquidSpec("gas", "Gas", "#E8412E", "#FF5B45", "#C21F14"),
+            new LiquidSpec("xang", "Xăng", "#6B4A2B", "#B5802F", "#734A12"),
+            new LiquidSpec("soap", "Xà bông", "#F7A1D6", "#FFC4E8", "#EE7CC4"),
         };
 
         // Chuẩn hoá kích thước: 1 thẻ lớn trong ảnh tham chiếu = CardWorldSize unit.

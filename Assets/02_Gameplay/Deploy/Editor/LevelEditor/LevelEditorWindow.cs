@@ -11,7 +11,7 @@ namespace WaterFlow.EditorTools
 {
     /// <summary>
     /// Level Editor: mở / sửa / kiểm tra / chơi thử Assets/Resources/Levels/Level_{n}.txt.
-    /// Cửa sổ chỉ có hai phần: (1) chọn level, (2) khay mảnh. Bấm một mảnh là nó hiện ra trong tab Scene
+    /// Cửa sổ có: (1) chọn level, (2) khay mảnh, (3) đổi loại mảnh đang chọn. Bấm một mảnh là nó hiện ra trong tab Scene
     /// (<see cref="LevelStage"/>), căn chỉnh ở đó bằng công cụ có sẵn của Unity. Luật, bộ giải và cách ghi file dùng chung
     /// với game và bộ sinh màn; phần dữ liệu nằm ở <see cref="LevelEdit"/>.
     /// </summary>
@@ -24,8 +24,9 @@ namespace WaterFlow.EditorTools
         [SerializeField] int _number = 1;
         [SerializeField] int _index;
         [SerializeField] string _savedText = "", _diskText = "";
-        [SerializeField] Vector2 _levelScroll, _partScroll;
-        [SerializeField] bool _levelInfo;
+        [SerializeField] Vector2 _levelScroll, _partScroll, _selScroll;
+        [SerializeField] bool _levelInfo, _midRoom;
+        [SerializeField] int _tab;
 
         string[] _keys = new string[0];
         readonly Dictionary<string, PuzzleCheck> _checks = new Dictionary<string, PuzzleCheck>();
@@ -44,7 +45,7 @@ namespace WaterFlow.EditorTools
         public static void ShowWindow()
         {
             var w = GetWindow<LevelEditorWindow>("Level Editor", true);
-            w.minSize = new Vector2(440f, 420f);
+            w.minSize = new Vector2(540f, 480f);
             w.Show();
         }
 
@@ -282,12 +283,15 @@ namespace WaterFlow.EditorTools
             DrawTop();
             float h = position.height - TopH - StatusH;
             Column(new Rect(0f, TopH, LevelsW, h), "1. Chọn level", ref _levelScroll, DrawLevels);
-            Column(new Rect(LevelsW, TopH, position.width - LevelsW, h), "2. Bấm để thả ra tab Scene", ref _partScroll, DrawPalette);
+            float sel = Mathf.Clamp(h * 0.4f, 130f, 270f);
+            Column(new Rect(LevelsW, TopH, position.width - LevelsW, h - sel), "2. Bấm để thả ra tab Scene", ref _partScroll, DrawPalette);
+            Column(new Rect(LevelsW, TopH + h - sel, position.width - LevelsW, sel), "3. Mảnh đang chọn", ref _selScroll, DrawSelected);
             GUILayout.BeginArea(new Rect(4f, position.height - StatusH + 3f, position.width - 8f, StatusH - 6f));
             DrawStatus();
             GUILayout.EndArea();
             var line = new Color(0f, 0f, 0f, 0.35f);
             EditorGUI.DrawRect(new Rect(LevelsW, TopH, 1f, h), line);
+            EditorGUI.DrawRect(new Rect(LevelsW, TopH + h - sel, position.width - LevelsW, 1f), line);
             EditorGUI.DrawRect(new Rect(0f, TopH + h, position.width, 1f), line);
         }
 
@@ -424,83 +428,76 @@ namespace WaterFlow.EditorTools
 
         // ------------------------------------------------------------------ mảnh
 
-        struct Item { public string label, icon, kind, arg; public bool rot; public int taps; }
-
-        static readonly Item[] Pipes =
-        {
-            new Item { label = "Ống thẳng", icon = "Pipe/Basic/pipe_straight.png", kind = ElementKinds.Joint, arg = "I" },
-            new Item { label = "Ống L", icon = "Pipe/Basic/pipe_elbow_short.png", kind = ElementKinds.Joint, arg = "L" },
-            new Item { label = "Ống T", icon = "Pipe/Basic/joint_tee_short.png", kind = ElementKinds.Joint, arg = "T" },
-            new Item { label = "Ống thẳng, xoay được", icon = "Pipe/Basic/pipe_straight.png", kind = ElementKinds.Joint, arg = "I", rot = true },
-            new Item { label = "Ống L, xoay được", icon = "Pipe/Basic/pipe_elbow_short.png", kind = ElementKinds.Joint, arg = "L", rot = true },
-            new Item { label = "Ống T, xoay được", icon = "Pipe/Basic/joint_tee_short.png", kind = ElementKinds.Joint, arg = "T", rot = true },
-            new Item { label = "Đầu bịt", icon = "Pipe/Basic/end_cap.png", kind = ElementKinds.Cap, arg = "" },
-        };
-
-        static readonly Item[] Tanks =
-        {
-            new Item { label = "Bồn nước 1 vòi", icon = "Source/tub_body.png", kind = ElementKinds.Tub, taps = 1 },
-            new Item { label = "Bồn nước 2 vòi", icon = "Source/tub_body.png", kind = ElementKinds.Tub, taps = 2 },
-            new Item { label = "Bình gas giữa tầng", icon = "Source/tank_mid_gas.png", kind = ElementKinds.TankMid, arg = ElementIds.Gas },
-            new Item { label = "Bình xăng giữa tầng", icon = "Source/tank_mid_xang.png", kind = ElementKinds.TankMid, arg = ElementIds.Xang },
-            new Item { label = "Bình xà bông giữa tầng", icon = "Source/tank_mid_soap.png", kind = ElementKinds.TankMid, arg = ElementIds.Soap },
-            new Item { label = "Bình gas góc", icon = "Source/tank_corner_gas.png", kind = ElementKinds.TankCorner, arg = ElementIds.Gas },
-            new Item { label = "Bình xăng góc", icon = "Source/tank_corner_xang.png", kind = ElementKinds.TankCorner, arg = ElementIds.Xang },
-            new Item { label = "Bình xà bông góc", icon = "Source/tank_corner_soap.png", kind = ElementKinds.TankCorner, arg = ElementIds.Soap },
-        };
-
-        static readonly Item[] Customers =
-        {
-            new Item { label = "Khách khung trên", icon = "Customer/cust_fishtank/body.png", kind = ElementKinds.Customer, arg = "cust_fishtank" },
-            new Item { label = "Khách giữa tầng", icon = "Customer/cust_plant/body.png", kind = ElementKinds.CustomerMid, arg = "cust_plant" },
-        };
+        static readonly string[] Tabs = { "Ống", "Bình + van", "Khách" }, Rooms = { "Khung trên", "Giữa tầng" };
 
         void DrawPalette()
         {
+            int tab = GUILayout.Toolbar(_tab, Tabs);
+            if (tab != _tab) { _tab = tab; _partScroll = Vector2.zero; GUIUtility.ExitGUI(); }   // số nút khác nhau: vẽ lại từ đầu
             using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
-            {
-                Group("Ống", Pipes);
-                if (PartButton("Vòi mềm", "Hose/hose_green.png")) Stage()?.SpawnHose();
-                Group("Bình dung dịch", Tanks);
-                Group("Khách", Customers);
-            }
+                if (_tab == 0)
+                {
+                    Group("Ống cố định", LevelPart.FixedPipes);
+                    Group("Ống xoay (người chơi bấm để xoay)", LevelPart.TurnPipes);
+                    Group("Vòi", s_hose);
+                    Note("Khoá (van) nằm trên bình góc: xem thẻ Bình + van.\nChữ thập, cầu vượt, một chiều, ống trượt, van giữa ống, van hẹn giờ mới có hình, luật chơi chưa có nên chưa đặt được.");
+                }
+                else if (_tab == 1)
+                {
+                    Group("Bồn nước", LevelPart.Tubs);
+                    Group("Bình giữa tầng", LevelPart.MidTanks);
+                    Group("Bình góc, không van", LevelPart.CornerTanks);
+                    Group("Bình góc, van khoá sẵn (người chơi phải mở)", LevelPart.LockedTanks);
+                    Group("Bình góc mồi, van mở sẵn (người chơi phải khoá)", LevelPart.DecoyTanks);
+                }
+                else
+                {
+                    bool mid = GUILayout.Toolbar(_midRoom ? 1 : 0, Rooms) == 1;
+                    if (mid != _midRoom) { _midRoom = mid; GUIUtility.ExitGUI(); }
+                    var all = _midRoom ? LevelPart.MidCustomers : LevelPart.TopCustomers;
+                    foreach (var q in ElementIds.Liquids)
+                        Group("Cần " + LevelEdit.LiquidName(q), Array.FindAll(all, c => c.recipe.Length == 1 && c.recipe[0] == q));
+                    if (_midRoom) Note("Khách cần 2 chất chỉ đứng ở khung trên.");
+                    else Group("Cần 2 chất (khách pha)", Array.FindAll(all, c => c.recipe.Length > 1));
+                }
             GUILayout.Space(8f);
             LevelStage.Magnet = EditorGUILayout.ToggleLeft("Hút vào tâm ô khi thả gần", LevelStage.Magnet);
-            using (new EditorGUI.DisabledScope(!LevelStage.Current))
-                if (GUILayout.Button("Xoay 90° mảnh đang chọn")) LevelStage.Current.TurnSelected();
-            GUILayout.Label("Trong tab Scene:\n• Dời, xoay, nhân bản, xoá như object thường (W, E, Ctrl+D, Delete, Ctrl+Z).\n• Kéo từ chấm này sang chấm kia để nối vòi.\n• Chọn mảnh rồi sửa loại, chất, van ở Inspector.",
-                EditorStyles.wordWrappedMiniLabel);
+            Note("Trong tab Scene:\n• Dời, xoay, nhân bản, xoá như object thường (W, E, Ctrl+D, Delete, Ctrl+Z).\n• Kéo từ chấm này sang chấm kia để nối vòi.");
         }
+
+        static readonly LevelPart[] s_hose = { LevelPart.Hose };
+
+        static void Note(string s) => GUILayout.Label(s, EditorStyles.wordWrappedMiniLabel);
 
         /// <summary>Phòng Scene của câu đang chọn, mở ra nếu đang đóng.</summary>
         LevelStage Stage() => LevelStage.Current ? LevelStage.Current : ShowPuzzle();
 
-        void Group(string title, Item[] items)
+        /// <summary>Bề ngang cho lưới nút ở cột phải (trừ lề và thanh cuộn).</summary>
+        float GridW => position.width - LevelsW - 26f;
+
+        void Group(string title, LevelPart[] parts)
         {
             GUILayout.Space(4f);
             GUILayout.Label(title, EditorStyles.miniBoldLabel);
-            foreach (var it in items)
-                if (PartButton(it.label, it.icon)) Stage()?.Spawn(LevelEdit.NewElement(it.kind, it.arg, it.rot, it.taps));
+            var hit = LevelPart.Grid(GridW, parts);
+            if (hit == null) return;
+            var st = Stage();
+            if (st && hit == LevelPart.Hose) st.SpawnHose();
+            else if (st) st.Spawn(hit.New());
+            GUIUtility.ExitGUI();   // mảnh đang chọn vừa đổi
         }
 
-        static bool PartButton(string label, string icon)
+        /// <summary>Đổi loại mảnh đang chọn trong tab Scene.</summary>
+        void DrawSelected()
         {
-            var r = GUILayoutUtility.GetRect(10f, 28f, GUILayout.ExpandWidth(true));
-            bool hit = GUI.Button(r, GUIContent.none);
-            Fit(icon, new Rect(r.x + 5f, r.y + 3f, 34f, r.height - 6f));
-            GUI.Label(new Rect(r.x + 46f, r.y, r.width - 46f, r.height), label, PartStyle);
-            return hit;
+            var l = LevelStage.Selected();
+            var hose = Selection.activeGameObject ? Selection.activeGameObject.GetComponentInParent<LevelHose>() : null;
+            if (l.Count == 0 && !hose) { Note("Chọn một ống, bình, khách hoặc vòi trong tab Scene để đổi ở đây."); return; }
+            using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
+                if (l.Count > 0) LevelPieceInspector.Draw(l, GridW); else LevelHoseInspector.Draw(hose);
         }
 
-        /// <summary>Hình nhỏ trên nút.</summary>
-        static void Fit(string rel, Rect r)
-        {
-            var t = AssetDatabase.LoadAssetAtPath<Texture2D>(GamePaths.Sprites + "/" + rel);
-            if (t) GUI.DrawTexture(r, t, ScaleMode.ScaleToFit, true);
-        }
-
-        static GUIStyle s_part;
-        static GUIStyle PartStyle => s_part ?? (s_part = new GUIStyle(EditorStyles.label) { alignment = TextAnchor.MiddleLeft });
+        void OnSelectionChange() => Repaint();
 
         // ------------------------------------------------------------------ thông tin + trạng thái
 

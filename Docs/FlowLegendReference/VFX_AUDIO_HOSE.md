@@ -72,7 +72,6 @@ Prefabs (`Prefabs/`, original GUID and .meta) and their original runtime path:
 |---|---|
 | VFX_Shower_Water | `"VFX/InGame/VFX_" + "Shower_" + liquid`, played when the final ShowerConnector gets water |
 | VFX_Hose_Water / VFX_Pipe_Water | water spilling from an open hose or pipe end |
-| VFX_Final_Bubbles | literal `Final_Bubbles` |
 | VFX_PipeConnect_Water | `VFX/InGame/ConnectEffects/VFX_PipeConnect_Water`, connect burst |
 | VFX_Connector_Preview_Connection | ring on the nearest target while dragging |
 | VFX_ConnectorStar | HoseConnectorTweener.VFXStarEffect (blink) |
@@ -82,7 +81,7 @@ Prefabs (`Prefabs/`, original GUID and .meta) and their original runtime path:
 | VFX_Bubbles_Water, VFX_Bubbles_Tank_Left, VFX_Bubbles_Tank_Right | **extracted** from Segment_P_1 (new GUIDs). Root localPosition was zeroed. Originals: Bubbles_Water (0.006, 2.05, -2.75), Tank_L/R (0,0,0) under their pipe |
 
 Changes compared with the verbatim rip:
-- Stripped MonoBehaviours whose scripts we do not have: LiquidSource (Shower, Hose, Pipe), FoamController (Final_Bubbles), LiquidParticle (Liquid_Particle), and missing-script UIParticle components (Confetti_01 ×3, Fiesta).
+- Stripped MonoBehaviours whose scripts we do not have: LiquidSource (Shower, Hose, Pipe), LiquidParticle (Liquid_Particle), and missing-script UIParticle components (Confetti_01 ×3, Fiesta).
 - Hose_Water and Pipe_Water had 6 sub-emitter refs into `GameObject/VFX_Test_Scene.prefab` (GlowImpact, Fizz), which is a 166k-line test scene. These refs are nulled. Asset refs to a non-child system never emit at runtime, so behaviour does not change.
 
 LiquidSource values (raw, `VFX_Liquid` child), re-emitted by FLVfxAudio:

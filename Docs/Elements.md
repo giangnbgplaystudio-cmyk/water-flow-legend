@@ -61,7 +61,7 @@ Cấu trúc một **element prefab**, đặt ở `Prefabs/<Category>/<id>.prefab
 | Sprite part | `Assets/02_Gameplay/Res/Sprites/<nhóm art>/...png`, theo field `sprite` trong `manifest.json` |
 | Prefab part | `Assets/02_Gameplay/Res/Prefabs/Parts/<Group>/part_<part_id>.prefab` |
 | Sprite chất | `Assets/02_Gameplay/Res/Sprites/UI/Liquid/<liquid_id>_icon.png`, `<liquid_id>_label.png` |
-| Hình chất chảy | `Assets/02_Gameplay/Res/Sprites/Liquid/<liquid_id>/flow.png`, `<liquid_id>.mat` |
+| Material nước | `Assets/02_Gameplay/Res/Sprites/Liquid/liquid.mat` (chung 15 chất) |
 | Prefab | `Assets/02_Gameplay/Res/Prefabs/<Category>/<id>.prefab` |
 | Định nghĩa chất | `Assets/02_Gameplay/Res/Data/Liquids/liquid_<id>.asset` |
 | Định nghĩa phần tử | `Assets/02_Gameplay/Res/Data/Elements/element_<id>.asset` |
@@ -183,8 +183,8 @@ Trong trận, `BoardView` dựng ống mềm từ prefab `Hoses/hose_rope_green.
 | xang | Xăng | #6B4A2B | 6.png / GDD |
 | soap | Xà bông | #F7A1D6 | 6.png / GDD |
 
-- `colorDark` được tính tự động: lấy `color` rồi tối đi 35%.
-- `flowMaterial`: material vẽ chất chảy trong ống và vòi, là `Sprites/Liquid/<id>/<id>.mat` (hình `flow.png`). Nếu trống thì tô phẳng bằng `color`.
+- `color` và `colorDark` (viền) của từng chất nằm trong bảng `LiquidSpec` ở `ElementCatalog.cs`.
+- `material`: material vẽ nước trong ống, khớp và bồn, chung `Sprites/Liquid/liquid.mat`. Màu lấy từ `color` (giữa dòng) và `colorDark` (viền).
 - `leakFxPrefab`: tia rò của chất, xem `LeakFx.md`.
 - Lưu ý: `foam` và `soap` đang dùng cùng màu placeholder #F7A1D6. Cần chọn màu khác nhau.
 

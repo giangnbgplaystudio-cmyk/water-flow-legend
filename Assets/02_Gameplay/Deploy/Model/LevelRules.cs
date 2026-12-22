@@ -15,8 +15,8 @@ namespace WaterFlow
         public const float OopsMinTimeLeft = 1f;
         /// <summary>Hoạt cảnh toang, sau đó hoàn tác thao tác cuối.</summary>
         public const float OopsAnimSec = 2.9f;
-        /// <summary>Thanh tiến độ khi xong tầng.</summary>
-        public const float ClearProgressSec = 1.4f;
+        /// <summary>Xong 1 câu: ngắm khách vui chừng này giây rồi mới hiện màn PERFECT.</summary>
+        public const float ClearHoldSec = 1f;
         /// <summary>Thẻ FTUE nhận chạm sau 0,3 giây; đồng hồ dừng khi thẻ hiện.</summary>
         public const float CardTapDelaySec = 0.3f;
         public const float Star3Ratio = 0.5f;

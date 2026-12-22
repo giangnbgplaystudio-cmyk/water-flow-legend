@@ -34,9 +34,9 @@
 
 ### Đổi hình chất lỏng
 
-- `Liquid/<chất>/flow.png`: hình chất lỏng, 256×256, **lát liền mạch cả 4 cạnh**. Ghi đè là đổi ngay, không cần chạy menu.
-- `Liquid/<chất>/<chất>.mat`: `Tile size` = độ lớn hoa văn, `Speed in hoses` = tốc độ chảy trong vòi, `Drift in joints` = tốc độ trôi trong khớp.
-- `Liquid/liquid.shader`: shader chung của 15 chất.
+- Màu từng chất: `Res/Data/Liquids/liquid_<chất>.asset`, `color` = màu giữa dòng, `colorDark` = màu viền. Đổi là thấy ngay, không cần chạy menu.
+- `Liquid/liquid.mat`: tốc độ sóng, độ rõ của bong bóng, màu đầu dòng nước; dùng chung cho 15 chất.
+- `Liquid/liquid.shader`: vẽ nước trong ống, khớp và bồn, không dùng ảnh.
 - Tia rò khi hở ống: `Res/Prefabs/FX/Leak/VFX_Leak_<chất>.prefab` (xem `Docs/LeakFx.md`).
 
 ## Bảng file
@@ -88,13 +88,13 @@
 
 | File | Sinh từ | Dùng ở đâu | Tint |
 |---|---|---|---|
-| `pipe_straight_fill.png` | bóng alpha của `pipe_straight.png`, co 5 px | dải chất lỏng chảy trong ống thẳng | **chất lỏng** |
-| `pipe_elbow_fill.png` | bóng alpha của `pipe_elbow.png`, co 5 px | dải chất lỏng trong cút | **chất lỏng** |
-| `joint_cross_fill.png` | bóng alpha của `joint_cross.png`, co 5 px | chất lỏng trong khớp chữ thập | **chất lỏng** |
+| `pipe_straight_fill.png` | bóng alpha của `pipe_straight.png`, co 11 px (kênh đỏ = khoảng cách tới thành ống) | dải chất lỏng chảy trong ống thẳng | **chất lỏng** |
+| `pipe_elbow_fill.png` | bóng alpha của `pipe_elbow.png`, co 11 px (kênh đỏ = khoảng cách tới thành ống) | dải chất lỏng trong cút | **chất lỏng** |
+| `joint_cross_fill.png` | bóng alpha của `joint_cross.png`, co 11 px (kênh đỏ = khoảng cách tới thành ống) | chất lỏng trong khớp chữ thập | **chất lỏng** |
 | `pipe_elbow_short.png` | vùng x 42, y 0, 110×108 px (tính từ góc trên-trái) của `pipe_elbow.png` | khớp L của màn (`joint_l_rot`, `joint_l_fixed`) | không |
-| `pipe_elbow_short_fill.png` | bóng alpha của `pipe_elbow_short.png`, co 5 px | chất lỏng trong khớp L của màn | **chất lỏng** |
+| `pipe_elbow_short_fill.png` | bóng alpha của `pipe_elbow_short.png`, co 11 px (kênh đỏ = khoảng cách tới thành ống) | chất lỏng trong khớp L của màn | **chất lỏng** |
 | `joint_tee_short.png` | vùng x 11, y 0, 164×109 px (tính từ góc trên-trái) của `joint_tee.png` | khớp T của màn (`joint_t_rot`, `joint_t_fixed`) | không |
-| `joint_tee_short_fill.png` | bóng alpha của `joint_tee_short.png`, co 5 px | chất lỏng trong khớp T của màn | **chất lỏng** |
+| `joint_tee_short_fill.png` | bóng alpha của `joint_tee_short.png`, co 11 px (kênh đỏ = khoảng cách tới thành ống) | chất lỏng trong khớp T của màn | **chất lỏng** |
 
 Toạ độ cắt nằm trong `Deploy/Editor/Elements/ArtRefresh.cs` (mảng `Cuts`). Chỉ phải sửa chỗ này khi đổi kích thước canvas của PNG nguồn.
 

@@ -49,11 +49,6 @@ Shader "WaterFlow/Hose2D"
         [NoScaleOffset] _SkinTex ("Skin Texture (x2)", 2D) = "white" {}
         _SkinTileLen ("Skin Tile Length", Float) = 3
         _SkinV ("Skin V range (min, max)", Vector) = (0, 1, 0, 0)
-        // Liquid (values come from Liquid/<id>/<id>.mat through the property block)
-        [HideInInspector] _FlowOn ("Flow On", Float) = 0
-        [HideInInspector] [NoScaleOffset] _FlowTex ("Flow", 2D) = "white" {}
-        [HideInInspector] _TileSize ("Flow Tile (world)", Float) = 1
-        [HideInInspector] _FlowSpeed ("Flow Speed (world/s)", Float) = 0
     }
     SubShader
     {
@@ -78,7 +73,6 @@ Shader "WaterFlow/Hose2D"
             float _WaterEnd; float _WaterStart; half4 _WaterColor; half4 _WaterBorderColor; half4 _EmptyColor; half4 _WaveColor;
             int _ShouldUseMultipleColors; int _IsFilling; int _IsEmptying; float4 _WaterColors[6];
             float _CoreRadius; float _Hose2DShadow; float _SkinOn; sampler2D _SkinTex; float _SkinTileLen; float4 _SkinV;
-            sampler2D _FlowTex; float _FlowOn; float _TileSize; float _FlowSpeed;
 
             struct appdata { float4 vertex : POSITION; float2 uv : TEXCOORD0; float2 rh : TEXCOORD1; };
             struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float2 rh : TEXCOORD1; float sz : TEXCOORD2; };
@@ -142,13 +136,6 @@ Shader "WaterFlow/Hose2D"
                 bool inside = (t < we) && (ws < t);
                 bool waveEnd = ((we - edge) < t) && (t < we);
                 bool waveStart = (ws < t) && (t < ws + edge);
-                float4 waterCol = _WaterColor;
-                if (_FlowOn > 0.5)
-                {
-                    float ws2 = length(float2(unity_ObjectToWorld._m00, unity_ObjectToWorld._m10));   // hose units -> world
-                    float2 fuv = float2(tSkin * (_VisiblePart * 50.0) * ws2 - _Time.y * _FlowSpeed, y * ws2) / max(_TileSize, 1e-3);
-                    waterCol = tex2D(_FlowTex, fuv);
-                }
                 float3 core;
                 if (waveEnd || waveStart) core = _WaveColor.xyz;
                 else if (inside)
@@ -167,7 +154,7 @@ Shader "WaterFlow/Hose2D"
                     else
                     {
                         float nz3 = nz * nz * nz;
-                        core = nz3 * (waterCol.xyz - _WaterBorderColor.xyz) + _WaterBorderColor.xyz;
+                        core = nz3 * (_WaterColor.xyz - _WaterBorderColor.xyz) + _WaterBorderColor.xyz;
                     }
                 }
                 else core = (nz * 0.699999988 + 0.300000012) * _EmptyColor.xyz;
@@ -182,7 +169,7 @@ Shader "WaterFlow/Hose2D"
                     tc.a *= step(0.0, sv) * step(sv, 1.0);
                     clip(tc.a - 0.001);
                     float wet = (inside || waveEnd || waveStart) ? Inside(ay, _CoreRadius * 0.85, aa) : 0.0;
-                    return half4(lerp(tc.rgb, core, wet * 0.9), tc.a);
+                    return half4(lerp(tc.rgb, core, wet), tc.a);
                 }
                 // depth order of the 3D tube seen from the camera: outline < skin < core
                 float3 c = lerp(_OutlineColor.xyz, skin, Inside(ay, r, aa));

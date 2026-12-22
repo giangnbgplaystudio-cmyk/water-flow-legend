@@ -325,7 +325,7 @@ Ghi chú cho người làm view:
 
 - Chuyển chất từ bit sang id: `ElementIds.LiquidOfBit(bit)`.
 - **Toang:** `r.oops` → gọi `timer.OnOops()`, phát FX toang, đợi `LevelRules.OopsAnimSec` rồi gọi `engine.Undo()`.
-- **Xong câu đố:** `r.solved` → gọi `timer.OnPuzzleCleared()`, chạy thanh tiến độ `ClearProgressSec`, rồi sang câu tiếp theo.
+- **Xong câu đố:** `r.solved` → gọi `timer.OnPuzzleCleared()`, đợi `ClearHoldSec`, hiện màn PERFECT (`PerfectCard`) tới khi bấm CONTINUE, rồi sang câu tiếp theo.
 
 ## 10. Sinh lại màn
 

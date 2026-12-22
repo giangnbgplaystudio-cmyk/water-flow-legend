@@ -41,7 +41,7 @@ namespace WaterFlow.EditorTools
             {
                 case ElementKinds.Joint: SetJoint(e, arg, rotatable); return e;
                 case ElementKinds.Tub: SetTub(e, taps); return e;
-                case ElementKinds.Cap: e.prefabId = ElementIds.EndCap; break;
+                case ElementKinds.Cap: SetCap(e); return e;
                 case ElementKinds.TankMid: e.prefabId = ElementIds.TankMid; e.liquid = arg; break;
                 case ElementKinds.TankCorner: e.prefabId = ElementIds.TankCorner; e.liquid = arg; break;
                 case ElementKinds.Customer:
@@ -61,12 +61,34 @@ namespace WaterFlow.EditorTools
             e.row = Math.Max(0, Math.Min(gridSize - 1, (int)Math.Floor(y)));
         }
 
+        /// <summary>Đổi thành ống I / L / T, cố định hoặc người chơi xoay được. Giữ góc xoay.</summary>
         public static void SetJoint(ElementData e, string shape, bool rotatable)
         {
+            e.kind = ElementKinds.Joint;
             if (e.shape != shape) e.ports = BoardGeometry.DefaultPorts(ElementKinds.Joint, shape);
             e.shape = shape;
             e.rotatable = rotatable;
             e.prefabId = ElementIds.JointPrefab(shape, rotatable);
+            if (!rotatable) e.solvedRot = e.rot;
+        }
+
+        public static void SetCap(ElementData e)
+        {
+            e.kind = ElementKinds.Cap;
+            e.shape = "";
+            e.rotatable = false;
+            e.prefabId = ElementIds.EndCap;
+            e.ports = BoardGeometry.DefaultPorts(ElementKinds.Cap, "");
+            e.solvedRot = e.rot;
+        }
+
+        /// <summary>Miệng mới ứng với miệng cũ sau khi mảnh đổi loại: đúng chỗ cũ, không có thì cùng hướng. -1 = không còn.</summary>
+        public static int MatchPort(List<PortData> was, int port, List<PortData> now)
+        {
+            if (port < 0 || port >= was.Count) return -1;
+            bool Same(PortData a, PortData b) => a.dir == b.dir && Math.Abs(a.dx - b.dx) < 1e-3f && Math.Abs(a.dy - b.dy) < 1e-3f;
+            int i = now.FindIndex(x => Same(x, was[port]));
+            return i >= 0 ? i : now.FindIndex(x => x.dir == was[port].dir && !was.Exists(y => Same(x, y)));
         }
 
         /// <summary>Bồn nước 1 hoặc 2 vòi.</summary>

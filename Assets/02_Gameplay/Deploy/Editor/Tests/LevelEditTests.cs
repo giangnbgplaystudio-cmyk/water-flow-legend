@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 
 namespace WaterFlow.EditorTools.Tests
@@ -193,6 +194,82 @@ namespace WaterFlow.EditorTools.Tests
             Assert.AreEqual(BoardGeometry.ValveY, tank.data.valveY, 1e-4f);
             LevelEdit.SetTub(SceneBoard.Pieces(_root)[0].data, 2);
             Assert.AreEqual(2, Read(basis).elements[0].ports.Count);
+        }
+
+        static LevelPart Part(LevelPiece o, string label) => System.Array.Find(LevelPart.ChoicesFor(o.data), x => x.label == label);
+
+        [Test]
+        public void ChangePipe_KeepsPlaceTurnAndMatchingHoses_UndoRestores()
+        {
+            var basis = Simple(out var joint);
+            var hoses = SceneBoard.Hoses(_root);
+            string before = LevelJsonWriter.Write(Read(basis));
+
+            Undo.IncrementCurrentGroup();
+            SceneBoard.Change(joint, Part(joint, "Chữ T"));
+            var p = Read(basis);
+            Assert.AreEqual("joint_t_fixed", joint.data.prefabId);
+            Assert.AreEqual(new Vector2(1.5f, 1.5f), joint.Pos); Assert.AreEqual(1, joint.Rot);
+            Assert.AreEqual(2, p.hoses.Count);
+            Assert.IsTrue(hoses[0].plug.Attached && hoses[1].plug.Attached, "T vẫn còn hai miệng của ống thẳng");
+
+            Undo.IncrementCurrentGroup();
+            var end = hoses[1].plug.Pos;
+            SceneBoard.Change(joint, Part(joint, "Chữ L xoay"));   // L có miệng Đông, Bắc: mất miệng Tây
+            Read(basis);
+            Assert.IsTrue(hoses[0].plug.Attached); Assert.AreEqual(0, hoses[0].plug.port);
+            Assert.IsFalse(hoses[1].plug.Attached); Assert.AreEqual(end, hoses[1].plug.free);
+
+            Undo.PerformUndo(); Undo.PerformUndo();
+            Assert.AreEqual(before, LevelJsonWriter.Write(Read(basis)));
+        }
+
+        [Test]
+        public void ChangePipe_ToCapAndBack_TubKeepsFirstTap()
+        {
+            Simple(out var joint);
+            var tub = SceneBoard.Pieces(_root)[0];
+            SceneBoard.Change(joint, Part(joint, "Đầu bịt"));
+            Assert.AreEqual(ElementKinds.Cap, joint.data.kind); Assert.AreEqual(1, joint.data.ports.Count);
+            SceneBoard.Change(joint, Part(joint, "Thẳng xoay"));
+            Assert.AreEqual("joint_i_rot", joint.data.prefabId); Assert.AreEqual(2, joint.data.ports.Count);
+            SceneBoard.Change(tub, Part(tub, "Bồn 2 vòi"));
+            SceneBoard.Change(tub, Part(tub, "Bồn 1 vòi"));
+            Assert.IsTrue(SceneBoard.Hoses(_root)[0].anchor.Same(new LevelHose.End { piece = tub, port = 0 }));
+        }
+
+        [Test]
+        public void Parts_EveryChoiceMakesAPlayablePiece()
+        {
+            var lib = AssetDatabase.LoadAssetAtPath<ElementLibrary>(GamePaths.Data + "/ElementLibrary.asset");
+            foreach (var kind in new[] { ElementKinds.Joint, ElementKinds.Tub, ElementKinds.TankMid, ElementKinds.TankCorner, ElementKinds.Customer, ElementKinds.CustomerMid })
+                foreach (var part in LevelPart.ChoicesFor(new ElementData { kind = kind }))
+                {
+                    var d = part.New();
+                    Assert.IsTrue(part.Is(d), part.label);
+                    Assert.IsNotEmpty(d.ports, part.label);
+                    var def = lib.Find(BoardView.PrefabIdOf(d, lib));
+                    Assert.IsTrue(def != null && def.prefab2D, part.label);
+                }
+            foreach (var e in lib.elements)
+                if (e.id.StartsWith("cust_")) Assert.IsTrue(System.Array.Exists(LevelPart.TopCustomers, x => x.arg == e.id), e.id + " không có trong khay khách");
+        }
+
+        [Test]
+        public void ChangeCustomer_SetsWantedLiquids()
+        {
+            var basis = Simple(out _);
+            var fish = SceneBoard.Pieces(_root)[1];
+            SceneBoard.Change(fish, Part(fish, "Ấm trà"));
+            var e = Read(basis).elements[1];
+            Assert.AreEqual("cust_teapot", e.prefabId);
+            CollectionAssert.AreEqual(new[] { ElementIds.Water, ElementIds.Gas }, e.recipe);
+            Assert.AreEqual(ElementIds.MixBadge, e.badgePrefabId);
+            var mid = Put(ElementKinds.CustomerMid, "cust_plant", 0.5f, 0.5f);
+            Assert.IsNull(Part(mid, "Ấm trà"), "khách pha chỉ đứng ở khung trên");
+            SceneBoard.Change(mid, Part(mid, "Cún"));
+            Assert.AreEqual(ElementIds.CustomerMid, mid.data.prefabId);
+            CollectionAssert.AreEqual(new[] { ElementIds.Soap }, mid.data.recipe);
         }
 
         [Test]

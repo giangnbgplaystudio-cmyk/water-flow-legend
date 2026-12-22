@@ -94,6 +94,36 @@ namespace WaterFlow.EditorTools
             return best;
         }
 
+        /// <summary>
+        /// Đổi loại một mảnh đang đặt, giữ vị trí và góc xoay. Vòi ở miệng còn trùng hướng thì giữ nguyên, vòi ở miệng không còn
+        /// nữa thì rời ra tại chỗ. Có ghi Undo (cả mảnh lẫn vòi).
+        /// </summary>
+        public static void Change(LevelPiece o, LevelPart to)
+        {
+            if (to.Is(o.data)) return;
+            string undo = "Đổi thành " + to.label;
+            var was = o.data.ports;
+            var hoses = System.Array.FindAll(Hoses(o.transform.parent), h => h.anchor.piece == o || h.plug.piece == o || h.solved.piece == o);
+            Undo.RecordObject(o, undo);
+            if (hoses.Length > 0) Undo.RecordObjects(hoses, undo);
+            var at = new List<Vector2>();
+            for (int i = 0; i < was.Count; i++) at.Add(o.PortPos(i));
+            to.Apply(o.data);
+            void Keep(ref LevelHose.End e)
+            {
+                if (e.piece != o) return;
+                if (e.port >= 0 && e.port < at.Count) e.free = at[e.port];
+                e.port = LevelEdit.MatchPort(was, e.port, o.data.ports);
+                if (e.port < 0) e.piece = null;
+            }
+            foreach (var h in hoses)
+            {
+                Keep(ref h.anchor); Keep(ref h.plug); Keep(ref h.solved);
+                EditorUtility.SetDirty(h);
+            }
+            EditorUtility.SetDirty(o);
+        }
+
         // ------------------------------------------------------------------ giữ scene khớp dữ liệu
 
         /// <summary>

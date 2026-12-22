@@ -156,12 +156,32 @@ namespace WaterFlow.EditorTools
             if (SceneView.lastActiveSceneView) SceneView.lastActiveSceneView.Focus();
         }
 
-        public void TurnSelected()
+        /// <summary>Các mảnh đang chọn trong tab Scene.</summary>
+        public static List<LevelPiece> Selected()
         {
+            var l = new List<LevelPiece>();
+            if (!Current) return l;
             foreach (var go in Selection.gameObjects)
             {
                 var o = go ? go.GetComponentInParent<LevelPiece>() : null;
-                if (!o || !LevelEdit.CanTurn(o.data)) continue;
+                if (o && !l.Contains(o)) l.Add(o);
+            }
+            return l;
+        }
+
+        /// <summary>Đổi loại các mảnh cùng nhóm với loại vừa bấm; cả lần đổi là một bước Ctrl+Z.</summary>
+        public static void Change(List<LevelPiece> pieces, LevelPart to)
+        {
+            Undo.IncrementCurrentGroup();
+            foreach (var o in pieces)
+                if (Array.IndexOf(LevelPart.ChoicesFor(o.data), to) >= 0) SceneBoard.Change(o, to);
+        }
+
+        public void TurnSelected()
+        {
+            foreach (var o in Selected())
+            {
+                if (!LevelEdit.CanTurn(o.data)) continue;
                 Undo.RecordObject(o.transform, "Xoay 90°");
                 o.transform.localRotation = Quaternion.Euler(0f, 0f, -90f * (o.Rot + 1));
             }

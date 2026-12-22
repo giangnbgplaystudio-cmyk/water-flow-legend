@@ -8,7 +8,7 @@ namespace WaterFlow
 {
     /// <summary>
     /// In-game HUD (Gui_Screens_InGame): level label, stage items (one per puzzle), timer, title, undo, FTUE card, Oops
-    /// banner, floor-clear banner with progress, time-out panel. Also keeps the HUD inside the screen's safe area.
+    /// banner, time-out panel. Also keeps the HUD inside the screen's safe area.
     /// </summary>
     public class GameHud : MonoBehaviour
     {
@@ -22,10 +22,6 @@ namespace WaterFlow
         [Header("Oops")]
         public GameObject oopsRoot;
         public TMP_Text oopsText;
-        [Header("Floor clear")]
-        public GameObject clearRoot;
-        public TMP_Text clearText;
-        public Image clearFill;
         [Header("Time out")]
         public GameObject loseRoot;
         public Button retryButton;
@@ -82,7 +78,6 @@ namespace WaterFlow
         {
             if (cardRoot) cardRoot.SetActive(false);
             if (oopsRoot) oopsRoot.SetActive(false);
-            if (clearRoot) clearRoot.SetActive(false);
             if (loseRoot) loseRoot.SetActive(false);
         }
 
@@ -176,25 +171,6 @@ namespace WaterFlow
         }
 
         public void HideOops() { if (oopsRoot) oopsRoot.SetActive(false); }
-
-        public void ShowClear(string text, float seconds)
-        {
-            if (!clearRoot) return;
-            clearRoot.SetActive(true);
-            if (clearText) clearText.text = text;
-            var t = clearRoot.transform;
-            t.DOKill(true);
-            t.localScale = Vector3.one * 0.5f;
-            t.DOScale(1f, 0.25f).SetEase(Ease.OutBack).SetLink(clearRoot);
-            if (clearFill)
-            {
-                clearFill.DOKill();
-                clearFill.fillAmount = 0f;
-                clearFill.DOFillAmount(1f, seconds).SetEase(Ease.Linear).SetLink(clearRoot);
-            }
-        }
-
-        public void HideClear() { if (clearRoot) clearRoot.SetActive(false); }
 
         public void ShowLose() { if (loseRoot) loseRoot.SetActive(true); }
     }

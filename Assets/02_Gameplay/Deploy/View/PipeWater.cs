@@ -19,6 +19,8 @@ namespace WaterFlow
             public bool placed;
         }
 
+        /// <summary>Half width of the liquid in the pipe art (sprite units): the inside of the glass walls.</summary>
+        const float HalfWidth = 16f / 140f;
         /// <summary>Centre-line radius of the elbow art (sprite units).</summary>
         const float ElbowRadius = 0.2f;
         static readonly int ModeId = Shader.PropertyToID("_PathMode"), CornerId = Shader.PropertyToID("_PathCorner"),
@@ -98,9 +100,9 @@ namespace WaterFlow
                 _mpb.SetFloat(ModeId, mode);
                 _mpb.SetVector(CornerId, corner);
                 _mpb.SetVector(DirId, new Vector4(a.x, a.y, b.x, b.y));
-                // distance at the corner, elbow radius, visible up to
+                // distance at the corner, elbow radius, visible up to, half width
                 float toCorner = p.start + Vector2.Distance(t.TransformPoint(p.ends[p.inlet]), corner);
-                _mpb.SetVector(ParamsId, new Vector4(toCorner, radius, fill >= 1f ? 1e6f : fill * Length, 0f));
+                _mpb.SetVector(ParamsId, new Vector4(toCorner, radius, fill >= 1f ? 1e6f : fill * Length, HalfWidth * Mathf.Abs(t.lossyScale.y)));
                 p.sr.SetPropertyBlock(_mpb);
             }
         }

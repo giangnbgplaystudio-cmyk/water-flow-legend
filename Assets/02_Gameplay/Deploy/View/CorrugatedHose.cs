@@ -13,8 +13,8 @@ namespace WaterFlow
     /// Hose feel (HoseTweener / HoseMovementHandler port; the numbers are in HoseSettings, how they are used is ESTIMATED):
     ///  - SnapTo: hover + plunge sequence of CreateConnectionTween (RECOVERED, see SnapTo).
     ///  - ReturnToRest: free end tweens back over HoseMovementHandler.returnTime (CreateReturnSequence).
-    ///  - Idle: free, not dragged, not connected -> dangle sway (LaunchDangleTween: dangleCurve + dangleCurveVertical).
-    /// The idle motion is an additive offset on lastPoint, removed again at the next LateUpdate, so the base position owned
+    ///  - Free (not dragged, not connected): the end swings about the fixed start like a pendulum, see StepSway.
+    /// The swing is an additive offset on lastPoint, removed again at the next LateUpdate, so the base position owned
     /// by SetFree / SnapTo / ReturnToRest is never drifted.
     /// </summary>
     public class CorrugatedHose : MonoBehaviour
@@ -72,23 +72,17 @@ namespace WaterFlow
         //   h = HoseData.connectorDefaultHeight 0.35 (shouldUseCustomHeight false everywhere), offsetBeforeConnect 2.5,
         //   d = |movable - Finish| = FollowingNode.MaxDistance 0.3 after a drag
         const float ConnectorDefaultHeight = 0.35f, FollowMaxDistance = 0.3f;
-        // RECOVERED: FollowingNode.AutoRotationSpeed 0.96 (slerp factor per frame, @0x1058890)
-        const float AutoRotationSpeed = 0.96f;
         // RECOVERED HoseMovementHandler.boundAngle (serialized, 0 on every hose of P_1..P_3)
         public float boundAngle = 0f;
 
         // ---- set by the board view
-        /// <summary>Multiplies the world-space feel offsets (snap hover / plunge, dangle): scale of this hose on the board.</summary>
+        /// <summary>Multiplies the world-space feel offsets (snap hover / plunge, trail): scale of this hose on the board.</summary>
         [System.NonSerialized] public float feelScale = 1f;
         /// <summary>Liquid in the hose: visible part 0..1 from the fixed start, or from the free end when reversed.</summary>
         [System.NonSerialized] public bool showLiquid;
         [System.NonSerialized] public float liquidFill;
         [System.NonSerialized] public bool liquidReverse;
         [System.NonSerialized] public Color liquidCore, liquidBorder;
-        /// <summary>Material of the liquid (flow texture, tile, speed); null = flat colours.</summary>
-        [System.NonSerialized] public Material flowMaterial;
-        static readonly int FlowTexId = Shader.PropertyToID("_FlowTex"), FlowOnId = Shader.PropertyToID("_FlowOn"),
-            FlowTileId = Shader.PropertyToID("_TileSize"), FlowSpeedId = Shader.PropertyToID("_FlowSpeed");
         // ESTIMATED: the tip (following the trailing node) may not face more than this away from the start->tip chord,
         // otherwise the tube folds back into its own cap when the drag reverses
         const float MaxTipFacingFromChord = 90f;
@@ -102,25 +96,27 @@ namespace WaterFlow
         // 0.02 s, so the rope stepped at 50 Hz. Replayed on a virtual clock; the drawn nodes are interpolated between the
         // last two steps (ESTIMATED, smoothness only: adds at most one step of visual lag, the step physics is unchanged).
         const float RopeSpring = 0.15f, RopeStep = 0.02f;
-        // ESTIMATED: return ease is not serialized anywhere (CreateReturnSequence body not decoded)
-        const Ease ReturnEase = Ease.OutCubic;
-        // ESTIMATED: fade the idle sway in so it never jumps when the hose comes to rest
-        const float DangleFadeIn = 0.6f;
-        // ESTIMATED: vertical dangle duration is not in HoseTweenSettings (only the curve + target); one bounce of
-        // the 0..1 curve over 1.2 s reads as a soft landing bob next to the 7 s horizontal sway
-        const float VerticalDangleDuration = 1.2f;
-
-        // RECOVERED curves (HoseTweenSettings pid 413657), cached once
-        static AnimationCurve s_dangle, s_dangleV;
-        static float s_dangleEnd;
-        static void EnsureCurves()
-        {
-            if (s_dangle != null) return;
-            s_dangle = HoseSettings.DangleCurve();
-            s_dangleV = HoseSettings.DangleCurveVertical();
-            // DOTween's AnimationCurve ease evaluates the curve at (t/duration) * lastKey.time; mirror that here
-            s_dangleEnd = s_dangle[s_dangle.length - 1].time;
-        }
+        const Ease ReturnEase = Ease.OutQuad;   // MEASURED (clip 34.0-34.6 s): remaining distance = (1 - t)^2 over 0.6 s
+        // Swing of the free end, MEASURED on the original's level 1 (zDGemUQXF3M, 18-24 s, a hose lying on its side): the
+        // plug moves only across the hose, never along it (+-0.2 px), period 1.06 s, first swing ~2 deg to each side,
+        // down to a fifth after 4.2 s. The hose keeps its length.
+        const float SwayOmega = 5.93f, SwayDamping = 0.065f;
+        // A hose standing up swings slower (43-47 s: 2.6 s a swing). It dies down to a full stop, dry or pouring.
+        const float SwayOmegaUp = 2.4f;
+        // first swing of a hose lying on its side when a puzzle opens (one standing or hanging starts still), limit: radians
+        const float SwayStart = 0.045f, SwayMax = 0.12f;
+        // Water reaching the open end pushes a hose on its side out straight, then lets it drop (26-28 s); one standing up
+        // is thrown to one side by this much
+        const float PushTime = 0.5f, KickUp = 0.07f;
+        // a rest this close to straight (degrees) is the hose's own droop: it is pulled back straight first, then drops
+        const float NaturalDroop = 15f;
+        // Water running through a connected hose, MEASURED at 68-70 s: the middle moves from side to side, both ends stay,
+        // 2 swings a second, 0.055 x the hose's width to each side, most at 0.6 of the way to the plug, as long as it runs
+        const float FlowHz = 2f, FlowWidth = 0.055f, FlowSkew = 1.4f, FlowMaxOfLength = 0.03f, FlowFade = 0.4f;
+        // share of a speed change of the rest point (return, joint turning) that throws the end: tuned by eye
+        const float SwayInertia = 0.12f;
+        // drag: the plug turns after the finger; the link is longer than MaxDistance so a trembling finger does not shake it
+        const float DragTrail = 0.8f, DragTurnRate = 14f;
 
         /// <summary>Spline points in world space + their summed length (ElasticRopeController.splinePoints / splineLength).</summary>
         public readonly System.Collections.Generic.List<Vector3> SplineWorld = new System.Collections.Generic.List<Vector3>(40);
@@ -142,11 +138,15 @@ namespace WaterFlow
             WaterColorId = Shader.PropertyToID("_WaterColor"), WaterBorderId = Shader.PropertyToID("_WaterBorderColor"),
             FillingId = Shader.PropertyToID("_IsFilling");
 
-        // tween state (HoseTweener.HoseTweenState: Dangling / Returning / Connecting)
-        Tween _returnTween, _snapTween, _dangleTween, _dangleVTween;
+        // tween state (HoseTweener.HoseTweenState: Returning / Connecting)
+        Tween _returnTween, _snapTween;
         bool _returning, _snapping, _connected;
         Vector3 _returnFrom; float _returnE;
-        float _dangleP, _dangleStart, _dangleSide = 1f, _dangleVP = 1f, _dangleVAmp;
+        float _sway, _swayVel, _swayPhase;     // angle of the free end about the fixed start (rad), its speed, phase
+        float _push, _pushFrom, _flow;         // water pushing the free end straight (s left, from), flow wobble 0..1
+        bool _wasPouring;
+        bool _swayInit, _baseValid;
+        Vector3 _basePrev, _baseVel;           // end without the swing, last frame
         Vector3 _restDirLocal, _returnDirFrom;
         Vector3 _trail; bool _trailValid;      // FollowingNode (FinishDirection) world position while dragging
         Sprite _movableSprite;
@@ -165,7 +165,8 @@ namespace WaterFlow
         float _ropeClock;
         Vector3 _wallOut = Vector3.right;   // -hoseRightVector: away from the wall the fixed start is mounted on
         float[,] _bern; int _bernN, _bernPrec;
-        Vector3 _applied;           // additive offset written into lastPoint.position last LateUpdate
+        Vector3 _applied;           // swing offset in lastPoint.localPosition since the last LateUpdate (parent space: the joint may turn)
+        float _appliedTurn;         // and the plug's turn with it (degrees)
 
         public Vector3 RestPosition => lastPoint.parent.TransformPoint(_restLocal);
         public bool IsSnapping => _snapping;
@@ -188,7 +189,6 @@ namespace WaterFlow
 
         void Awake()
         {
-            EnsureCurves();
             _restLocal = lastPoint.localPosition; _restRot = lastPoint.localRotation;
             _restDirLocal = lastDirection.localPosition;
             // RECOVERED CorrugatedHose.Awake @0x10D9F70 -> HoseMovementHandler.Initialize: hoseStartRootPosition =
@@ -227,7 +227,7 @@ namespace WaterFlow
 
         void OnDestroy()
         {
-            Kill(ref _returnTween); Kill(ref _snapTween); Kill(ref _dangleTween); Kill(ref _dangleVTween);
+            Kill(ref _returnTween); Kill(ref _snapTween);
             // runtime-built mesh is not owned by any asset: free it with the hose (levels are rebuilt often)
             if (_mesh) Destroy(_mesh);
         }
@@ -496,21 +496,18 @@ namespace WaterFlow
         /// <summary>Remove the additive idle offset before somebody else takes over lastPoint.</summary>
         void ClearOffset()
         {
-            lastPoint.position -= _applied;
-            _applied = Vector3.zero;
+            lastPoint.localPosition -= _applied;
+            lastPoint.localRotation = Quaternion.Euler(0f, 0f, -_appliedTurn) * lastPoint.localRotation;
+            ForgetOffset();
         }
 
-        void StopIdle()
-        {
-            Kill(ref _dangleTween); Kill(ref _dangleVTween);
-            _dangleVP = 1f;
-        }
+        /// <summary>The seen pose, swing included, becomes the pose.</summary>
+        void ForgetOffset() { _applied = Vector3.zero; _appliedTurn = 0f; }
 
         public void SetFree(Vector3 worldPos)
         {
             // SetFree writes an absolute position, so the old offset is simply forgotten (not subtracted)
-            _applied = Vector3.zero;
-            StopIdle();
+            ForgetOffset();
             Kill(ref _snapTween); _snapping = false;
             Kill(ref _returnTween); _returning = false;
             _connected = false;
@@ -563,15 +560,13 @@ namespace WaterFlow
         /// <summary>HoseTweener.CreateReturnSequence(returnTime, startPosition, ...): free end back to its rest node.</summary>
         public void ReturnToRest()
         {
-            ClearOffset();
-            StopIdle();
+            ForgetOffset();   // start from where the plug is seen
             Kill(ref _snapTween); _snapping = false;
             Kill(ref _returnTween);
             _connected = false;
             _returnFrom = lastPoint.localPosition;
             _returnDirFrom = lastDirection.localPosition;
             _trailValid = false;
-            Vector3 travel = RestPosition - lastPoint.position;
             _returnE = 0f; _returning = true;
             ShowMovableCoupler();
             _returnTween = DOTween.To(() => _returnE, x => _returnE = x, 1f, Mathf.Max(0.01f, returnTime))
@@ -579,13 +574,10 @@ namespace WaterFlow
                 .OnComplete(() =>
                 {
                     _returnTween = null; _returning = false;
+                    ForgetOffset();   // the pose below has no swing in it
                     lastPoint.localPosition = _restLocal; lastPoint.localRotation = _restRot;
                     lastDirection.localPosition = _restDirLocal;
-                    // ESTIMATED use of dangleInertiaReduceCoeff: arrival speed / coeff scales the landing bob,
-                    // and the sway starts in the direction the end was travelling.
-                    float speed = travel.magnitude / Mathf.Max(0.01f, returnTime);
-                    LaunchDangle(travel.x >= 0f ? 1f : -1f, travel.y >= 0f ? 1f : -1f,
-                        Mathf.Clamp01(speed / HoseSettings.DangleInertiaReduceCoeff));
+                    _sway = ToStraight(); _swayVel = 0f; _push = 0f; _swayInit = true; _baseValid = false;   // drops from straight
                 });
         }
 
@@ -598,8 +590,7 @@ namespace WaterFlow
         /// </summary>
         public void SnapTo(Transform target, float hoverDistance, System.Action onConnected = null)
         {
-            ClearOffset();
-            StopIdle();
+            ForgetOffset();   // start from where the plug is seen
             Kill(ref _returnTween); _returning = false;
             Kill(ref _snapTween);
             _connected = true;
@@ -646,7 +637,6 @@ namespace WaterFlow
         public void SnapToInstant(Transform target)
         {
             ClearOffset();
-            StopIdle();
             Kill(ref _returnTween); _returning = false;
             Kill(ref _snapTween); _snapping = false;
             _connected = true;
@@ -665,7 +655,6 @@ namespace WaterFlow
         public void ResetToRestInstant()
         {
             ClearOffset();
-            StopIdle();
             Kill(ref _returnTween); _returning = false;
             Kill(ref _snapTween); _snapping = false;
             _connected = false;
@@ -683,75 +672,103 @@ namespace WaterFlow
         }
 
         /// <summary>
-        /// HoseTweener.LaunchDangleTween (ESTIMATED usage). Horizontal: a 0..1 yoyo over dangleDuration (7 s, RECOVERED)
-        /// eased by dangleCurve (damped overshoot around 1), mapped to a swing of ±dangleTargetValue/2 (0.55 RECOVERED)
-        /// around rest along world X. Vertical: one bounce of dangleCurveVertical × verticalDangleTargetValue
-        /// (0.3 RECOVERED) along world Y, scaled by the arrival inertia.
+        /// One frame of the pendulum: the free end swings about the fixed start at a constant distance, slowly dying down.
+        /// Its joint turning throws it the other way, water reaching the open end pushes it. Returns the offset of the end.
         /// </summary>
-        void LaunchDangle(float side, float vSide, float inertia)
+        Vector3 StepSway(bool free, float dt)
         {
-            Kill(ref _dangleTween); Kill(ref _dangleVTween);
-            _dangleSide = side;
-            _dangleStart = Time.time;
-            _dangleP = 0f;
-            _dangleTween = DOTween.To(() => _dangleP, x => _dangleP = x, 1f, HoseSettings.DangleDuration)
-                .SetEase(Ease.Linear).SetLoops(-1, LoopType.Yoyo);
-            _dangleVAmp = vSide * inertia;
-            _dangleVP = 1f;
-            if (inertia > 0.001f)
+            Vector3 pos = lastPoint.position, arm = pos - firstPoint.position; arm.z = 0f;
+            float len = arm.magnitude;
+            Vector3 vel = _baseValid && dt > 1e-5f ? (pos - _basePrev) / dt : Vector3.zero, dv = vel - _baseVel;
+            if (!_baseValid) dv = Vector3.zero;
+            _basePrev = pos; _baseVel = vel; _baseValid = true;
+            if (!free || len < 1e-3f) { _sway = _swayVel = _push = 0f; _swayInit = true; return Vector3.zero; }
+            float up = Mathf.Max(0f, Outward().y), side = 1f - up * up;
+            float omega = Mathf.Lerp(SwayOmegaUp, SwayOmega, side);
+            if (!_swayInit)
             {
-                _dangleVP = 0f;
-                _dangleVTween = DOTween.To(() => _dangleVP, x => _dangleVP = x, 1f, VerticalDangleDuration)
-                    .SetEase(Ease.Linear).OnComplete(() => _dangleVTween = null);
+                _swayInit = true;
+                _swayPhase = Random.value * 6.2832f;   // hoses do not swing in step
+                float start = SwayStart * Mathf.Abs(Outward().x);
+                _sway = start * Mathf.Cos(_swayPhase); _swayVel = start * omega * Mathf.Sin(_swayPhase);
             }
+            bool pouring = showLiquid && liquidFill >= 1f && !liquidReverse;
+            if (pouring && !_wasPouring)
+            {
+                if (ToStraight() != 0f) { _push = PushTime; _pushFrom = _sway; }
+                else _swayVel += (_swayPhase > 3.1416f ? 1f : -1f) * KickUp * omega;
+            }
+            _wasPouring = pouring;
+            if (_push > 0f)
+            {
+                _push -= dt;
+                float left = Mathf.Clamp01(_push / PushTime);
+                _sway = Mathf.Lerp(ToStraight(), _pushFrom, left * left); _swayVel = 0f;
+                return Quaternion.Euler(0f, 0f, _sway * Mathf.Rad2Deg) * arm - arm;
+            }
+            _swayVel -= SwayInertia * (arm.x * dv.y - arm.y * dv.x) / (len * len);
+            const int sub = 4;
+            float h = Mathf.Min(dt, 0.05f) / sub;
+            for (int i = 0; i < sub; i++)
+            {
+                _swayVel += (-omega * omega * _sway - 2f * SwayDamping * omega * _swayVel) * h;
+                _sway += _swayVel * h;
+            }
+            float max = Mathf.Max(SwayMax, Mathf.Abs(ToStraight()));
+            if (Mathf.Abs(_sway) > max) { _sway = Mathf.Sign(_sway) * max; if (_sway * _swayVel > 0f) _swayVel = 0f; }
+            return Quaternion.Euler(0f, 0f, _sway * Mathf.Rad2Deg) * arm - arm;
+        }
+
+        /// <summary>World direction straight out of the fixed end.</summary>
+        Vector2 Outward() => ((Vector2)(firstDirection.position - firstPoint.position)).normalized;
+
+        /// <summary>Swing angle (rad) at which the resting hose is straight; 0 when its rest is bent for another reason.</summary>
+        float ToStraight()
+        {
+            float droop = Vector2.SignedAngle(Outward(), RestWorld - firstPoint.position);
+            return Mathf.Abs(droop) > 1f && Mathf.Abs(droop) <= NaturalDroop ? -droop * Mathf.Deg2Rad : 0f;
+        }
+
+        /// <summary>The hose bends as one arc, so the plug turns about twice as far as the end moves round.</summary>
+        float TurnPerSway()
+        {
+            float s = ToStraight();
+            if (s == 0f) return 2f;
+            return Mathf.Clamp(-Vector2.SignedAngle(Outward(), RestRotWorld * Vector3.right) * Mathf.Deg2Rad / s, 0.5f, 3f);
         }
 
         void LateUpdate()
         {
             // take last frame's additive offset back out (SetFree already discarded it if it ran this frame)
-            lastPoint.position -= _applied;
-            _applied = Vector3.zero;
+            ClearOffset();
+            Transform par = lastPoint.parent;
 
             if (_returning)
             {
                 // _returnE is the eased 0..1 progress driven by the return tween
-                lastPoint.localPosition = Vector3.LerpUnclamped(_returnFrom, _restLocal, _returnE);
-                lastPoint.localRotation = Quaternion.Slerp(lastPoint.localRotation, _restRot, _returnE);
+                // to the straight pose; it drops to its rest from there
+                float s = ToStraight() * Mathf.Rad2Deg;
+                Vector3 first = firstPoint.position, to = first + Quaternion.Euler(0f, 0f, s) * (RestWorld - first);
+                to.z = RestWorld.z;
+                lastPoint.localPosition = Vector3.LerpUnclamped(_returnFrom, par ? par.InverseTransformPoint(to) : to, _returnE);
+                lastPoint.localRotation = Quaternion.Slerp(lastPoint.localRotation, Quaternion.Euler(0f, 0f, s * TurnPerSway()) * _restRot, _returnE);
                 lastDirection.localPosition = Vector3.LerpUnclamped(_returnDirFrom, _restDirLocal, _returnE);
             }
             if (dragging) UpdateFollowingNode();
             else _trailValid = false;
 
-            bool idle = !dragging && !_connected && !_returning && !_snapping;
-            if (!idle) { if (_dangleTween != null) StopIdle(); }
-            else if (_dangleTween == null)
-            {
-                // first idle frame (level start or interrupted tween): random phase so hoses do not sway in sync
-                LaunchDangle(Random.value < 0.5f ? -1f : 1f, 1f, 0f);
-                _dangleTween.Goto(Random.value * HoseSettings.DangleDuration, true);
-            }
-
-            Vector3 offset = Vector3.zero;
-            if (idle)
-            {
-                EnsureCurves();   // statics are wiped by a script reload during Play (Awake does not run again)
-                float fade = Mathf.SmoothStep(0f, 1f, (Time.time - _dangleStart) / DangleFadeIn);
-                float h = s_dangle.Evaluate(_dangleP * s_dangleEnd) - 0.5f;
-                offset += Vector3.right * (_dangleSide * HoseSettings.DangleTargetValue * h * fade * feelScale);
-                if (_dangleVP < 1f)
-                    offset += Vector3.up * (_dangleVAmp * HoseSettings.VerticalDangleTargetValue * s_dangleV.Evaluate(_dangleVP) * feelScale);
-            }
-            if (offset != Vector3.zero)
-            {
-                lastPoint.position += offset;
-                _applied = offset;
-            }
+            Vector3 offset = StepSway(!dragging && !_connected && !_snapping && !_returning, Time.deltaTime);
+            _applied = par ? par.InverseTransformVector(offset) : offset;
+            _appliedTurn = _sway * Mathf.Rad2Deg * TurnPerSway();
+            lastPoint.localPosition += _applied;
+            lastPoint.localRotation = Quaternion.Euler(0f, 0f, _appliedTurn) * lastPoint.localRotation;
+            _flow = Mathf.MoveTowards(_flow, _connected && !_snapping && showLiquid && liquidFill > 0f ? 1f : 0f, Time.deltaTime / FlowFade);
             UpdateSpline();
         }
 
         /// <summary>
         /// FollowingNode (FinishDirection) while dragging: trails the dragged Finish at MaxDistance 0.3 (RECOVERED), the
-        /// tip turns to face away from it with AutoRotationSpeed 0.96 (RECOVERED). The trailing rule (node pulled
+        /// tip turns to face away from it. The trailing rule (node pulled
         /// along like a rope link) and the chord bound are ESTIMATED readings of UpdatePosition @0x10578D8.
         /// </summary>
         void UpdateFollowingNode()
@@ -771,9 +788,9 @@ namespace WaterFlow
                     face = Quaternion.Euler(0f, 0f, Mathf.Sign(a) * max) * chord.normalized;
             }
             float ang = Mathf.Atan2(face.y, face.x) * Mathf.Rad2Deg;
-            lastPoint.rotation = Quaternion.Slerp(lastPoint.rotation, Quaternion.Euler(0f, 0f, ang), AutoRotationSpeed);
+            lastPoint.rotation = Quaternion.Slerp(lastPoint.rotation, Quaternion.Euler(0f, 0f, ang), 1f - Mathf.Exp(-DragTurnRate * Time.deltaTime));
             lastDirection.localPosition = new Vector3(-FollowMaxDistance, 0f, 0f);
-            _trail = tip - face * FollowMaxDistance;
+            _trail = tip - face * (DragTrail * feelScale);
             _trail.z = tip.z;
         }
 
@@ -922,6 +939,26 @@ namespace WaterFlow
             }
         }
 
+        /// <summary>Most a middle node may trail its place on the curve (x the distance between the two ends): beyond that a
+        /// short hose folds over itself.</summary>
+        const float MaxNodeLag = 0.12f;
+        Vector3 _carryPos; Quaternion _carryRot; bool _carryValid;
+
+        /// <summary>The body turns and moves with the fixed end (joint rotation); only the free end's own motion makes it trail.</summary>
+        void CarryNodes(int n)
+        {
+            Vector3 pos = firstPoint.position; Quaternion rot = firstPoint.rotation;
+            Quaternion turn = rot * Quaternion.Inverse(_carryRot);
+            if (_carryValid && (pos != _carryPos || Quaternion.Angle(turn, Quaternion.identity) > 0.01f))
+                for (int i = 1; i < n - 1; i++)
+                {
+                    _nodes[i] = pos + turn * (_nodes[i] - _carryPos);
+                    _prevNodes[i] = pos + turn * (_prevNodes[i] - _carryPos);
+                    _inertia[i] = turn * _inertia[i];
+                }
+            _carryPos = pos; _carryRot = rot; _carryValid = true;
+        }
+
         void UpdateSpline()
         {
             var meshT = _mr.transform;
@@ -949,6 +986,8 @@ namespace WaterFlow
                 _nodesInit = true; _ropeClock = 0f;
                 System.Array.Copy(_nodes, _prevNodes, n);
             }
+            CarryNodes(n);
+            float maxLag = MaxNodeLag * Vector3.Distance(first, last);
             _ropeClock += Mathf.Max(0f, Time.deltaTime);
             int guard = 0;
             while (_ropeClock >= RopeStep && guard++ < 8)
@@ -960,6 +999,8 @@ namespace WaterFlow
                 {
                     Vector3 v = _inertia[i] + (_target[i] - _nodes[i]) * RopeSpring;
                     Vector3 p = _nodes[i] + v; p.z = z;
+                    Vector3 lag = p - _target[i];
+                    if (lag.sqrMagnitude > maxLag * maxLag) { p = _target[i] + lag.normalized * maxLag; v = p - _nodes[i]; }
                     _nodes[i] = p;
                     _inertia[i] = v * inertiaCoeff;
                 }
@@ -977,12 +1018,21 @@ namespace WaterFlow
             Uniform(_draw, _ord);
             float lc = Mathf.Clamp01(realToAverageLerpCoeff);
             for (int i = 0; i < n; i++) _line[i] = _draw[i] + lc * (_ord[i] - _draw[i]);
+            Vector3 wobble = Vector3.zero;
+            if (_flow > 0f)
+            {
+                float scale = Mathf.Abs(meshT.lossyScale.x);
+                float amp = Mathf.Min(FlowWidth * 2f * largeRadius, FlowMaxOfLength * SplineLength) * scale * Mathf.SmoothStep(0f, 1f, _flow);
+                Vector2 chord = ((Vector2)(last - first)).normalized;
+                wobble = new Vector3(-chord.y, chord.x, 0f) * (amp * Mathf.Sin(Time.time * FlowHz * 6.2832f + _swayPhase));
+            }
             float len = 0f;
             SplineWorld.Clear();
             for (int j = 0; j < steps; j++)
             {
                 Vector3 p = Vector3.zero;
                 for (int q = 0; q < n; q++) p += _bern[q, j] * _line[q];
+                if (_flow > 0f) p += wobble * Mathf.Sin(Mathf.PI * Mathf.Pow(j / (float)(steps - 1), FlowSkew));
                 SplineWorld.Add(p);
                 Vector3 l = meshT.InverseTransformPoint(p);
                 _pts[j] = new Vector4(l.x, l.y, l.z, 0f);
@@ -1007,15 +1057,6 @@ namespace WaterFlow
                 _mpb.SetColor(WaterColorId, liquidCore);
                 _mpb.SetColor(WaterBorderId, liquidBorder);
                 _mpb.SetInt(FillingId, f > 0f && f < 1f ? 1 : 0);
-                var flowTex = flowMaterial ? flowMaterial.GetTexture(FlowTexId) : null;
-                _mpb.SetFloat(FlowOnId, flowTex ? 1f : 0f);
-                if (flowTex)
-                {
-                    _mpb.SetTexture(FlowTexId, flowTex);
-                    _mpb.SetFloat(FlowTileId, flowMaterial.GetFloat(FlowTileId));
-                    float v = flowMaterial.GetFloat(FlowSpeedId);
-                    _mpb.SetFloat(FlowSpeedId, liquidReverse ? -v : v);
-                }
             }
             else
             {

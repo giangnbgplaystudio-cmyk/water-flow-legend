@@ -21,9 +21,9 @@ namespace WaterFlow
     public class ConnectorBlink : MonoBehaviour
     {
         const float HalfPulse = 0.5f, PeakScale = 1.2f;
-        // the original doubles the colour of a saturated green cap; our caps are pastel and would burn out to plain white
         const float PopScale = 1.2f, PopDuration = 0.22f;
-        const float PeakTint = 1.2f;
+        // the original doubles the colour of a saturated green cap; our caps are pastel and would burn out to plain white
+        const float PeakTint = 1.35f;
         /// <summary>The cap art is drawn at 2.76 x the hose scale; effects are authored at hose scale 1.</summary>
         const float ArtScale = 2.76f;
         static readonly Vector3 StarOffset = new Vector3(-1f, 0f, -5f);
@@ -34,7 +34,10 @@ namespace WaterFlow
         MaterialPropertyBlock _mpb;
         Sequence _seq;
         GameObject _star;
-        Vector3 _baseScale;
+        Vector3 _baseScale, _basePos;
+        float _size = 1f;
+
+        static Material _tintMaterial;
 
         public bool IsBlinking { get; private set; }
 
@@ -51,14 +54,34 @@ namespace WaterFlow
         {
             _r = GetComponent<Renderer>();
             _mpb = new MaterialPropertyBlock();
+            // the default sprite material has no tint: without the board's own sprite shader the cap would grow but never flash
+            if (_r is SpriteRenderer && _r.sharedMaterial && !_r.sharedMaterial.HasProperty(TintId))
+            {
+                if (!_tintMaterial) { var sh = Shader.Find("WaterFlow/Sprite2D"); if (sh) _tintMaterial = new Material(sh) { hideFlags = HideFlags.DontSave }; }
+                if (_tintMaterial) _r.sharedMaterial = _tintMaterial;
+            }
             // RECOVERED scales to Vector3.one * 1.2 / Vector3.one; our Mesh objects may carry an import scale, so the
             // pulse is relative to it (identical when the base scale is 1).
             _baseScale = transform.localScale;
+            _basePos = transform.localPosition;
         }
+
+        Vector3 SpriteMiddle => _r is SpriteRenderer sr && sr.sprite && sr.drawMode == SpriteDrawMode.Simple ? sr.sprite.bounds.center : Vector3.zero;
+
+        /// <summary>Size of the cap (1 = rest) about the middle of its art. The pivot of the cap sprites is where they join the
+        /// pipe, so scaling the transform alone would push the cap along the pipe.</summary>
+        void SetSize(float k)
+        {
+            _size = k;
+            transform.localScale = _baseScale * k;
+            transform.localPosition = _basePos + transform.localRotation * Vector3.Scale(SpriteMiddle, _baseScale * (1f - k));
+        }
+
+        Tween SizeTo(float from, float to, float time) => DOVirtual.Float(from, to, time, SetSize);
 
         /// <summary>Rest size / current size of a cap (1 unless it is pulsing).</summary>
         public static float RestRatio(Renderer r) =>
-            r.TryGetComponent<ConnectorBlink>(out var b) && Mathf.Abs(r.transform.localScale.x) > 1e-5f ? b._baseScale.x / r.transform.localScale.x : 1f;
+            r.TryGetComponent<ConnectorBlink>(out var b) && b._size > 1e-5f ? 1f / b._size : 1f;
 
         void SetTint(float p)
         {
@@ -74,7 +97,7 @@ namespace WaterFlow
             {
                 _star = Instantiate(starPrefab, transform);
                 _star.transform.localScale = Vector3.one / ArtScale;
-                _star.transform.position += StarOffset * (Mathf.Abs(transform.lossyScale.x) / ArtScale);
+                _star.transform.position = transform.TransformPoint(SpriteMiddle) + StarOffset * (Mathf.Abs(transform.lossyScale.x) / ArtScale);
                 VfxAudio.FollowScale(_star);
             }
             var ps = _star ? _star.GetComponentInChildren<ParticleSystem>() : null;
@@ -83,9 +106,9 @@ namespace WaterFlow
             IsBlinking = true;
             var s = DOTween.Sequence();
             s.Append(DOVirtual.Float(1f, PeakTint, HalfPulse, SetTint).SetEase(Ease.OutSine));
-            s.Join(transform.DOScale(_baseScale * PeakScale, HalfPulse).SetEase(Ease.OutCubic));
+            s.Join(SizeTo(1f, PeakScale, HalfPulse).SetEase(Ease.OutCubic));
             s.Append(DOVirtual.Float(PeakTint, 1f, HalfPulse, SetTint).SetEase(Ease.InSine));
-            s.Join(transform.DOScale(_baseScale, HalfPulse).SetEase(Ease.InCubic));
+            s.Join(SizeTo(PeakScale, 1f, HalfPulse).SetEase(Ease.InCubic));
             s.SetAutoKill(false);
             s.OnComplete(() => s.Restart());
             s.SetLink(gameObject);
@@ -113,9 +136,9 @@ namespace WaterFlow
         {
             StopBlink();
             if (_seq != null && _seq.IsActive()) _seq.Kill();
-            transform.localScale = _baseScale * PopScale;
+            SetSize(PopScale);
             var s = DOTween.Sequence();
-            s.Append(transform.DOScale(_baseScale, PopDuration).SetEase(Ease.OutBack, 3f));
+            s.Append(SizeTo(PopScale, 1f, PopDuration).SetEase(Ease.OutBack, 3f));
             s.Join(DOVirtual.Float(PeakTint, 1f, PopDuration, SetTint));
             s.SetLink(gameObject);
             _seq = s;
@@ -125,7 +148,7 @@ namespace WaterFlow
         {
             if (_seq != null && _seq.IsActive()) _seq.Kill();
             _seq = null; IsBlinking = false;
-            transform.localScale = _baseScale;
+            SetSize(1f);
             SetTint(1f);
         }
     }

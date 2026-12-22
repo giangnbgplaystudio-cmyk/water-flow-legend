@@ -12,11 +12,13 @@ namespace WaterFlow
         public string id;
         public string displayName;
 
+        [Tooltip("Màu lõi sáng ở giữa ống / vòi / bình.")]
         public Color color = Color.white;
+        [Tooltip("Màu viền tối sát thành ống; cũng là màu khoảng trống phía trên mặt nước trong bình.")]
         public Color colorDark = Color.gray;
 
-        [Tooltip("Hình chất lỏng chảy trong ống / vòi: Sprites/Liquid/<id>/<id>.mat (shader Liquid/liquid.shader + flow.png). Trống = tô màu phẳng.")]
-        public Material flowMaterial;
+        [Tooltip("Material vẽ chất lỏng, dùng chung cho mọi chất: Sprites/Liquid/liquid.mat (shader liquid.shader).")]
+        public Material material;
 
         public Sprite icon;
         public Sprite label;

@@ -308,13 +308,12 @@ namespace WaterFlow.EditorTools
                 var def = LoadOrCreate<LiquidDefinition>(LiquidDataDir + "/liquid_" + ls.id + ".asset", ref liquidsCreated);
                 def.id = ls.id;
                 def.displayName = ls.displayName;
-                def.color = ElementCatalog.Hex(ls.hex);
-                def.colorDark = Color.Lerp(def.color, Color.black, 0.35f);
-                def.colorDark.a = 1f;
+                def.color = ElementCatalog.Hex(ls.core);
+                def.colorDark = ElementCatalog.Hex(ls.border);
                 icons.TryGetValue(ls.id, out var mi);
                 def.icon = LoadSprite(ResolvePath(MiniJson.GetString(mi, "icon")) ?? (SpriteRoot + "/UI/Liquid/" + ls.id + "_icon.png"));
                 def.label = LoadSprite(ResolvePath(MiniJson.GetString(mi, "label")) ?? (SpriteRoot + "/UI/Liquid/" + ls.id + "_label.png"));
-                def.flowMaterial = AssetDatabase.LoadAssetAtPath<Material>(SpriteRoot + "/Liquid/" + ls.id + "/" + ls.id + ".mat");
+                def.material = AssetDatabase.LoadAssetAtPath<Material>(SpriteRoot + "/Liquid/liquid.mat");
                 if (def.icon != null) liquidIconCount++;
                 EditorUtility.SetDirty(def);
                 liquidList.Add(def);
@@ -609,14 +608,24 @@ namespace WaterFlow.EditorTools
 
         private const string DerivedTag = "Derived:";
 
-        /// <summary>Sinh PNG của part từ art nguồn (deriveFrom): bóng alpha của art, co vào deriveErode px, tô trắng
-        /// (để code nhân màu chất). Sinh lại khi art nguồn đổi (md5 nguồn lưu trong userData). Trả về true nếu đã ghi.</summary>
+        /// <summary>Các mép ảnh mà ống chạy ra tới (đầu ống hở); mép còn lại là thành ống.</summary>
+        private static string OpenEnds(string sprite)
+        {
+            var n = Path.GetFileNameWithoutExtension(sprite);
+            return n.StartsWith("pipe_elbow") ? "WS" : n.StartsWith("joint_tee") ? "WES" : n.StartsWith("joint_cross") ? "WENS" : "WE";
+        }
+
+        /// <summary>Khoảng cách (px) từ thành ống tới giữa lòng ống, ứng với R = 255 của ảnh *_fill.</summary>
+        private const float FillDepth = 16f;
+
+        /// <summary>Sinh PNG của part từ art nguồn (deriveFrom): alpha = lòng ống (bóng của art co vào deriveErode px),
+        /// R = khoảng cách tới thành ống, để liquid.shader tô viền tối sát thành. Sinh lại khi art nguồn đổi (md5 nguồn lưu trong userData). Trả về true nếu đã ghi.</summary>
         private static bool EnsureDerivedFile(PartSpec spec)
         {
             var srcFull = ToFullPath(spec.deriveFrom);
             if (!File.Exists(srcFull)) return EnsureSpriteFile(spec);
             var srcBytes = File.ReadAllBytes(srcFull);
-            var tag = DerivedTag + Md5(srcBytes) + ":" + spec.deriveErode;
+            var tag = DerivedTag + Md5(srcBytes) + ":" + spec.deriveErode + ":d";
             var full = ToFullPath(spec.sprite);
             if (File.Exists(full) && AssetImporter.GetAtPath(spec.sprite) is TextureImporter old && old.userData == tag) return false;
 
@@ -626,19 +635,26 @@ namespace WaterFlow.EditorTools
             var sp = src.GetPixels32();
             Object.DestroyImmediate(src);
             var solid = new bool[w * h];
+            var open = OpenEnds(spec.sprite);
             for (int i = 0; i < sp.Length; i++) solid[i] = sp[i].a > 160;
             var px = new Color32[w * h];
             for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
             {
-                bool inside = solid[y * w + x];
-                // Co theo trục dọc/ngang (đủ cho ống thẳng, cút, T, chữ thập). Mép trái/phải của ảnh không co,
-                // để dải lát vẫn nối liền.
-                for (int k = 1; inside && k <= e; k++)
-                    inside = (y - k < 0 || solid[(y - k) * w + x]) && (y + k >= h || solid[(y + k) * w + x]) &&
-                             (x - k < 0 || solid[y * w + x - k]) && (x + k >= w || solid[y * w + x + k]) &&
-                             y - k >= 0 && y + k < h;
-                px[y * w + x] = inside ? new Color32(255, 255, 255, 235) : new Color32(255, 255, 255, 0);
+                // khoảng cách tới px trống gần nhất; ngoài mép ảnh chỉ tính là trống ở phía thành ống
+                int reach = e + (int)FillDepth;
+                float d2 = solid[y * w + x] ? reach * reach : 0f;
+                for (int j = -reach; d2 > 0f && j <= reach; j++)
+                for (int i = -reach; i <= reach; i++)
+                {
+                    if (i * i + j * j >= d2) continue;
+                    int u = x + i, v = y + j;
+                    if (u < 0 && open.Contains("W") || u >= w && open.Contains("E") || v < 0 && open.Contains("S") || v >= h && open.Contains("N")) continue;
+                    if (u < 0 || u >= w || v < 0 || v >= h || !solid[v * w + u]) d2 = i * i + j * j;
+                }
+                float depth = Mathf.Sqrt(d2) - e;
+                var r = (byte)Mathf.RoundToInt(255f * Mathf.Clamp01(depth / FillDepth));
+                px[y * w + x] = new Color32(r, r, r, (byte)Mathf.RoundToInt(255f * Mathf.Clamp01(depth)));
             }
             var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
             tex.SetPixels32(px);

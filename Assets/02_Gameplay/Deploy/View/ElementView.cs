@@ -85,14 +85,21 @@ namespace WaterFlow
             foreach (var sr in liquidTinted) Paint(sr, liquid);
         }
 
-        /// <summary>Vẽ chất lỏng lên một sprite "fill": material riêng của chất (flow.png) nếu có, không thì tô màu phẳng.</summary>
+        static readonly int CoreId = Shader.PropertyToID("_CoreColor"), BorderId = Shader.PropertyToID("_BorderColor");
+        static MaterialPropertyBlock s_block;
+
+        /// <summary>Vẽ chất lỏng lên một sprite "fill": lõi màu color, viền màu colorDark (shader Liquid2D).</summary>
         public static void Paint(SpriteRenderer sr, LiquidDefinition liquid)
         {
             if (sr == null) return;
-            var mat = liquid != null ? liquid.flowMaterial : null;
-            if (mat != null && sr.sharedMaterial != mat) sr.sharedMaterial = mat;
-            var c = liquid != null && mat == null ? liquid.color : Color.white;
-            if (sr.color != c) sr.color = c;
+            if (sr.color != Color.white) sr.color = Color.white;
+            if (liquid == null) return;
+            if (liquid.material != null && sr.sharedMaterial != liquid.material) sr.sharedMaterial = liquid.material;
+            s_block ??= new MaterialPropertyBlock();
+            sr.GetPropertyBlock(s_block);
+            s_block.SetColor(CoreId, liquid.color);
+            s_block.SetColor(BorderId, liquid.colorDark);
+            sr.SetPropertyBlock(s_block);
         }
 
         public void SetRotationStep(int step)

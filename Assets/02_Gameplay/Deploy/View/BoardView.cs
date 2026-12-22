@@ -45,8 +45,6 @@ namespace WaterFlow
         public Sprite[] pipeFills = new Sprite[0];
         [Tooltip("Overlap (board units) of the pipe cap and the hose plug when connected: their outlines merge.")]
         public float capOverlap = 0.012f;
-        [Tooltip("Rest pose bend of free hoses (deg, alternating sign).")]
-        public float restBend = 22f;
 
         // prefab geometry: element prefabs at scale 0.55 have 1 board unit = 1.1 world (2 prefab units per cell:
         // pipe d_1 0.4 u = 0.2 cell, joint arms 0.58 u = BoardGeometry.ArmLen 0.29 -> mouth pivots)
@@ -98,7 +96,6 @@ namespace WaterFlow
             public bool hasGoal;
             public bool reverse, filling, draining;
             public Color core, border;
-            public Material flowMat;
             public int order;
         }
 
@@ -209,8 +206,10 @@ namespace WaterFlow
                 _plumber = Instantiate(plumberPrefab, _root);
                 _plumber.name = "Plumber";
                 _plumber.transform.localScale = Vector3.one * (ElementScale * plumberScale);
-                // in front of the tub's tap pipe (ref), behind the hoses (order 30+)
-                foreach (var r in _plumber.GetComponentsInChildren<SpriteRenderer>(true)) r.sortingOrder += 12;
+                // behind every pipe, tank and hose (0 and up), in front of the floor strip (-5)
+                var body = new List<SpriteRenderer>(_plumber.GetComponentsInChildren<SpriteRenderer>(true));
+                body.Sort((a, b) => a.sortingOrder.CompareTo(b.sortingOrder));
+                for (int i = 0; i < body.Count; i++) body[i].sortingOrder = Mathf.Min(-4 + i, -1);
             }
         }
 
@@ -225,7 +224,7 @@ namespace WaterFlow
             return any;
         }
 
-        /// <summary>Ref layout: the plumber stands on the floor right of the tub, in front of the tub's tap pipe (which runs
+        /// <summary>Ref layout: the plumber stands on the floor right of the tub, behind the tub's tap pipe (which runs
         /// right along the floor, then up), between the tub body and the riser. Shrinks to the room if needed; with no tub
         /// he stands at the default tub spot.</summary>
         void PlacePlumber()
@@ -292,7 +291,7 @@ namespace WaterFlow
         {
             float best = Mathf.Min(p.x - B2W(-boundLeft, 0f).x, B2W(N + boundRight, 0f).x - p.x);
             foreach (var kv in _obstacles) if (kv.Key != ignoreElem) best = Mathf.Min(best, BoxDist(kv.Value, p));
-            foreach (var q in _hoseRestPts) best = Mathf.Min(best, Vector2.Distance(p, q) - 0.55f * PipeWorld);
+            foreach (var q in _hoseRestPts) best = Mathf.Min(best, Vector2.Distance(p, q) - _hoseGap * PipeWorld);
             return best;
         }
 
@@ -394,21 +393,21 @@ namespace WaterFlow
 
         static readonly string[] OneCellPipes = { "joint_i_fixed", "joint_i_rot", "joint_l_fixed", "joint_l_rot", "joint_t_fixed", "joint_t_rot", "joint_cross" };
 
-        /// <summary>Liquid standing in the open tub: the body's own shape, with waves and rising bubbles (Liquid2D path mode 4).</summary>
+        /// <summary>Liquid standing in the open tub: the body's own shape, with one slow wave and rising bubbles (Liquid2D path mode 4).</summary>
         void AddTankLiquid(Elem e)
         {
             SpriteRenderer body = null;
             foreach (var r in e.go.GetComponentsInChildren<SpriteRenderer>(true)) if (r.sprite && r.sprite.name == "tub_body") body = r;
             var liq = Liquid(e.d.liquid);
             if (!liq) liq = Liquid(ElementIds.Water);
-            if (!body || !liq || !liq.flowMaterial) return;
+            if (!body || !liq || !liq.material) return;
             foreach (var r in e.go.GetComponentsInChildren<SpriteRenderer>(true)) if (r.sortingOrder > body.sortingOrder) r.sortingOrder++;
             var go = new GameObject("TankLiquid");
             go.transform.SetParent(body.transform, false);
-            const float inset = 0.92f;
+            var inset = new Vector3(0.88f, 0.94f, 1f);   // glass walls left visible
             Vector3 c = body.sprite.bounds.center;
-            go.transform.localScale = new Vector3(inset, inset, 1f);
-            go.transform.localPosition = c * (1f - inset);
+            go.transform.localScale = inset;
+            go.transform.localPosition = Vector3.Scale(c, Vector3.one - inset);
             var sr = e.tank = go.AddComponent<SpriteRenderer>();
             sr.sprite = body.sprite;
             sr.sortingLayerID = body.sortingLayerID; sr.sortingOrder = body.sortingOrder + 1;
@@ -418,7 +417,7 @@ namespace WaterFlow
             mpb.SetFloat("_PathMode", 4f);
             mpb.SetVector("_PathCorner", sr.bounds.center);
             mpb.SetVector("_PathDir", sr.bounds.size);
-            mpb.SetVector("_PathParams", new Vector4(0f, 0f, 0.84f, 0f));
+            mpb.SetVector("_PathParams", new Vector4(0f, 0f, 0.74f, 0f));
             sr.SetPropertyBlock(mpb);
         }
 
@@ -482,6 +481,18 @@ namespace WaterFlow
         // ------------------------------------------------------------------ ref layout: shared customer frame, mid frames
 
         public static bool IsPipePart(Renderer r) => r.name.StartsWith("Pipe");
+
+        /// <summary>World rect around the pictures of all customers (their pipes left out): what the PERFECT card shows.</summary>
+        public bool TryCustomerBounds(out Bounds b)
+        {
+            b = default; bool any = false;
+            foreach (var e in elems)
+            {
+                if (!ElementKinds.IsCustomer(e.d.kind) || !e.go || !TryBounds(e.go, out var c, r => IsPipePart(r) || IsVfx(r.transform))) continue;
+                if (!any) { b = c; any = true; } else b.Encapsulate(c);
+            }
+            return any;
+        }
 
         /// <summary>World rect of the shared customer frame (outer edge): board x 0..N, screen y frameTop..frameBottom.</summary>
         public Rect FrameRect()
@@ -687,8 +698,7 @@ namespace WaterFlow
             Vector3 anchorC = MouthCenter(anchor, d.anchorPort);
             go.transform.position = anchorC - capOff;
 
-            bool bestOk = SearchRest(d, rope, index, out Vector3 rest, out Vector2 rdir, out var bestPts);
-            if (!bestOk) RestFallbacks++;
+            FindRest(d, rope, index, out Vector3 rest, out Vector2 rdir, out var bestPts);
             if (bestPts != null) for (int i = 1; i < bestPts.Count; i += 2) _hoseRestPts.Add(bestPts[i]);
             rest.z = rope.lastPoint.position.z;
             rope.lastPoint.position = rest;
@@ -718,7 +728,8 @@ namespace WaterFlow
         /// <summary>
         /// Rest pose: longest / straightest stub (outward ± up to 80°) whose settled rope keeps clear of the other
         /// elements (_obstacles, current rotations) and of the hose points in _hoseRestPts (body ≥ 0.75 pipe, plug end ≥
-        /// 0.85 pipe); if none is clear, the one with the most room. Returns whether the pose is clear.
+        /// 0.85 pipe) and does not fold (SmoothBend); when no straight-ahead stub does, the plug may also turn on along the bend.
+        /// If none is clear, the one with the most room. Returns whether the pose is clear.
         /// </summary>
         bool SearchRest(HoseData d, CorrugatedHose rope, int index, out Vector3 rest, out Vector2 rdir, out List<Vector3> bestPts)
         {
@@ -726,15 +737,22 @@ namespace WaterFlow
             Vector2 outward = PortOutward(anchor, d.anchorPort);
             Vector3 anchorC = MouthCenter(anchor, d.anchorPort);
             float baseLen = Mathf.Max(Mathf.Min(0.5f, d.reach * 0.5f), 0.42f) * K, restLen = baseLen;
-            float sign = index % 2 == 0 ? 1f : -1f;
-            rdir = Quaternion.Euler(0f, 0f, sign * restBend) * outward;
+            // as in the original: straight out of the port; one lying on its side hangs down a little, in one round arc
+            bool lying = Mathf.Abs(outward.x) > 0.5f;
+            float sign = lying ? -Mathf.Sign(outward.x) : index % 2 == 0 ? 1f : -1f, own = lying ? 5f : 0f;
+            rdir = outward;
             float bestScore = float.MinValue; bool bestOk = false;
             bestPts = null;
+            Vector2 tipDir = rdir;
+            foreach (float turn in new[] { 2f, 1.5f, 1f })   // plug direction / direction of the end: 2 = one round arc
+            {
+            if (bestScore >= 2000f) break;                   // clear and smooth already
             foreach (float len in new[] { baseLen, baseLen * 0.8f, baseLen * 0.62f, baseLen * 0.48f })
-                foreach (float a in new[] { 10f, -10f, 25f, -25f, 40f, -40f, 60f, -60f, 80f, -80f })
+                foreach (float a in new[] { own, 10f, -10f, 25f, -25f, 40f, -40f, 60f, -60f, 80f, -80f })
                 {
-                    Vector2 dir = Quaternion.Euler(0f, 0f, sign * a) * outward;
-                    Vector3 tip = anchorC + (Vector3)(dir * len);
+                    if (turn < 2f ? Mathf.Abs(a) < 25f : Mathf.Abs(a) > 60f) continue;
+                    Vector2 to = Quaternion.Euler(0f, 0f, sign * a) * outward, dir = Quaternion.Euler(0f, 0f, sign * a * turn) * outward;
+                    Vector3 tip = anchorC + (Vector3)(to * len);
                     // the rope's own settled spline for this pose (handle/cubic rules), not an approximation
                     var pts = new List<Vector3>(32);
                     rope.PredictSpline(tip, dir, pts);
@@ -742,12 +760,30 @@ namespace WaterFlow
                     RestRoom(pts, d.anchorElement, out float body, out float end);
                     bool ok = RestOk(body, end);
                     float pw = PipeWorld;
-                    float score = ok ? 1000f + len / K * 10f - Mathf.Abs(a) * 0.02f : Mathf.Min(body - 0.75f * pw, end - 0.85f * pw);
+                    float bend = Mathf.Min(MinRadius(pts) / pw - SmoothBend, 0f);   // < 0: the hose folds
+                    float score = (ok ? (bend < 0f ? 1000f : 2000f) + len / K * 10f - Mathf.Abs(a - own) * 0.04f : Mathf.Min(body / pw - 0.75f, end / pw - 0.85f))
+                                  + bend * (ok ? 100f : 1f);
                     if (ok && !bestOk) bestScore = float.MinValue;
-                    if ((ok || !bestOk) && score > bestScore) { bestScore = score; bestOk = ok; rdir = dir; restLen = len; bestPts = pts; }
+                    if ((ok || !bestOk) && score > bestScore) { bestScore = score; bestOk = ok; rdir = dir; tipDir = to; restLen = len; bestPts = pts; }
                 }
-            rest = anchorC + (Vector3)(rdir * restLen);
+            }
+            rest = anchorC + (Vector3)(tipDir * restLen);
             return bestOk;
+        }
+
+        /// <summary>Tightest bend (pipe widths) the hose art takes without its inner side folding.</summary>
+        const float SmoothBend = 0.5f;
+
+        static float MinRadius(List<Vector3> pts)
+        {
+            float r = float.MaxValue;
+            for (int i = 1; i < pts.Count - 1; i++)
+            {
+                Vector2 u = pts[i] - pts[i - 1], v = pts[i + 1] - pts[i];
+                float a = Vector2.Angle(u, v) * Mathf.Deg2Rad;
+                if (a > 1e-4f) r = Mathf.Min(r, 0.5f * (u.magnitude + v.magnitude) / a);
+            }
+            return r;
         }
 
         void RestRoom(List<Vector3> pts, int anchorElement, out float body, out float end)
@@ -785,8 +821,10 @@ namespace WaterFlow
             }
             // keep every rest that is still clear (no needless jumps), then re-pick the others
             var bad = new List<int>();
+            _hoseGap = HoseTouch;
             foreach (int h in free)
             {
+                if (!animate) { bad.Add(h); continue; }
                 var hv = hoses[h];
                 Vector3 r = hv.rope.RestWorld; Vector2 dir = hv.rope.RestRotWorld * Vector3.right;
                 hv.rope.PredictSpline(r, dir, tmp);
@@ -794,14 +832,29 @@ namespace WaterFlow
                 if (RestOk(body, end)) { for (int i = 1; i < tmp.Count; i += 2) _hoseRestPts.Add(tmp[i]); }
                 else bad.Add(h);
             }
+            _hoseGap = HoseGap;
+            if (!animate) RestFallbacks = 0;
             foreach (int h in bad)
             {
                 var hv = hoses[h];
-                SearchRest(hv.d, hv.rope, h, out Vector3 rest, out Vector2 rdir, out var pts);
+                if (!FindRest(hv.d, hv.rope, h, out Vector3 rest, out Vector2 rdir, out var pts) && !animate) RestFallbacks++;
                 if (pts != null) for (int i = 1; i < pts.Count; i += 2) _hoseRestPts.Add(pts[i]);
                 hv.rope.SetRestWorld(rest, Quaternion.Euler(0f, 0f, Mathf.Atan2(rdir.y, rdir.x) * Mathf.Rad2Deg), animate);
-                Repicks++;
+                if (animate) Repicks++;
             }
+        }
+
+        /// <summary>Room kept to another hose (pipe widths, on top of the room to a wall); in a tight corner two hoses may lie side by side.</summary>
+        const float HoseGap = 0.55f, HoseTouch = 0.25f;
+        float _hoseGap = HoseGap;
+
+        bool FindRest(HoseData d, CorrugatedHose rope, int index, out Vector3 rest, out Vector2 rdir, out List<Vector3> pts)
+        {
+            if (SearchRest(d, rope, index, out rest, out rdir, out pts)) return true;
+            _hoseGap = HoseTouch;
+            bool ok = SearchRest(d, rope, index, out rest, out rdir, out pts);
+            _hoseGap = HoseGap;
+            return ok;
         }
 
         /// <summary>Free hoses moved to a new rest pose since the puzzle was built.</summary>
@@ -961,7 +1014,7 @@ namespace WaterFlow
         /// <summary>
         /// Overlaps on the rendered geometry of the current state: every sprite as an oriented rectangle, every hose as its
         /// settled spline swept by its width. Exempt: a hose's clamp on its anchor element, its plug on the element it is
-        /// plugged into, the plumber in front of the tub's tap pipe, the customers inside the shared frame. Leak VFX and
+        /// plugged into, the plumber behind the tub's tap pipe, the customers inside the shared frame. Leak VFX and
         /// drag highlights are ignored.
         /// </summary>
         public OverlapStats MeasureOverlaps(System.Text.StringBuilder log = null, string tag = "")
@@ -971,7 +1024,7 @@ namespace WaterFlow
             // owners: 0..E-1 elements, E = plumber, E+1 = shared frame
             int E = elems.Count;
             var parts = new List<KeyValuePair<int, Obb>>();
-            var tubPipe = new HashSet<int>();   // indices in parts: tub tap pipes (plumber stands in front of them)
+            var tubPipe = new HashSet<int>();   // indices in parts: tub tap pipes (plumber stands behind them)
             for (int i = 0; i < E; i++)
                 foreach (var sr in elems[i].go.GetComponentsInChildren<SpriteRenderer>(false))
                     if (!UnderHose(sr.transform) && !IsVfx(sr.transform) && !UnderHighlight(sr.transform) && TryObb(sr, out var o))
@@ -991,7 +1044,7 @@ namespace WaterFlow
             {
                 if (a == b) return true;
                 int lo = Mathf.Min(a, b), hi = Mathf.Max(a, b);
-                if (hi == E && (tubPipe.Contains(ia) || tubPipe.Contains(ib))) return true;       // plumber in front of the tap pipe
+                if (hi == E && (tubPipe.Contains(ia) || tubPipe.Contains(ib))) return true;       // plumber behind the tap pipe
                 if (hi == E + 1 && lo < E && elems[lo].d.kind == ElementKinds.Customer) return true;  // customer panel in the frame
                 return false;
             }
@@ -1080,7 +1133,7 @@ namespace WaterFlow
                 foreach (var sr in _plumber.GetComponentsInChildren<SpriteRenderer>(false)) if (sr.enabled && sr.sprite) pl.Add(sr.bounds);
                 boxes.Add(new KeyValuePair<string, List<Bounds>>("plumber", pl));
             }
-            // the plumber stands in front of the tub's tap pipe on purpose (ref): plumber vs tub = body only
+            // the plumber stands behind the tub's tap pipe on purpose: plumber vs tub = body only
             List<Bounds> tubBody = null;
             foreach (var e in elems)
                 if (e.d.kind == ElementKinds.Tub)
@@ -1163,13 +1216,13 @@ namespace WaterFlow
         }
 
         /// <summary>World centre of a sprite (works on inactive renderers, unlike Renderer.bounds).</summary>
-        /// <remarks>Measured at the cap's rest size, not while it is pulsing.</remarks>
+        /// <remarks>A pulsing cap (ConnectorBlink) grows about this point, so it does not move.</remarks>
         public static Vector3 SpriteCenter(Renderer r)
         {
             var sr = r as SpriteRenderer;
             if (!sr || !sr.sprite) return r ? r.transform.position : Vector3.zero;
             var c = sr.drawMode == SpriteDrawMode.Simple ? sr.sprite.bounds.center : Vector3.zero;
-            var w = sr.transform.TransformPoint(c * ConnectorBlink.RestRatio(sr)); w.z = 0f; return w;
+            var w = sr.transform.TransformPoint(c); w.z = 0f; return w;
         }
 
         /// <summary>Where the plug centre of a connected hose sits: in front of the pipe cap, the two wide faces touching
@@ -1319,14 +1372,12 @@ namespace WaterFlow
             fx.PlayHoseConnect(root, JunctionPoint(e, p), hv.rope.feelScale, pouring);
         }
 
-        /// <summary>Puzzle cleared: every customer bubbles and bounces once more (with the win sound + confetti).</summary>
+        /// <summary>Puzzle cleared: every customer bounces once more (with the win sound).</summary>
         public void PlayClearBurst()
         {
-            var fx = VfxAudio.Instance;
             foreach (var e in elems)
             {
                 if (!ElementKinds.IsCustomer(e.d.kind)) continue;
-                if (fx) fx.PlayFinalBubbles(e.mouth.Length > 0 && e.mouth[0] ? MouthCenter(e, 0) : e.center);
                 if (e.view)
                 {
                     var t = e.view.transform;
@@ -1499,7 +1550,6 @@ namespace WaterFlow
                     _hReached[h] = true;
                     string lid = ElementIds.LiquidOfBit(flow.hoseLiquid[h] & -flow.hoseLiquid[h]);
                     LiquidColors(lid, out hv.core, out hv.border);
-                    var hl = Liquid(lid); hv.flowMat = hl ? hl.flowMaterial : null;
                     // FillPipe: a new input restarts the fill from that end; a fill resuming over a drain keeps its level
                     if (hv.inputElem != e) { hv.inputElem = e; hv.reverse = !fromAnchor; hv.fill = 0f; }
                     if (!hv.filling) { hv.filling = true; hv.draining = false; if (hv.rope) hv.rope.OnFillStart(hv.reverse); }
@@ -1563,13 +1613,9 @@ namespace WaterFlow
             UpdateLeaks(flow);
         }
 
-        /// <summary>Customer served when the front reaches it: final bubbles at the customer + a happy punch.</summary>
+        /// <summary>Customer served when the front reaches it: a happy punch.</summary>
         void PlayCustomerHappy(Elem e)
         {
-            var fx = VfxAudio.Instance;
-            Vector3 at = e.center;
-            if (e.mouth.Length > 0 && e.mouth[0]) at = MouthCenter(e, 0);
-            if (fx) fx.PlayFinalBubbles(at);
             if (e.view)
             {
                 var t = e.view.transform;
@@ -1605,11 +1651,6 @@ namespace WaterFlow
         void LiquidColors(string id, out Color core, out Color border)
         {
             var liq = Liquid(id);
-            if (liq && liq.id == "water")
-            {
-                border = new Color(0.086275f, 0.580392f, 0.976471f); core = new Color(0.090196f, 0.882353f, 0.992157f);
-                return;
-            }
             core = liq ? liq.color : Color.cyan;
             border = liq ? liq.colorDark : Color.blue;
         }
@@ -1666,6 +1707,7 @@ namespace WaterFlow
         {
             if (_repickWhenSettled && RotationsSettled()) { _repickWhenSettled = false; RepickRests(true); }
             if (Engine != null && _viewState != null) StepFlow(Time.deltaTime);
+            FollowFinger(Time.deltaTime);
             foreach (var hv in hoses)
             {
                 if (!hv.rope) continue;
@@ -1674,7 +1716,6 @@ namespace WaterFlow
                 hv.rope.liquidReverse = hv.reverse;
                 hv.rope.liquidCore = hv.core;
                 hv.rope.liquidBorder = hv.border;
-                hv.rope.flowMaterial = hv.flowMat;
             }
         }
 
@@ -1737,7 +1778,7 @@ namespace WaterFlow
         /// <summary>
         /// Finger moved while dragging (HoseMovementHandler.TryDrag): the plug target is the finger lifted by
         /// HoseSettings.HoseMovementOffset (hose units, x the hose scale) so the plug stays visible above the finger, limited
-        /// to the hose reach around its anchor; the end follows it in FixedUpdate (FingerFollowCoeff per fixed step).
+        /// to the hose reach around its anchor; the end follows it in FollowFinger.
         /// </summary>
         public void DragTo(int h, Vector3 world)
         {
@@ -1752,9 +1793,11 @@ namespace WaterFlow
             UpdateNearestBlink(h);
         }
 
-        /// <summary>RECOVERED HoseMovementHandler.FixedUpdate: pos += (target - pos) * 0.22 per fixed step.</summary>
-        void FixedUpdate()
+        /// <summary>HoseMovementHandler.FixedUpdate: pos += (target - pos) * 0.22 per 0.02 s step. Done per drawn frame with the
+        /// same speed, because fixed steps and frames do not line up and the dragged plug would shake.</summary>
+        void FollowFinger(float dt)
         {
+            float k = 1f - Mathf.Pow(1f - HoseSettings.FingerFollowCoeff, dt / 0.02f);
             foreach (var hv in hoses)
             {
                 if (!hv.dragging || !hv.hasGoal || !hv.rope) continue;
@@ -1762,7 +1805,7 @@ namespace WaterFlow
                 Vector3 lp = hv.rope.lastPoint.position;
                 Vector3 t = hv.dragGoal + (lp - eye); t.z = lp.z;
                 if (((Vector2)(t - lp)).sqrMagnitude < Mathf.Epsilon) continue;
-                hv.rope.SetFree(lp + (t - lp) * HoseSettings.FingerFollowCoeff);
+                hv.rope.SetFree(lp + (t - lp) * k);
             }
         }
 
@@ -1854,11 +1897,13 @@ namespace WaterFlow
                 if (!m) continue;
                 var g = Instantiate(socketHighlightPrefab, m);
                 g.name = "SocketGlow";
-                g.transform.localPosition = Vector3.zero;
-                g.transform.localRotation = Quaternion.identity;
-                g.transform.localScale = Vector3.one;
                 var sr = g.GetComponent<SpriteRenderer>();
                 var msr = m.GetComponent<SpriteRenderer>();
+                // round the middle of the cap: both pivots are off-centre (the cap's is where it joins the pipe)
+                Vector3 cap = msr && msr.sprite ? msr.sprite.bounds.center : Vector3.zero;
+                g.transform.localRotation = Quaternion.identity;
+                g.transform.localScale = Vector3.one;
+                g.transform.localPosition = cap - (sr && sr.sprite ? sr.sprite.bounds.center : Vector3.zero);
                 if (sr)
                 {
                     sr.sortingLayerName = "Default";
