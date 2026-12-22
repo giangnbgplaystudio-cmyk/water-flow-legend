@@ -262,9 +262,10 @@ namespace WaterFlow.EditorTools
         }
 
         /// <summary>Vòi mới nằm rời bên phải lưới, hai đầu chờ kéo vào miệng ống.</summary>
-        public void SpawnHose()
+        public void SpawnHose(string color)
         {
             var h = SceneBoard.NewHose(_root);
+            h.color = color;
             float x = _n + 0.4f;
             foreach (var o in SceneBoard.Hoses(_root)) if (o != h && !o.anchor.Attached && !o.plug.Attached && o.anchor.free.x >= x) x = o.anchor.free.x + 0.3f;
             h.anchor.free = new Vector2(x, 1f); h.plug.free = new Vector2(x, 2f);
@@ -399,7 +400,8 @@ namespace WaterFlow.EditorTools
             if (h && h.anchor.Attached)
             {
                 Handles.color = new Color(1f, 1f, 0.4f, 0.5f);
-                Handles.DrawWireDisc(h.anchor.Pos, Vector3.forward, Mathf.Max(h.reach, LevelRules.MinHoseReach));
+                Handles.DrawWireDisc(h.anchor.Pos, Vector3.forward, h.Reach);
+                if (h.minLength > 0f) Handles.DrawWireDisc(h.anchor.Pos, Vector3.forward, h.minLength);
             }
             var over = _drag ? Target() : new LevelHose.End { port = -1 };
             foreach (var g in Grips())

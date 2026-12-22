@@ -76,7 +76,12 @@ namespace WaterFlow.EditorTools
 
         static LevelPart Tub(string label, int taps) => new LevelPart { label = label, kind = ElementKinds.Tub, taps = taps, _icon = "Source/tub_body.png" };
 
-        public static readonly LevelPart Hose = new LevelPart { label = "Vòi mềm", _icon = "Hose/hose_green.png" };
+        const string HoseKind = "hose";
+
+        /// <summary>Vòi mềm, mỗi màu một nút; arg = HoseData.color.</summary>
+        public static LevelPart[] Hoses => SceneBoard.Elements.hoseColors.ConvertAll(c =>
+            new LevelPart { label = "Vòi " + c.label, kind = HoseKind, arg = c.id, _icon = "Hose/hose_" + c.id + ".png" }).ToArray();
+        public bool IsHose => kind == HoseKind;
 
         public static readonly LevelPart[]
             FixedPipes = Concat(Pipes(false, false), new[] { new LevelPart { label = "Đầu bịt", kind = ElementKinds.Cap, _icon = "Pipe/Basic/end_cap.png" } }),
@@ -193,7 +198,10 @@ namespace WaterFlow.EditorTools
         static GUIStyle LabelStyle => s_label ?? (s_label = new GUIStyle(EditorStyles.wordWrappedMiniLabel) { alignment = TextAnchor.UpperCenter });
 
         /// <summary>Lưới nút có hình, tự xuống dòng theo bề ngang. Trả về loại vừa bấm, null khi không bấm. current: mảnh để tô nút đang dùng.</summary>
-        public static LevelPart Grid(float width, LevelPart[] parts, ElementData current = null)
+        public static LevelPart Grid(float width, LevelPart[] parts, ElementData current = null) =>
+            Grid(width, parts, x => current != null && x.Is(current));
+
+        public static LevelPart Grid(float width, LevelPart[] parts, Predicate<LevelPart> isOn)
         {
             int cols = Mathf.Max(1, (int)(width / TileW)), rows = (parts.Length + cols - 1) / cols;
             var area = GUILayoutUtility.GetRect(cols * TileW, rows * TileH, GUILayout.ExpandWidth(false));
@@ -201,7 +209,7 @@ namespace WaterFlow.EditorTools
             for (int i = 0; i < parts.Length; i++)
             {
                 var r = new Rect(area.x + i % cols * TileW, area.y + i / cols * TileH, TileW - 3f, TileH - 3f);
-                bool on = current != null && parts[i].Is(current);
+                bool on = isOn(parts[i]);
                 if (GUI.Toggle(r, on, GUIContent.none, GUI.skin.button) != on) hit = parts[i];
                 parts[i].Draw(r, on);
             }

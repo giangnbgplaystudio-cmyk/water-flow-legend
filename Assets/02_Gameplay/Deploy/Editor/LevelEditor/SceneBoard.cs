@@ -19,7 +19,7 @@ namespace WaterFlow.EditorTools
         const float PipeW = 0.2f;
 
         static ElementLibrary s_elements;
-        static ElementLibrary Elements => s_elements ? s_elements : s_elements = AssetDatabase.LoadAssetAtPath<ElementLibrary>(GamePaths.Data + "/ElementLibrary.asset");
+        public static ElementLibrary Elements => s_elements ? s_elements : s_elements = AssetDatabase.LoadAssetAtPath<ElementLibrary>(GamePaths.Data + "/ElementLibrary.asset");
 
         static LiquidLibrary s_liquids;
         static LiquidLibrary Liquids => s_liquids ? s_liquids : s_liquids = AssetDatabase.LoadAssetAtPath<LiquidLibrary>(GamePaths.Data + "/LiquidLibrary.asset");
@@ -95,8 +95,9 @@ namespace WaterFlow.EditorTools
                 hose.preplugged = h.preplugged;
                 hose.plug = h.preplugged ? At(pieces, h.plugElement, h.plugPort) : hose.solved;
                 hose.reach = h.reach;
+                hose.color = h.color; hose.minLength = h.minLength; hose.maxLength = h.maxLength;
                 if (!hose.plug.Attached && hose.anchor.Attached)
-                    hose.plug.free = hose.anchor.Pos + hose.anchor.piece.PortDir(hose.anchor.port) * BoardGeometry.EyeRestLen;
+                    hose.plug.free = hose.anchor.Pos + hose.anchor.piece.PortDir(hose.anchor.port) * h.RestLength;
             }
             SceneDecor.Build(root, p);
             Refresh(root, p.gridSize, false);
@@ -374,20 +375,20 @@ namespace WaterFlow.EditorTools
 
         // ------------------------------------------------------------------ vòi: hình
 
-        static readonly Color Green = new Color(0.36f, 0.78f, 0.30f), Purple = new Color(0.66f, 0.42f, 0.90f);
         static Material s_line;
 
         /// <summary>Vẽ lại thân vòi theo chỗ hai đầu đang đứng (gọi liên tục để vòi chạy theo mảnh đang kéo).</summary>
         public static void DrawHose(LevelHose h, LevelHose.End a, LevelHose.End b)
         {
             Vector2 p0 = a.Pos, p3 = b.Pos;
-            var rope = RopePrefab(h.preplugged);
+            var color = Elements.ColorOf(h.color, h.preplugged);
+            var rope = color.prefab;
             float pipe = PipeW * BoardView.HoseSizeOf(Elements, h.preplugged, rope);
             Vector2 outA = Out(a, p3 - p0), outB = Out(b, p0 - p3);
-            p3 = DressHose(h, a, outA, b, outB);
+            p3 = DressHose(h, rope, a, outA, b, outB);
             CorrugatedHose.PredictRope(p0, p3, outA, -outB, pipe, s_rope, true);   // đúng dáng trong game
             // chưa cắm sẵn = vòi còn rời lúc vào tầng, đầu kia chỉ là đích: vẽ mờ
-            var col = h.preplugged ? Purple : Green;
+            var col = color.line;
             col.a = h.preplugged ? 1f : 0.7f;
             Line(h.gameObject, 31, pipe * 0.75f, col, s_rope);
         }
@@ -395,13 +396,9 @@ namespace WaterFlow.EditorTools
         /// <summary>Như BoardView: hình vòi vẽ to 2.76 lần so với ống.</summary>
         const float HoseScale = ArtScale / 2.76f;
 
-        static GameObject RopePrefab(bool preplugged) =>
-            AssetDatabase.LoadAssetAtPath<GameObject>(GamePaths.Prefabs + "/Hoses/" + (preplugged ? "hose_rope_purple" : "hose_rope_green") + ".prefab");
-
         /// <summary>Hai đầu nối lấy từ prefab vòi trong game (thân vòi trong prefab chỉ dựng khi chạy, ở đây vẽ bằng nét). Trả về tâm đầu cắm, nơi thân vòi kết thúc.</summary>
-        static Vector2 DressHose(LevelHose h, LevelHose.End a, Vector2 outA, LevelHose.End b, Vector2 outB)
+        static Vector2 DressHose(LevelHose h, GameObject prefab, LevelHose.End a, Vector2 outA, LevelHose.End b, Vector2 outB)
         {
-            var prefab = RopePrefab(h.preplugged);
             if (!prefab) return b.Pos;
             var t = h.transform.childCount == 1 ? h.transform.GetChild(0) : null;
             if (!t || t.name != prefab.name)
@@ -494,7 +491,7 @@ namespace WaterFlow.EditorTools
                 LevelHose.End a = h.anchor, b = h.plug, s = h.solved;
                 if (!CanAnchor(a) && CanAnchor(b)) { s = a; a = h.plug; b = h.anchor; }   // kéo ngược từ khách về ống
                 if (!CanAnchor(a)) { loose++; continue; }
-                var d = new HoseData { id = p.hoses.Count, preplugged = h.preplugged && b.Attached, reach = h.reach };
+                var d = new HoseData { id = p.hoses.Count, preplugged = h.preplugged && b.Attached, reach = h.reach, color = h.color, minLength = h.minLength, maxLength = h.maxLength };
                 d.prefabId = d.preplugged ? ElementIds.HosePreplugged : ElementIds.HoseSpring;
                 Set(a, out d.anchorElement, out d.anchorPort);
                 Set(s, out d.solvedPlugElement, out d.solvedPlugPort);

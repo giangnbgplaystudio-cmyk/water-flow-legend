@@ -21,8 +21,6 @@ namespace WaterFlow
         [Tooltip("The three background tiles beside each other behind the board: they show the puzzle's background.")]
         public SpriteRenderer[] backgroundTiles = new SpriteRenderer[0];
         [Header("Prefabs")]
-        [Tooltip("Corrugated hose, green (hose_spring).")] public GameObject hoseGreenPrefab;
-        [Tooltip("Corrugated hose, purple (hose_spring_preplugged).")] public GameObject hosePurplePrefab;
         public GameObject socketHighlightPrefab;
         public GameObject plumberPrefab, floorPrefab;
         public Camera cam;
@@ -836,8 +834,8 @@ namespace WaterFlow
         {
             var hv = new Hose { d = d, order = 30 + index * 4 };
             var anchor = elems[d.anchorElement];
-            bool purple = d.preplugged || d.prefabId == ElementIds.HosePreplugged;
-            var prefab = purple && hosePurplePrefab ? hosePurplePrefab : hoseGreenPrefab;
+            bool preplugged = d.preplugged || d.prefabId == ElementIds.HosePreplugged;
+            var prefab = elementLibrary.ColorOf(d.color, preplugged)?.prefab;
             if (!prefab) { Debug.LogError("[BoardView] hose prefab missing"); return hv; }
 
             var holder = new GameObject("HoseHolder");
@@ -848,7 +846,7 @@ namespace WaterFlow
             var rope = go.GetComponent<CorrugatedHose>();
             hv.rope = rope;
 
-            float size = HoseSizeOf(elementLibrary, purple, prefab), s = HoseUnit * size;
+            float size = HoseSizeOf(elementLibrary, preplugged, prefab), s = HoseUnit * size;
             rope.feelScale = s;
             Transform par = anchor.rotRoot;
             go.transform.localScale = Vector3.one * s;   // holder + board root are unscaled
@@ -871,6 +869,7 @@ namespace WaterFlow
             rope.lastPoint.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(rdir.y, rdir.x) * Mathf.Rad2Deg);
 
             rope.minOffsetFromStart = MinHose * PipeWorld * size;
+            rope.minLength = d.minLength * K;
             rope.sortingLayerName2D = "Default"; rope.sortingOrder2D = hv.order;
             rope.shadowSortingLayerName2D = "Default"; rope.shadowSortingOrder2D = hv.order - 1;
             foreach (var r in go.GetComponentsInChildren<Renderer>(true))
@@ -899,7 +898,9 @@ namespace WaterFlow
             var anchor = elems[d.anchorElement];
             Vector2 outward = PortOutward(anchor, d.anchorPort);
             Vector3 anchorC = MouthCenter(anchor, d.anchorPort);
-            float baseLen = Mathf.Max(Mathf.Min(0.5f, d.reach * 0.5f), 0.42f) * K, restLen = baseLen;
+            float baseLen = (d.minLength > 0f ? d.minLength : Mathf.Max(d.RestLength, 0.42f)) * K, restLen = baseLen;
+            // a length set by hand stays; otherwise a shorter stub is fine where there is little room
+            var lens = d.minLength > 0f ? new[] { baseLen } : new[] { baseLen, baseLen * 0.8f, baseLen * 0.62f, baseLen * 0.48f };
             // as in the original: straight out of the port; one lying on its side hangs down a little, in one round arc
             bool lying = Mathf.Abs(outward.x) > 0.5f;
             float sign = lying ? -Mathf.Sign(outward.x) : index % 2 == 0 ? 1f : -1f, own = lying ? 5f : 0f;
@@ -910,7 +911,7 @@ namespace WaterFlow
             foreach (float turn in new[] { 2f, 1.5f, 1f })   // plug direction / direction of the end: 2 = one round arc
             {
             if (bestScore >= 2000f) break;                   // clear and smooth already
-            foreach (float len in new[] { baseLen, baseLen * 0.8f, baseLen * 0.62f, baseLen * 0.48f })
+            foreach (float len in lens)
                 foreach (float a in new[] { own, 10f, -10f, 25f, -25f, 40f, -40f, 60f, -60f, 80f, -80f })
                 {
                     if (turn < 2f ? Mathf.Abs(a) < 25f : Mathf.Abs(a) > 60f) continue;
@@ -2026,7 +2027,7 @@ namespace WaterFlow
             UpdateNearestBlink(h);
             // the hose itself gives less, unless there is a port to stretch to
             Vector2 rest = hv.rope.RestWorld - hv.rope.firstPoint.position;
-            float free = Mathf.Max(HoseSettings.FreeStretch * rest.magnitude, HoseSettings.FreeStretchMin * PipeWorld);
+            float free = hv.d.maxLength > 0f ? hv.d.maxLength * K : Mathf.Max(HoseSettings.FreeStretch * rest.magnitude, HoseSettings.FreeStretchMin * PipeWorld);
             if (hv.nearE >= 0) free = Mathf.Max(free, (PlugPoint(h, hv.nearE, hv.nearP) - a).magnitude);
             hv.plugGoal = a + Vector3.ClampMagnitude(v, free);
         }

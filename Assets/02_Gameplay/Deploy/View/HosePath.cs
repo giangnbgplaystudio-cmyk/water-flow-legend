@@ -23,6 +23,8 @@ namespace WaterFlow
         /// <summary>Turn direction at the fixed end and at the plug: 1 left, -1 right.</summary>
         public int turn1, turn2;
         public float length;
+        /// <summary>How far the hose turns on its way (radians, left positive; more than a full turn is possible).</summary>
+        public float Turned => turn1 * _arc1 + turn2 * _arc2;
         float _radius, _arc1, _straight, _arc2;
         float _unit, _heading;
         Vector2 _from;

@@ -24,7 +24,7 @@ namespace WaterFlow
 
         /// <summary>Các field phải ghi của một object.</summary>
         static FieldInfo[] Written(object o) =>
-            Array.FindAll(Fields(o.GetType()), f => !(f.IsDefined(typeof(OmitZeroAttribute), false) && f.GetValue(o) is float v && v == 0f));
+            Array.FindAll(Fields(o.GetType()), f => !(f.IsDefined(typeof(OmitZeroAttribute), false) && (f.GetValue(o) is float v && v == 0f || f.GetValue(o) is string s && s.Length == 0)));
 
         static bool IsSimple(Type t) =>
             t.IsPrimitive || t.IsEnum || t == typeof(string) || t == typeof(decimal);

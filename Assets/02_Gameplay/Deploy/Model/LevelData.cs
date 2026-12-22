@@ -123,7 +123,7 @@ namespace WaterFlow
         public float dy;
     }
 
-    /// <summary>LevelJsonWriter bỏ qua field này khi bằng 0 (file level cũ không phải ghi lại).</summary>
+    /// <summary>LevelJsonWriter bỏ qua field này khi bằng 0 hoặc chuỗi rỗng (file level cũ không phải ghi lại).</summary>
     [AttributeUsage(AttributeTargets.Field)]
     public sealed class OmitZeroAttribute : Attribute { }
 
@@ -192,8 +192,15 @@ namespace WaterFlow
         /// <summary>Độ dài riêng của ống (đơn vị bàn); luật chơi dùng <see cref="Reach"/>.</summary>
         public float reach;
         /// <summary>Độ dài L: đầu mắt cắm được vào mọi cổng trống cách cổng neo ≤ Reach, không xét hướng.</summary>
-        public float Reach => Math.Max(reach, LevelRules.MinHoseReach);
+        public float Reach => maxLength > 0f ? maxLength : Math.Max(reach, LevelRules.MinHoseReach);
+        /// <summary>Đặt tay trong Level Editor (ô, khoảng cách hai đầu vòi), 0 = tự động. Ngắn nhất = lúc nghỉ, kéo cũng không gần
+        /// hơn; dài nhất = kéo ra tới đó, cắm được tới đó, thay cho <see cref="reach"/>.</summary>
+        [OmitZero] public float minLength, maxLength;
+        /// <summary>Đầu mắt chưa cắm nằm cách cổng neo chừng này (ô).</summary>
+        public float RestLength => minLength > 0f ? minLength : Math.Min(BoardGeometry.EyeRestLen, Math.Max(0.2f, reach * 0.5f));
         public bool preplugged;
+        /// <summary>Id trong ElementLibrary.hoseColors, "" = theo preplugged. Chỉ là hình, không ảnh hưởng luật chơi.</summary>
+        [OmitZero] public string color = "";
         /// <summary>Ống cắm nhầm sẵn (bẫy: phải rút / đổi chỗ).</summary>
         public bool wrongPreplug;
         /// <summary>Đầu mắt ở lời giải của bộ sinh màn (-1 = ống không dùng).</summary>

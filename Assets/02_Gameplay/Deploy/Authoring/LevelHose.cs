@@ -30,8 +30,13 @@ namespace WaterFlow
         public End solved;
         /// <summary>Đầu mắt đã cắm sẵn lúc vào tầng.</summary>
         public bool preplugged;
-        /// <summary>Tầm kéo (ô), 0 = tự lấy vừa tới đích.</summary>
+        /// <summary>Tầm tự động (HoseData.reach), 0 = lấy vừa tới đích khi lưu.</summary>
         public float reach;
+        /// <summary>Độ dài đặt tay (HoseData.minLength, maxLength), 0 = tự động.</summary>
+        public float minLength, maxLength;
+        public float Reach => maxLength > 0f ? maxLength : Mathf.Max(reach, LevelRules.MinHoseReach);
+        /// <summary>Màu vòi (HoseData.color), "" = tự lấy theo cắm sẵn.</summary>
+        public string color = "";
     }
 }
 #endif

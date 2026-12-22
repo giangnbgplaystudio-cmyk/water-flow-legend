@@ -207,6 +207,40 @@ namespace WaterFlow.EditorTools.Tests
         }
 
         [Test]
+        public void Scene_HoseColor_SavedOnlyWhenChosen()
+        {
+            var basis = Simple(out _);
+            var h = SceneBoard.Hoses(_root)[0];
+            StringAssert.DoesNotContain("\"color\"", LevelJsonWriter.Write(Read(basis)));
+            foreach (var c in SceneBoard.Elements.hoseColors)
+            {
+                Assert.IsNotNull(c.prefab, c.id);
+                h.color = c.id;
+                var p = JsonUtility.FromJson<PuzzleData>(LevelJsonWriter.Write(Read(basis)));
+                Assert.AreEqual(c.id, p.hoses[0].color);
+                Assert.AreSame(c, SceneBoard.Elements.ColorOf(p.hoses[0].color, true));
+            }
+            Assert.AreEqual("purple", SceneBoard.Elements.ColorOf("", true).id);
+            Assert.AreEqual("green", SceneBoard.Elements.ColorOf("", false).id);
+        }
+
+        [Test]
+        public void Scene_HoseLength_SetByHand()
+        {
+            var basis = Simple(out _);
+            var h = SceneBoard.Hoses(_root)[0];
+            StringAssert.DoesNotContain("Length", LevelJsonWriter.Write(Read(basis)));
+            h.minLength = 0.6f; h.maxLength = 3.5f;
+            var p = JsonUtility.FromJson<PuzzleData>(LevelJsonWriter.Write(Read(basis)));
+            Assert.AreEqual(0.6f, p.hoses[0].RestLength, 1e-4f); Assert.AreEqual(3.5f, p.hoses[0].Reach, 1e-4f);
+            Assert.IsTrue(LevelEdit.Check(p, Budget).Ok);
+            h.minLength = 0f; h.maxLength = 0.3f;
+            p = Read(basis);
+            Assert.AreEqual(0.3f, p.hoses[0].Reach, 1e-4f, "đặt tay thì không bị nâng lên mức tối thiểu");
+            Assert.IsFalse(LevelEdit.Check(p, Budget).Ok, "vòi không tới đích");
+        }
+
+        [Test]
         public void Scene_Preplug_AlreadySolved_IsAnError()
         {
             var basis = Simple(out _);

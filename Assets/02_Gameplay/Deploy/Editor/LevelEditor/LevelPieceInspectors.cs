@@ -63,10 +63,10 @@ namespace WaterFlow.EditorTools
     [CustomEditor(typeof(LevelHose))]
     class LevelHoseInspector : Editor
     {
-        public override void OnInspectorGUI() => Draw((LevelHose)target);
+        public override void OnInspectorGUI() => Draw((LevelHose)target, EditorGUIUtility.currentViewWidth - 40f);
 
         /// <summary>Dùng chung cho Inspector và cửa sổ Level Editor.</summary>
-        public static void Draw(LevelHose h)
+        public static void Draw(LevelHose h, float width)
         {
             GUILayout.Label("Vòi", EditorStyles.boldLabel);
             EditorGUILayout.LabelField("Đầu gốc", NameOf(h.anchor));
@@ -78,10 +78,54 @@ namespace WaterFlow.EditorTools
                 h.preplugged = pre;
                 if (!pre && h.solved.Attached) h.plug = h.solved;
             }
-            bool auto = EditorGUILayout.Toggle("Tầm kéo vừa tới đích", h.reach <= 0f);
-            float r = auto ? 0f : EditorGUILayout.Slider("Tầm kéo (ô)", h.reach > 0f ? h.reach : 1.2f, LevelRules.MinHoseReach, 3f);
-            if (!Mathf.Approximately(r, h.reach)) { Undo.RecordObject(h, "Đổi tầm kéo"); h.reach = (float)Math.Round(r, 2); }
-            EditorGUILayout.HelpBox("Kéo hai chấm ở đầu vòi vào miệng ống.\nVòi mờ = lúc vào tầng còn rời, người chơi phải cắm.\nMuốn làm bẫy: bật cắm sẵn rồi cắm vào miệng sai.", MessageType.None);
+            DrawLength(h);
+            DrawColor(h, width);
+            EditorGUILayout.HelpBox("Kéo hai chấm ở đầu vòi vào miệng ống.\nThân vòi mờ = lúc vào tầng còn rời, người chơi phải cắm.\nMuốn làm bẫy: bật cắm sẵn rồi cắm vào miệng sai.", MessageType.None);
+        }
+
+        // dài nhất dưới 0.5 ô thì vòi kéo sang ngang không cong được
+        const float Shortest = 0.3f, ShortestMax = 0.5f, Longest = 6f;
+
+        /// <summary>Độ dài ngắn nhất / dài nhất (ô), mỗi số đặt tay hoặc để tự động. Áp cho mọi vòi đang chọn.</summary>
+        static void DrawLength(LevelHose h)
+        {
+            float min = Length("Ngắn nhất (ô)", "Vòi còn rời nằm nghỉ dài chừng này, kéo cũng không ngắn hơn.", h.minLength, BoardGeometry.EyeRestLen, Shortest);
+            if (min != h.minLength) Set(h, "Đổi độ dài ngắn nhất", o => { o.minLength = min; if (o.maxLength > 0f) o.maxLength = Mathf.Max(o.maxLength, min); });
+            float max = Length("Dài nhất (ô)", "Kéo ra tới đây là hết, chỉ cắm được vào miệng trong tầm này.", h.maxLength, h.Reach, ShortestMax);
+            if (max != h.maxLength) Set(h, "Đổi độ dài dài nhất", o => { o.maxLength = max; if (max > 0f) o.minLength = Mathf.Min(o.minLength, max); });
+        }
+
+        static float Length(string label, string tip, float now, float auto, float lowest)
+        {
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                bool own = now > 0f;
+                float v;
+                using (new EditorGUI.DisabledScope(!own)) v = EditorGUILayout.Slider(new GUIContent(label, tip), own ? now : auto, lowest, Longest);
+                bool wasOwn = own;
+                own = !GUILayout.Toggle(!own, new GUIContent("Tự động", tip), GUILayout.Width(72f));
+                return !own ? 0f : wasOwn && Mathf.Approximately(v, now) ? now : (float)Math.Round(v, 2);
+            }
+        }
+
+        static void Set(LevelHose h, string undo, Action<LevelHose> change)
+        {
+            var all = new HashSet<LevelHose>(Selection.GetFiltered<LevelHose>(SelectionMode.Editable)) { h };
+            var list = new List<LevelHose>(all);
+            Undo.RecordObjects(list.ToArray(), undo);
+            list.ForEach(change);
+            SceneView.RepaintAll();
+        }
+
+        /// <summary>Màu vòi. Áp cho mọi vòi đang chọn.</summary>
+        static void DrawColor(LevelHose h, float width)
+        {
+            string color = h.color;
+            if (EditorGUILayout.Toggle("Màu theo cắm sẵn", color == "")) color = "";
+            else if (color == "") color = SceneBoard.Elements.ColorOf("", h.preplugged).id;
+            var hit = LevelPart.Grid(width, LevelPart.Hoses, x => x.arg == color);
+            if (hit != null) color = hit.arg;
+            if (color != h.color) Set(h, "Đổi màu vòi", o => o.color = color);
         }
 
         static string NameOf(LevelHose.End e) => e.Attached ? LevelEdit.NameOf(e.piece.data) : "(chưa gắn)";

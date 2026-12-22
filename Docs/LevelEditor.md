@@ -7,7 +7,7 @@ Mỗi màn là một file `Assets/Resources/Levels/Level_{số}.txt` (màn 1–3
 
 1. **Chọn level**: bấm level, rồi bấm câu đố bên dưới. Câu đố được dựng thẳng ra **scene LevelEditor** (góc dưới trái lưới ở gốc toạ độ, 1 ô = 1 đơn vị). Dấu trước tên câu: ✓ chơi được, ▲ có cảnh báo, ✕ chưa chơi được, … đang kiểm tra.
 2. **Khay mảnh**, bốn thẻ. Bấm một hình là mảnh hiện ra trong tab Scene.
-   - **Ống**: ống cố định, ống bấm được (xoay hoặc trượt), ống có van (mỗi trạng thái van một nút), vòi mềm.
+   - **Ống**: ống cố định, ống bấm được (xoay hoặc trượt), ống có van (mỗi trạng thái van một nút), vòi mềm (mỗi màu một nút).
    - **Bình + van**: xếp theo 15 chất. Bồn 1 / 2 vòi, bình giữa tầng, bình góc (không van, van khoá sẵn, mồi), bình treo 1 / 2 / 3 cửa ra, bồn mái.
    - **Khách**: bấm khách rồi kéo đi đâu cũng được. Khách xếp theo chất thường cần; hình giọt nhỏ ở góc nút là chất đó.
    - **Kĩ sư + nền**: chọn / ẩn / hiện kĩ sư và sàn rồi kéo trong tab Scene; chọn hình nền cho cả level hoặc riêng câu đang mở. Chưa kéo thì kĩ sư tự đứng cạnh bồn. Nền mới: thả PNG vào `Res/Sprites/Background` rồi bấm **Tìm nền mới**.
@@ -26,7 +26,7 @@ Sửa xong bấm **Lưu**, hoặc **▶ Chơi thử** để xem trong game (tự
 | Dời mảnh | Chọn rồi kéo như object thường (phím W) |
 | Xoay góc lúc vào tầng | Phím E rồi xoay (tự nắn về 90°), hoặc nút **Xoay 90°** |
 | Nhân bản / xoá / hoàn tác | Ctrl+D / Delete / Ctrl+Z |
-| Nối vòi mềm | Kéo từ chấm này sang chấm kia, hoặc bấm **Vòi mềm** rồi kéo hai đầu vào miệng ống |
+| Nối vòi mềm | Kéo từ chấm này sang chấm kia, hoặc bấm một nút trong mục **Vòi mềm** rồi kéo hai đầu vào miệng ống |
 | Đổi chỗ cắm của vòi | Kéo chấm ở đầu vòi sang miệng khác |
 | Đổi loại ống, chất, van, khách | Chọn mảnh, bấm loại khác ở phần **Mảnh đang chọn** |
 
@@ -42,7 +42,9 @@ Sửa xong bấm **Lưu**, hoặc **▶ Chơi thử** để xem trong game (tự
   - **Pha thêm chất**: chất thứ hai của khách pha, **Không** = chỉ cần một chất.
   - **Miệng ống**: dưới, trên, trái, phải. Muốn đặt chỗ khác thì chọn khách rồi kéo **ô vuông vàng** cạnh miệng ống trong tab Scene: miệng chạy quanh mép tranh, kéo ra xa thì ống vào dài thêm. **Scale tranh**: scale của object `Picture` trong prefab khách (1 = tranh rộng một ô, khách mới là 1.4); ống và miệng ống nằm ở object `Pipe` nên giữ nguyên cỡ.
 - Level cũ có khung kem chung cho khách phía trên. Chưa dời khách nào trong khung thì lưu lại y như cũ; dời một khách là cả khung thành khách tự do và khung kem mất.
-- Vòi xanh mờ = lúc vào tầng còn rời, người chơi phải cắm. Vòi tím = cắm sẵn. Muốn làm bẫy: bật **Cắm sẵn** rồi cắm vào miệng sai.
+- **Độ dài vòi**: chọn vòi rồi chỉnh ở mục 3 hoặc Inspector, tính bằng ô, đo giữa hai đầu vòi (chọn nhiều vòi thì đổi một lượt). **Ngắn nhất** = độ dài lúc vòi rời nằm nghỉ, kéo cũng không ngắn hơn. **Dài nhất** = kéo ra tới đó là hết, chỉ cắm được vào miệng trong tầm đó. Bỏ tích **Tự động** để đặt tay. Hai vòng tròn quanh đầu gốc là hai mức này. Đặt dài nhất ngắn hơn khoảng cách tới đích thì dòng kiểm tra báo không giải được.
+- **Màu vòi**: chọn vòi rồi bấm màu ở mục 3 hoặc Inspector (chọn nhiều vòi thì đổi một lượt). 7 màu: xanh lá, tím, xanh dương, đỏ, cam, vàng, hồng. Màu chỉ để nhìn, không đổi luật chơi. Bật **Màu theo cắm sẵn** để trở về như cũ: cắm sẵn màu tím, còn rời màu xanh lá. Thêm màu mới: thêm dòng vào `hoseColors` của `ElementLibrary.asset`.
+- Thân vòi mờ = lúc vào tầng còn rời, người chơi phải cắm. Thân đậm = cắm sẵn. Muốn làm bẫy: bật **Cắm sẵn** rồi cắm vào miệng sai.
 - Chỉ vòi đã gắn ít nhất một đầu vào ống hoặc bình mới được lưu.
 - Xong việc bấm **Dọn khỏi scene** (hoặc đóng cửa sổ). Phần đã sửa vẫn còn trong cửa sổ.
 - Tên, thời gian, mốc sao, chữ hướng dẫn: mở **Thông tin level** dưới danh sách level.

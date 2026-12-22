@@ -548,7 +548,7 @@ namespace WaterFlow.EditorTools
                     Group("Ống cố định", LevelPart.FixedPipes);
                     Group("Ống xoay / trượt (người chơi bấm)", LevelPart.TurnPipes);
                     Group("Ống có van (người chơi bấm van)", LevelPart.ValvePipes);
-                    Group("Vòi", s_hose);
+                    Group("Vòi mềm", LevelPart.Hoses);
                     foreach (var s in PipeShapes.All) if (s.note.Length > 0) Note("• " + s.FullName + ": " + s.note + ".");
                     Note("• Mở van khi còn chỗ rò là toang (trừ chia hướng và liên động).");
                 }
@@ -625,7 +625,6 @@ namespace WaterFlow.EditorTools
             if (w) w.SetBackground(s_backs.Find(id));
         }
 
-        static readonly LevelPart[] s_hose = { LevelPart.Hose };
 
         static void Note(string s) => GUILayout.Label(s, EditorStyles.wordWrappedMiniLabel);
 
@@ -642,7 +641,7 @@ namespace WaterFlow.EditorTools
             var hit = LevelPart.Grid(GridW, parts);
             if (hit == null) return;
             var st = Stage();
-            if (st && hit == LevelPart.Hose) st.SpawnHose();
+            if (st && hit.IsHose) st.SpawnHose(hit.arg);
             else if (st) st.Spawn(hit.New());
             GUIUtility.ExitGUI();   // mảnh đang chọn vừa đổi
         }
@@ -660,7 +659,7 @@ namespace WaterFlow.EditorTools
             }
             if (l.Count == 0 && !hose) { Note("Chọn một ống, bình, khách hoặc vòi trong tab Scene để đổi ở đây."); return; }
             using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
-                if (l.Count > 0) LevelPieceInspector.Draw(l, GridW); else LevelHoseInspector.Draw(hose);
+                if (l.Count > 0) LevelPieceInspector.Draw(l, GridW); else LevelHoseInspector.Draw(hose, GridW);
         }
 
         void OnSelectionChange() => Repaint();

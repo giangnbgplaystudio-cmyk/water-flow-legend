@@ -161,8 +161,7 @@ namespace WaterFlow
             var hd = Data.hoses[h];
             AnchorPosition(h, s, out x, out y);
             int d = BoardGeometry.PortDir(Data.elements[hd.anchorElement], hd.anchorPort, s.rot[hd.anchorElement]);
-            float len = Math.Min(BoardGeometry.EyeRestLen, Math.Max(0.2f, hd.reach * 0.5f));
-            x += Dir.Dx(d) * len; y += Dir.Dy(d) * len;
+            x += Dir.Dx(d) * hd.RestLength; y += Dir.Dy(d) * hd.RestLength;
         }
 
         /// <summary>Ống h có cắm được vào (e, p) ở trạng thái s không: cổng trống (không neo ống, không có mắt ống khác),

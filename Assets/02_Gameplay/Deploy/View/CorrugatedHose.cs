@@ -72,6 +72,8 @@ namespace WaterFlow
         // ---- set by the board view
         /// <summary>Multiplies the world-space feel offsets (snap hover / plunge, trail): scale of this hose on the board.</summary>
         [System.NonSerialized] public float feelScale = 1f;
+        /// <summary>World distance to the fixed end the dragged plug never goes below (HoseData.minLength), 0 = none.</summary>
+        [System.NonSerialized] public float minLength;
         /// <summary>Liquid in the hose: visible part 0..1 from the fixed start, or from the free end when reversed.</summary>
         [System.NonSerialized] public bool showLiquid;
         [System.NonSerialized] public float liquidFill;
@@ -133,7 +135,7 @@ namespace WaterFlow
         // tween state (HoseTweener.HoseTweenState: Returning / Connecting)
         Tween _returnTween, _snapTween;
         bool _returning, _snapping, _connected;
-        Vector3 _returnFrom; float _returnE;
+        PlugPose _returnFrom; float _returnE;
         float _sway, _swayVel, _swayPhase;     // angle of the free end about the fixed start (rad), its speed, phase
         float _push, _pushFrom, _flow;         // water pushing the free end straight (s left, from), flow wobble 0..1
         bool _wasPouring;
@@ -520,7 +522,7 @@ namespace WaterFlow
             float turn = Mathf.Min(Mathf.Abs(a - at) * k, MaxSwing * Time.deltaTime);
             a = Mathf.MoveTowards(at, a, turn);
             float min = minOffsetFromStart * Mathf.Lerp(1f, BesideOffset, Mathf.SmoothStep(0f, 1f, Mathf.Abs(a) / 90f));
-            float r = Mathf.Max(min, Mathf.Lerp(now.magnitude, far, k));
+            float r = Mathf.Max(Mathf.Max(min, minLength), Mathf.Lerp(now.magnitude, far, k));
             Vector3 p = root + Quaternion.Euler(0f, 0f, a) * wallOut * r; p.z = lastPoint.position.z;
             lastPoint.position = p;
             ShowMovableCoupler();
@@ -547,7 +549,7 @@ namespace WaterFlow
             Kill(ref _snapTween); _snapping = false;
             Kill(ref _returnTween);
             _connected = false;
-            _returnFrom = lastPoint.localPosition;
+            _returnFrom = PoseOf(lastPoint.position, lastPoint.position - lastDirection.position, _path);
             _returnDirFrom = lastDirection.localPosition;
             _trailValid = false;
             _returnE = 0f; _returning = true;
@@ -589,16 +591,18 @@ namespace WaterFlow
             Vector3 hover = fin + up * hoverDistance;
 
             Transform par = lastPoint.parent;
-            Vector3 hoverL = par ? par.InverseTransformPoint(hover) : hover;
             Vector3 finL = par ? par.InverseTransformPoint(fin) : fin;
-            Quaternion toLR = par ? Quaternion.Inverse(par.rotation) * toRot : toRot;
             Vector3 dirL = new Vector3(-FollowMaxDistance, 0f, 0f);   // parent.InverseTransformDirection(up) * MaxDistance
 
             _snapping = true;
             var seq = DOTween.Sequence();
-            seq.Append(lastPoint.DOLocalMove(hoverL, SnapHoverDuration).SetEase(SnapEase));
-            seq.Join(lastPoint.DOLocalRotateQuaternion(toLR, SnapHoverDuration).SetEase(SnapEase));
-            seq.Join(lastDirection.DOLocalMove(dirL, SnapHoverDuration).SetEase(SnapEase));
+            PlugPose from = PoseOf(lastPoint.position, lastPoint.position - lastDirection.position, _path), goal = PoseOf(hover, -up, _path);
+            Vector3 dirFrom = lastDirection.localPosition;
+            seq.Append(DOVirtual.Float(0f, 1f, SnapHoverDuration, e =>
+            {
+                lastDirection.localPosition = Vector3.LerpUnclamped(dirFrom, dirL, e);
+                Swing(from, goal, e, e, hover.z);
+            }).SetEase(SnapEase));
             seq.AppendInterval(SnapWait);
             seq.Append(lastPoint.DOLocalMove(finL, SnapPlungeDuration).SetEase(SnapEase));
             seq.OnComplete(() =>
@@ -720,6 +724,31 @@ namespace WaterFlow
             return Mathf.Clamp(-Vector2.SignedAngle(Outward(), RestRotWorld * Vector3.right) * Mathf.Deg2Rad / s, 0.5f, 3f);
         }
 
+        /// <summary>Free end seen from the fixed end, in degrees off straight out: where it is, how far, and how far the hose has
+        /// turned on the way to it. A return and a connection blend these, so the plug swings back round the way it came and the hose unrolls;
+        /// on a straight line it would pass close by the fixed end and the hose would curl up and fold.</summary>
+        struct PlugPose { public float angle, far, turned; }
+
+        PlugPose PoseOf(Vector3 last, Vector2 facing, HosePath now)
+        {
+            Vector2 first = firstPoint.position, outward = Outward(), arm = (Vector2)last - first;
+            var path = HosePath.Find(first, last, outward, facing, PipeWidth, now);
+            float a = Vector2.SignedAngle(outward, arm);
+            if (Mathf.Abs(a) > 120f && a * path.turn1 < 0f) a += 360f * path.turn1;   // behind the fixed end, reached round the other side
+            return new PlugPose { angle = a, far = arm.magnitude, turned = path.Turned * Mathf.Rad2Deg };
+        }
+
+        /// <summary>Puts the plug the share e of the way round (shorter: of the way in) from one pose to another.</summary>
+        void Swing(PlugPose from, PlugPose to, float e, float shorter, float z)
+        {
+            float tip = Vector2.SignedAngle(Vector2.right, -lastDirection.localPosition);   // the plug's facing in its own frame
+            float outward = Vector2.SignedAngle(Vector2.right, Outward());
+            Vector3 p = firstPoint.position + Quaternion.Euler(0f, 0f, outward + Mathf.LerpUnclamped(from.angle, to.angle, e)) * Vector3.right
+                        * Mathf.LerpUnclamped(from.far, to.far, shorter);
+            p.z = z;
+            lastPoint.SetPositionAndRotation(p, Quaternion.Euler(0f, 0f, outward + Mathf.LerpUnclamped(from.turned, to.turned, e) - tip));
+        }
+
         void LateUpdate()
         {
             // take last frame's additive offset back out (DragTowards already discarded it if it ran this frame)
@@ -733,9 +762,9 @@ namespace WaterFlow
                 float s = ToStraight() * Mathf.Rad2Deg;
                 Vector3 first = firstPoint.position, to = first + Quaternion.Euler(0f, 0f, s) * (RestWorld - first);
                 to.z = RestWorld.z;
-                lastPoint.localPosition = Vector3.LerpUnclamped(_returnFrom, par ? par.InverseTransformPoint(to) : to, _returnE);
-                lastPoint.localRotation = Quaternion.Slerp(lastPoint.localRotation, Quaternion.Euler(0f, 0f, s * TurnPerSway()) * _restRot, _returnE);
+                Quaternion rot = Quaternion.Euler(0f, 0f, s * TurnPerSway()) * RestRotWorld;
                 lastDirection.localPosition = Vector3.LerpUnclamped(_returnDirFrom, _restDirLocal, _returnE);
+                Swing(_returnFrom, PoseOf(to, rot * -_restDirLocal, default), _returnE, _returnE * _returnE, to.z);   // round first, then shorter
             }
             if (dragging) UpdateFollowingNode();
             else { _trailValid = false; _side = 0f; }
