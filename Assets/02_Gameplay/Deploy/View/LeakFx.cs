@@ -5,7 +5,7 @@ namespace WaterFlow
 {
     /// <summary>
     /// Leak extras, authored in VFX_Hose_Water / VFX_Pipe_Water and the vfx_leak_&lt;liquid&gt; prefabs: a red o_line glow
-    /// around the open coupler and a "!" badge. The prefab is spawned under the open end (VfxAudio.StartLeak); on Start
+    /// around the open coupler (follows its sprite, blinks by alpha) and a "!" badge. The prefab is spawned under the open end (VfxAudio.StartLeak); on Start
     /// this places glow and badge in world units around that end and starts their pulse; once <see cref="spray"/> stops
     /// emitting (leak stopped) both hide while the live particles finish.
     /// </summary>
@@ -41,8 +41,24 @@ namespace WaterFlow
             aim.localScale = Vector3.one * Mathf.Abs(aim.localScale.x);   // layers are tilted onto Z: keep the scale uniform
         }
 
+        SpriteRenderer _owner;
+        /// <summary>The hole of the glow is as big as the coupler; a little smaller here so its edge always lies on the coupler's
+        /// dark outline and no background shows between them.</summary>
+        const float GlowFit = 0.96f;
+
+        /// <summary>Glow exactly around the coupler as it is drawn now (the coupler sways, turns and pulses).</summary>
+        void FitGlow()
+        {
+            if (!glow || !_owner || !_owner.sprite) return;
+            var ot = _owner.transform;
+            glow.transform.rotation = ot.rotation;
+            SetWorldScale(glow.transform, Mathf.Abs(ot.lossyScale.x) * GlowFit);
+            glow.transform.position += ot.TransformPoint(_owner.sprite.bounds.center) - glow.transform.TransformPoint(glow.sprite.bounds.center);
+        }
+
         void LateUpdate()
         {
+            FitGlow();
             if (!spray || spray.isEmitting) return;
             if (glow) glow.enabled = false;
             if (badge) badge.enabled = false;
@@ -62,11 +78,10 @@ namespace WaterFlow
 
             if (glow && glow.sprite && owner && owner.sprite)
             {
-                var ot = owner.transform;
-                glow.transform.SetPositionAndRotation(ot.TransformPoint(owner.sprite.bounds.center - glow.sprite.bounds.center), ot.rotation);
-                SetWorldScale(glow.transform, Mathf.Abs(ot.lossyScale.x));
+                _owner = owner;
+                FitGlow();
                 glow.sortingLayerID = layer; glow.sortingOrder = order + 1;
-                glow.transform.DOScale(glow.transform.localScale * 1.08f, 0.35f).SetLoops(-1, LoopType.Yoyo).SetLink(gameObject);
+                glow.DOFade(0.35f, 0.35f).SetLoops(-1, LoopType.Yoyo).SetEase(Ease.InOutSine).SetLink(gameObject);
             }
             if (badge && badge.sprite)
             {

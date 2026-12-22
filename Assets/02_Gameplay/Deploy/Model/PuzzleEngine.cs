@@ -35,7 +35,7 @@ namespace WaterFlow
     ///   vào khớp này cũng bật ra. Khớp cố định / phần tử khác: không tác dụng (applied = false).
     /// - Plug(h, e, p): cắm đầu mắt ống h vào cổng trống (e, p) trong tầm reach. Nếu ống đang cắm chỗ khác thì chuyển chỗ (1 bước).
     /// - Unplug(h): rút đầu mắt (bước "rút").
-    /// - ToggleValve(e): đổi van bình góc. Mở van mà nhánh của bình còn rò = toang (ValveLeak).
+    /// - ToggleValve(e): đổi van bình góc hoặc van trên ống. Mở van mà nhánh của nó còn rò = toang (ValveLeak), trừ van hai ngả.
     /// Sau mỗi thao tác tính lại dòng chảy (LiquidFlow). oops = toang: controller hoàn tác bằng Undo() sau hoạt cảnh.
     /// </summary>
     public sealed class PuzzleEngine
@@ -117,7 +117,7 @@ namespace WaterFlow
             if (e < 0 || e >= Board.ElementCount || !Board.HasValve[e]) return Fail("element " + e + " không có van");
             var before = Begin();
             State.valveOpen[e] = !State.valveOpen[e];
-            return Finish(before, new ActionResult(), State.valveOpen[e], e);
+            return Finish(before, new ActionResult(), State.valveOpen[e] && !Board.TwoWay(e), e);
         }
 
         public ActionResult Apply(ActionData a)

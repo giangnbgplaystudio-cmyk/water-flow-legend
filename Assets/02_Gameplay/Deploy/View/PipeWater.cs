@@ -24,7 +24,7 @@ namespace WaterFlow
         /// <summary>Centre-line radius of the elbow art (sprite units).</summary>
         const float ElbowRadius = 0.2f;
         static readonly int ModeId = Shader.PropertyToID("_PathMode"), CornerId = Shader.PropertyToID("_PathCorner"),
-            DirId = Shader.PropertyToID("_PathDir"), ParamsId = Shader.PropertyToID("_PathParams");
+            DirId = Shader.PropertyToID("_PathDir"), ParamsId = Shader.PropertyToID("_PathParams"), CutId = Shader.PropertyToID("_PathCut");
 
         readonly List<Piece> _pieces = new List<Piece>();
         readonly MaterialPropertyBlock _mpb = new MaterialPropertyBlock();
@@ -34,10 +34,13 @@ namespace WaterFlow
         /// <summary>Length of the longest way through the element (world units), valid after <see cref="Show"/>.</summary>
         public float Length { get; private set; } = 1f;
 
-        public PipeWater(GameObject root, Sprite[] fills)
+        /// <param name="mine">Set for an element with several pipes: only these pipe sprites, and the liquid art of the prefab's
+        /// own states is left alone.</param>
+        public PipeWater(GameObject root, Sprite[] fills, System.Predicate<SpriteRenderer> mine = null)
         {
             var all = root.GetComponentsInChildren<SpriteRenderer>(true);
-            foreach (var sr in all) if (sr.sprite && sr.sprite.name.EndsWith("_fill")) Add(sr);
+            if (mine != null) all = System.Array.FindAll(all, r => r.gameObject.activeInHierarchy && mine(r));
+            else foreach (var sr in all) if (sr.sprite && sr.sprite.name.EndsWith("_fill")) Add(sr);
             if (Any) return;
             foreach (var sr in all)
             {
@@ -76,7 +79,8 @@ namespace WaterFlow
         }
 
         /// <summary>Draw the liquid entering at world point <paramref name="inlet"/>, filled up to <paramref name="fill"/> (0..1).</summary>
-        public void Show(LiquidDefinition liquid, Vector2 inlet, float fill)
+        /// <param name="shut">World directions of the arms behind a closed valve: the liquid stops at the valve.</param>
+        public void Show(LiquidDefinition liquid, Vector2 inlet, float fill, List<Vector2> shut = null)
         {
             if (!Any) return;
             Route(inlet);
@@ -98,6 +102,7 @@ namespace WaterFlow
                 else mode = 3f;
                 p.sr.GetPropertyBlock(_mpb);
                 _mpb.SetFloat(ModeId, mode);
+                _mpb.SetVector(CutId, shut == null || shut.Count == 0 ? Vector4.zero : Cut(p, corner, shut));
                 _mpb.SetVector(CornerId, corner);
                 _mpb.SetVector(DirId, new Vector4(a.x, a.y, b.x, b.y));
                 // distance at the corner, elbow radius, visible up to, half width
@@ -105,6 +110,20 @@ namespace WaterFlow
                 _mpb.SetVector(ParamsId, new Vector4(toCorner, radius, fill >= 1f ? 1e6f : fill * Length, HalfWidth * Mathf.Abs(t.lossyScale.y)));
                 p.sr.SetPropertyBlock(_mpb);
             }
+        }
+
+        Vector4 Cut(Piece p, Vector2 corner, List<Vector2> shut)
+        {
+            Vector2 closed = Vector2.zero, wet = Vector2.zero; int n = 0;
+            foreach (var end in p.ends)
+            {
+                Vector2 d = ((Vector2)p.sr.transform.TransformPoint(end) - corner).normalized;
+                if (shut.Exists(s => Vector2.Dot(s, d) > 0.9f)) { closed = d; n++; } else wet = d;
+            }
+            if (n == 0) return Vector4.zero;
+            float half = HalfWidth * Mathf.Abs(p.sr.transform.lossyScale.y);
+            Vector2 dir = p.ends.Length == 2 ? (closed - wet).normalized : n == 1 ? closed : -wet;
+            return new Vector4(dir.x, dir.y, p.ends.Length == 2 ? 0f : n == 1 ? half : -half, 1f);
         }
 
         public void Hide()

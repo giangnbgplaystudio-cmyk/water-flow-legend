@@ -17,7 +17,8 @@ namespace WaterFlow.EditorTools
 
         [SerializeField] Transform _root;
         [SerializeField] int _n = 3;
-        [SerializeField] SpriteRenderer _wall;
+        [SerializeField] SpriteRenderer _wall, _back;
+        [SerializeField] Sprite _backArt;
         /// <summary>Khung màn hình máy, tính bằng ô; cỡ máy lấy theo tab Game.</summary>
         Rect _screen;
         Vector2 _screenPx;
@@ -51,8 +52,11 @@ namespace WaterFlow.EditorTools
             w._drag = false;
             if (!w._root) w._root = new GameObject { hideFlags = Flags }.transform;
             w._root.name = title;
-            SceneBoard.Build(w._root, p);
             w.Keep();
+            SceneBoard.Build(w._root, p);
+            w.SetBackground(SceneDecor.Backgrounds().Find(p.background));
+            w.Keep();
+            w.FitCamera();
             w.DrawHoses();
             w.Frame();
             return w;
@@ -66,6 +70,7 @@ namespace WaterFlow.EditorTools
             Tools.hidden = false;
             if (w._root) DestroyImmediate(w._root.gameObject);
             if (w._wall) DestroyImmediate(w._wall.gameObject);
+            if (w._back) { DestroyImmediate(w._back.sprite); DestroyImmediate(w._back.gameObject); }
         }
 
         const HideFlags Flags = HideFlags.DontSaveInEditor | HideFlags.DontSaveInBuild;
@@ -73,21 +78,32 @@ namespace WaterFlow.EditorTools
         /// <summary>Object gốc đứng yên ở gốc toạ độ; mọi mảnh, kể cả mảnh vừa nhân bản, không lưu vào scene.</summary>
         void Keep()
         {
+            // object không lưu vào scene bị tách khỏi scene khi scene được nạp lại: đưa về, không thì không spawn prefab được
+            var scene = EditorSceneManager.GetActiveScene();
+            if (_root.gameObject.scene != scene)
+            {
+                _root.SetParent(null);
+                EditorSceneManager.MoveGameObjectToScene(_root.gameObject, scene);
+            }
             if (_root.localToWorldMatrix != Matrix4x4.identity)
             {
                 _root.SetParent(null);
                 _root.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
                 _root.localScale = Vector3.one;
             }
+            // ba object cha cũng đứng yên, vị trí mảnh tính theo gốc lưới
+            foreach (Transform g in _root)
+                if (g.localToWorldMatrix != Matrix4x4.identity && !g.GetComponent<LevelPiece>() && !g.GetComponent<LevelHose>() && !g.GetComponent<LevelDecor>())
+                {
+                    g.localPosition = Vector3.zero;
+                    g.localRotation = Quaternion.identity;
+                    g.localScale = Vector3.one;
+                }
             foreach (var t in _root.GetComponentsInChildren<Transform>(true)) if (t.gameObject.hideFlags != Flags) t.gameObject.hideFlags = Flags;
             var size = Handles.GetMainGameViewSize();
             if (_wall && _screenPx == size && _screenN == _n) return;
             _screenPx = size; _screenN = _n;
-            var view = FindFirstObjectByType<BoardView>(FindObjectsInactive.Include);
-            var temp = view ? null : new GameObject { hideFlags = HideFlags.HideAndDontSave };
-            if (temp) view = temp.AddComponent<BoardView>();
-            _screen = view.ScreenInCells(_n, size.x / Mathf.Max(1f, size.y));
-            if (temp) DestroyImmediate(temp);
+            _screen = SceneBoard.WithLook(look => look.ScreenInCells(_n, size.x / Mathf.Max(1f, size.y)));
             if (!_wall)
             {
                 // nền màu tường trong khung máy: không bấm trúng, không hiện trong Hierarchy
@@ -101,6 +117,52 @@ namespace WaterFlow.EditorTools
             }
             _wall.transform.position = _screen.center;
             _wall.size = _screen.size;
+            DrawBack();
+        }
+
+        /// <summary>Camera của scene LevelEditor nhìn đúng khung màn hình máy: tab Game hiện câu đố như lúc chơi. Tỉ lệ ngang do tab Game quyết định.</summary>
+        void FitCamera()
+        {
+            if (EditorSceneManager.GetActiveScene().path != GamePaths.LevelEditorScene) return;
+            var cam = Camera.main;
+            if (!cam || _screen.height <= 0f) return;
+            var at = new Vector3(_screen.center.x, _screen.center.y, -10f);
+            if (cam.transform.position != at) cam.transform.position = at;
+            if (!Mathf.Approximately(cam.orthographicSize, _screen.height * 0.5f)) cam.orthographicSize = _screen.height * 0.5f;
+        }
+
+        // hình nền trong scene GamePlay: camera cao 37.849 đứng ở (0.61, 0.43), hình phóng 1.2 đặt tại (0, 4.47)
+        // và lật gương: tính như chưa lật (x đổi dấu) rồi lật cả mảnh cắt
+        const float CamHeight = 37.8489f, BackScale = 1.2f;
+        static readonly Vector2 BackAt = new Vector2(0.61f, 4.04f);
+
+        /// <summary>Nền của câu đang mở, cắt đúng khung máy.</summary>
+        public void SetBackground(Sprite s)
+        {
+            _backArt = s;
+            if (_wall) DrawBack();
+        }
+
+        void DrawBack()
+        {
+            if (_back) { DestroyImmediate(_back.sprite); DestroyImmediate(_back.gameObject); }
+            if (!_backArt) return;
+            float k = CamHeight / _screen.height, ppu = _backArt.pixelsPerUnit;   // đơn vị game / ô, điểm ảnh / đơn vị
+            Vector2 half = _screen.size * (0.5f * k);
+            var full = _backArt.rect;
+            Vector2 Px(Vector2 fromCam) => full.position + _backArt.pivot + (fromCam - BackAt) * (ppu / BackScale);
+            Vector2 a = Vector2.Max(Px(-half), full.min), b = Vector2.Min(Px(half), full.max);
+            if (b.x - a.x < 1f || b.y - a.y < 1f) return;
+            var cut = Rect.MinMaxRect(a.x, a.y, b.x, b.y);
+            var go = new GameObject("Background") { hideFlags = Flags | HideFlags.HideInHierarchy };
+            _back = go.AddComponent<SpriteRenderer>();
+            _back.sprite = Sprite.Create(_backArt.texture, cut, new Vector2(0.5f, 0.5f), ppu * k / BackScale, 0, SpriteMeshType.FullRect);
+            _back.sprite.hideFlags = HideFlags.DontSave;
+            _back.sortingOrder = -999;
+            _back.flipX = true;
+            Vector2 mid = ((a + b) * 0.5f - full.position - _backArt.pivot) * (BackScale / ppu) + BackAt;
+            go.transform.position = _screen.center + new Vector2(-mid.x, mid.y) / k;
+            SceneVisibilityManager.instance.DisablePicking(go, false);
         }
 
         void Frame()
@@ -116,13 +178,64 @@ namespace WaterFlow.EditorTools
         void OnEnable()
         {
             SceneView.duringSceneGui += OnScene;
+            Selection.selectionChanged += PickWhole;
+            PrefabStage.prefabSaved += OnPrefabSaved;
+            Undo.undoRedoPerformed += OnUndo;
+            PrefabStage.prefabStageClosing += OnPrefabClosing;
             EditorApplication.update += Tick;
         }
 
         void OnDisable()
         {
             SceneView.duringSceneGui -= OnScene;
+            Selection.selectionChanged -= PickWhole;
+            PrefabStage.prefabSaved -= OnPrefabSaved;
+            Undo.undoRedoPerformed -= OnUndo;
+            PrefabStage.prefabStageClosing -= OnPrefabClosing;
             EditorApplication.update -= Tick;
+        }
+
+        /// <summary>
+        /// Bấm trong tab Scene thì Unity chọn prefab bên trong; đổi sang cả mảnh để kéo / xoay đúng object. Chọn trong Hierarchy
+        /// thì để nguyên, còn mở prefab ra sửa.
+        /// </summary>
+        void PickWhole()
+        {
+            if (!_root || !(EditorWindow.focusedWindow is SceneView)) return;
+            var l = new List<UnityEngine.Object>();
+            bool changed = false;
+            var twice = new List<UnityEngine.Object>();
+            foreach (var o in Selection.objects)
+            {
+                var whole = o;
+                if (o is GameObject go && go.transform.IsChildOf(_root))
+                {
+                    var piece = go.GetComponentInParent<LevelPiece>(true);
+                    var hose = go.GetComponentInParent<LevelHose>(true);
+                    var decor = go.GetComponentInParent<LevelDecor>(true);
+                    whole = piece ? piece.gameObject : hose ? hose.gameObject : decor ? decor.gameObject : go;
+                }
+                changed |= whole != o;
+                if (l.Contains(whole)) twice.Add(whole); else l.Add(whole);
+            }
+            if (twice.Count == 1) l.Remove(twice[0]);   // Ctrl / Shift + bấm mảnh đang chọn = bỏ chọn nó
+            if (changed) Selection.objects = l.ToArray();
+        }
+
+        void OnUndo() { if (_root) SceneBoard.Relink(_root); }
+
+        [SerializeField] bool _prefabChanged;
+        void OnPrefabSaved(GameObject _) => _prefabChanged = true;
+
+        /// <summary>
+        /// Sửa prefab xong: dựng lại hình để miệng ống, cỡ khách tính theo prefab mới. Đợi tới lúc đóng Prefab Mode vì trong lúc
+        /// sửa Unity còn giữ instance đã bấm mở.
+        /// </summary>
+        void OnPrefabClosing(PrefabStage _)
+        {
+            if (!_prefabChanged) return;
+            _prefabChanged = false;
+            EditorApplication.delayCall += () => { if (_root) SceneBoard.DropArt(_root); };
         }
 
         // ------------------------------------------------------------------ thêm mảnh
@@ -136,6 +249,16 @@ namespace WaterFlow.EditorTools
             var o = SceneBoard.NewPiece(_root, d);
             SceneBoard.Refresh(_root, _n, false);
             Added(o.gameObject, "Thêm " + LevelEdit.NameOf(d));
+        }
+
+        /// <summary>Chọn kĩ sư / sàn; đang ẩn thì cho hiện lại ở chỗ tự động.</summary>
+        public void PickDecor(bool floor)
+        {
+            var d = SceneDecor.Get(_root, floor);
+            if (d) { Selection.activeGameObject = d.gameObject; if (SceneView.lastActiveSceneView) SceneView.lastActiveSceneView.Focus(); return; }
+            d = SceneDecor.New(_root, floor);
+            SceneBoard.Refresh(_root, _n, false);
+            Added(d.gameObject, floor ? "Hiện sàn" : "Hiện kĩ sư");
         }
 
         /// <summary>Vòi mới nằm rời bên phải lưới, hai đầu chờ kéo vào miệng ống.</summary>
@@ -190,10 +313,14 @@ namespace WaterFlow.EditorTools
 
         // ------------------------------------------------------------------ mỗi nhịp
 
+        /// <summary>Chỉ làm việc trong scene LevelEditor (chạy test hay mở scene khác thì đứng yên).</summary>
+        bool Ready => _root && !EditorApplication.isPlayingOrWillChangePlaymode && EditorSceneManager.GetActiveScene().path == GamePaths.LevelEditorScene;
+
         void Tick()
         {
-            if (!_root || EditorApplication.isPlayingOrWillChangePlaymode) return;
+            if (!Ready) return;
             Keep();
+            FitCamera();
             var sel = Selection.activeGameObject;
             Tools.hidden = sel && sel.GetComponent<LevelHose>();   // vòi: kéo hai đầu, không dời cả cục
             if (GUIUtility.hotControl == 0) SceneBoard.Refresh(_root, _n, Magnet);
@@ -224,9 +351,31 @@ namespace WaterFlow.EditorTools
 
         void OnScene(SceneView sv)
         {
-            if (!_root || EditorApplication.isPlayingOrWillChangePlaymode) return;
+            if (!Ready) return;
             if (Event.current.type == EventType.Repaint) DrawGuides();
+            MouthHandle();
             Drag(GUIUtility.GetControlID("LevelHoseDrag".GetHashCode(), FocusType.Passive));
+        }
+
+        /// <summary>Khách đang chọn: ô vuông vàng ngay ngoài miệng ống, kéo để dời miệng quanh mép tranh (chấm tròn là để nối vòi).</summary>
+        void MouthHandle()
+        {
+            var sel = Selected();
+            if (sel.Count != 1 || !ElementKinds.IsFree(sel[0].data)) return;
+            var o = sel[0];
+            float unit = HandleUtility.GetHandleSize(o.PortPos(0));
+            Vector2 off = o.PortDir(0) * (unit * 0.32f), at = o.PortPos(0) + off;
+            int id = GUIUtility.GetControlID("LevelMouthDrag".GetHashCode(), FocusType.Passive);
+            Handles.color = Hot;
+            Handles.DrawLine(o.PortPos(0), at);
+            EditorGUI.BeginChangeCheck();
+            Vector2 to = Handles.Slider2D(id, at, Vector3.forward, Vector3.right, Vector3.up, unit * 0.08f, Handles.RectangleHandleCap, Vector2.zero);
+            if (!EditorGUI.EndChangeCheck()) return;
+            Undo.RecordObject(o, "Dời miệng ống");
+            var want = to - off - o.Pos;
+            LevelEdit.DragMouth(o.data, want.x, want.y);
+            SceneBoard.Refresh(_root, _n, false);
+            Keep();
         }
 
         void DrawGuides()
@@ -239,8 +388,6 @@ namespace WaterFlow.EditorTools
                 Handles.DrawLine(new Vector3(i, 0f), new Vector3(i, _n));
                 Handles.DrawLine(new Vector3(0f, i), new Vector3(_n, i));
             }
-            float y0 = _n + BoardGeometry.RoomGap;
-            Handles.DrawWireCube(new Vector3(_n * 0.5f, y0 + BoardGeometry.RoomHeight / 2f), new Vector3(_n, BoardGeometry.RoomHeight));
             foreach (var o in SceneBoard.Pieces(_root))
             {
                 if (!ElementKinds.IsCustomer(o.data.kind)) continue;

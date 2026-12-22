@@ -6,13 +6,19 @@ using UnityEngine;
 namespace WaterFlow.EditorTools
 {
     /// <summary>
-    /// Một loại mảnh chọn được trong Level Editor: dùng cho khay (thả mảnh mới) lẫn chỗ đổi loại mảnh đang chọn. Chỉ có loại
-    /// mà luật chơi chạy được; khớp chữ thập, ống một chiều, van giữa ống... mới có hình nên không nằm ở đây.
+    /// Một loại mảnh chọn được trong Level Editor: dùng cho khay (thả mảnh mới) lẫn chỗ đổi loại mảnh đang chọn. Ống lấy từ
+    /// PipeShapes, bình từ TankShapes + LiquidTable, khách từ CustomerTable: thêm dòng ở đó là khay có thêm nút.
     /// </summary>
     public sealed class LevelPart
     {
         public string label = "", kind = "", arg = "", valve = "";
         public bool rotatable;
+        /// <summary>Ống có van: lúc vào tầng van mở (van hai ngả: ngả thứ hai).</summary>
+        public bool open;
+        /// <summary>Bình treo: loại trong TankShapes.</summary>
+        public string tank = "";
+        /// <summary>Chụp hình nút từ prefab, thay cho _icon.</summary>
+        bool _shot;
         public int taps = 1;
         /// <summary>Hình trên nút (dưới GamePaths.Sprites): hình chính, hình con đè lên góc, mặt khách.</summary>
         string _icon, _badge, _face;
@@ -22,11 +28,44 @@ namespace WaterFlow.EditorTools
         const string Straight = "Pipe/Basic/pipe_straight.png", Elbow = "Pipe/Basic/pipe_elbow_short.png", Tee = "Pipe/Basic/joint_tee_short.png",
                      Knob = "Pipe/Mechanic/rotate_knob.png", Shut = "Pipe/Mechanic/valve_closed.png", Open = "Pipe/Mechanic/valve_open.png";
 
-        static LevelPart Joint(string label, string shape, bool rot) => new LevelPart
+        /// <summary>Các hình ống trong PipeShapes: ống đứng yên, ống bấm được, ống có van.</summary>
+        static LevelPart[] Pipes(bool turn, bool valve)
         {
-            label = label, kind = ElementKinds.Joint, arg = shape, rotatable = rot,
-            _icon = shape == "I" ? Straight : shape == "L" ? Elbow : Tee, _badge = rot ? Knob : null,
-        };
+            var l = new List<LevelPart>();
+            foreach (var s in PipeShapes.All)
+            {
+                if (s.valve != valve || string.IsNullOrEmpty(turn ? s.turnPrefab : s.fixedPrefab)) continue;
+                bool basic = s.id == "I" || s.id == "L" || s.id == "T";
+                foreach (bool open in valve ? new[] { false, true } : new[] { false })
+                    l.Add(new LevelPart
+                    {
+                        label = s.label + (turn && !s.slide ? " xoay" : "") + (valve ? ", " + (open ? s.openLabel : s.shutLabel) : ""),
+                        kind = ElementKinds.Joint, arg = s.id, rotatable = turn, open = open, _shot = !basic,
+                        _icon = s.id == "I" ? Straight : s.id == "L" ? Elbow : Tee, _badge = turn ? Knob : null,
+                    });
+            }
+            return l.ToArray();
+        }
+
+        /// <summary>Các loại bình treo (TankShapes) của một chất.</summary>
+        static LevelPart[] Hanging(string liquid)
+        {
+            var l = new List<LevelPart>();
+            foreach (var s in TankShapes.All)
+                if (s.Holds(liquid)) l.Add(new LevelPart { label = s.label, kind = ElementKinds.Tank, tank = s.id, arg = liquid, _shot = true });
+            return l.ToArray();
+        }
+
+        /// <summary>Mọi loại bình / bồn chứa một chất, cho khay chia theo chất.</summary>
+        public static LevelPart[] SourcesOf(string liquid)
+        {
+            if (s_sources.TryGetValue(liquid, out var l)) return l;
+            bool Has(LevelPart p) => p.arg == liquid;
+            return s_sources[liquid] = Concat(liquid == ElementIds.Water ? Tubs : new LevelPart[0], Array.FindAll(MidTanks, Has),
+                Array.FindAll(CornerTanks, Has), Array.FindAll(LockedTanks, Has), Array.FindAll(DecoyTanks, Has), Hanging(liquid));
+        }
+
+        static readonly Dictionary<string, LevelPart[]> s_sources = new Dictionary<string, LevelPart[]>();
 
         static LevelPart Tank(string label, string kind, string liquid, string valve = "") => new LevelPart
         {
@@ -40,41 +79,35 @@ namespace WaterFlow.EditorTools
         public static readonly LevelPart Hose = new LevelPart { label = "Vòi mềm", _icon = "Hose/hose_green.png" };
 
         public static readonly LevelPart[]
-            FixedPipes =
-            {
-                Joint("Thẳng", "I", false), Joint("Chữ L", "L", false), Joint("Chữ T", "T", false),
-                new LevelPart { label = "Đầu bịt", kind = ElementKinds.Cap, _icon = "Pipe/Basic/end_cap.png" },
-            },
-            TurnPipes = { Joint("Thẳng xoay", "I", true), Joint("Chữ L xoay", "L", true), Joint("Chữ T xoay", "T", true) },
+            FixedPipes = Concat(Pipes(false, false), new[] { new LevelPart { label = "Đầu bịt", kind = ElementKinds.Cap, _icon = "Pipe/Basic/end_cap.png" } }),
+            TurnPipes = Pipes(true, false),
+            ValvePipes = Pipes(false, true),
             Tubs = { Tub("Bồn 1 vòi", 1), Tub("Bồn 2 vòi", 2) },
             MidTanks =
             {
-                Tank("Gas", ElementKinds.TankMid, ElementIds.Gas), Tank("Xăng", ElementKinds.TankMid, ElementIds.Xang),
-                Tank("Xà bông", ElementKinds.TankMid, ElementIds.Soap),
+                Tank("Bình giữa tầng gas", ElementKinds.TankMid, ElementIds.Gas), Tank("Bình giữa tầng xăng", ElementKinds.TankMid, ElementIds.Xang),
+                Tank("Bình giữa tầng xà bông", ElementKinds.TankMid, ElementIds.Soap),
             },
             CornerTanks = Corner("", ""),
-            LockedTanks = Corner(ElementIds.ValveLocked, " van khoá"),
-            DecoyTanks = Corner(ElementIds.ValveDecoy, " mồi, van mở"),
-            TopCustomers = CustomersOf(ElementKinds.Customer),
-            MidCustomers = CustomersOf(ElementKinds.CustomerMid);
+            LockedTanks = Corner(ElementIds.ValveLocked, ", van khoá"),
+            DecoyTanks = Corner(ElementIds.ValveDecoy, " mồi"),
+            Customers = AllCustomers();
 
         static LevelPart[] Corner(string valve, string suffix) => new[]
         {
-            Tank("Gas" + suffix, ElementKinds.TankCorner, ElementIds.Gas, valve), Tank("Xăng" + suffix, ElementKinds.TankCorner, ElementIds.Xang, valve),
-            Tank("Xà bông" + suffix, ElementKinds.TankCorner, ElementIds.Soap, valve),
+            Tank("Bình góc gas" + suffix, ElementKinds.TankCorner, ElementIds.Gas, valve), Tank("Bình góc xăng" + suffix, ElementKinds.TankCorner, ElementIds.Xang, valve),
+            Tank("Bình góc xà bông" + suffix, ElementKinds.TankCorner, ElementIds.Soap, valve),
         };
 
-        /// <summary>Khách pha (2 chất) chỉ đứng ở khung trên.</summary>
-        static LevelPart[] CustomersOf(string kind)
+        static LevelPart[] AllCustomers()
         {
             var l = new List<LevelPart>();
             foreach (var c in CustomerTable.All)
-                if (kind == ElementKinds.Customer || c.recipe.Length == 1)
-                    l.Add(new LevelPart
-                    {
-                        label = c.name, kind = kind, arg = c.id, recipe = c.recipe,
-                        _icon = "Customer/" + c.id + "/body.png", _face = "Customer/" + c.id + "/face_waiting.png",
-                    });
+                l.Add(new LevelPart
+                {
+                    label = c.name, kind = ElementKinds.Customer, arg = c.id, recipe = c.recipe,
+                    _icon = "Customer/" + c.id + "/body.png", _face = "Customer/" + c.id + "/face_waiting.png",
+                });
             return l.ToArray();
         }
 
@@ -84,12 +117,24 @@ namespace WaterFlow.EditorTools
             switch (d.kind)
             {
                 case ElementKinds.Joint:
-                case ElementKinds.Cap: return Concat(FixedPipes, TurnPipes);
+                case ElementKinds.Cap: return Concat(FixedPipes, TurnPipes, ValvePipes);
                 case ElementKinds.Tub: return Tubs;
                 case ElementKinds.TankMid: return MidTanks;
+                case ElementKinds.Tank:
+                    // cùng chất khác loại, rồi cùng loại khác chất
+                    string now = string.IsNullOrEmpty(d.liquid) ? ElementIds.Water : d.liquid;
+                    var l = new List<LevelPart>(Hanging(now));
+                    foreach (var q in ElementIds.Liquids)
+                    {
+                        var same = q == now ? null : Array.Find(Hanging(q), x => x.tank == d.shape);
+                        if (same == null) continue;
+                        same.label = "Bình " + LevelEdit.LiquidName(q);
+                        l.Add(same);
+                    }
+                    return l.ToArray();
                 case ElementKinds.TankCorner: return Concat(CornerTanks, LockedTanks, DecoyTanks);
-                case ElementKinds.Customer: return TopCustomers;
-                case ElementKinds.CustomerMid: return MidCustomers;
+                case ElementKinds.Customer:
+                case ElementKinds.CustomerMid: return Customers;
                 default: return new LevelPart[0];
             }
         }
@@ -105,8 +150,9 @@ namespace WaterFlow.EditorTools
 
         public ElementData New()
         {
-            var e = LevelEdit.NewElement(kind, arg, rotatable, taps);
+            var e = LevelEdit.NewElement(kind, kind == ElementKinds.Tank ? tank : arg, rotatable, taps);
             if (kind == ElementKinds.TankCorner) LevelEdit.SetValve(e, valve);
+            else if (kind == ElementKinds.Joint || kind == ElementKinds.Tank) Apply(e);
             return e;
         }
 
@@ -115,12 +161,12 @@ namespace WaterFlow.EditorTools
             if (d.kind != kind) return false;
             switch (kind)
             {
-                case ElementKinds.Joint: return d.shape == arg && d.rotatable == rotatable;
+                case ElementKinds.Joint: return d.shape == arg && d.rotatable == rotatable && d.valveOpen == open;
+                case ElementKinds.Tank: return d.liquid == arg && d.shape == tank;
                 case ElementKinds.Tub: return d.ports.Count == taps;
                 case ElementKinds.TankMid: return d.liquid == arg;
                 case ElementKinds.TankCorner: return d.liquid == arg && (d.valve ?? "") == valve;
-                case ElementKinds.Customer:
-                case ElementKinds.CustomerMid: return d.customerId == arg;
+                case ElementKinds.Customer: return d.customerId == arg;
                 default: return true;
             }
         }
@@ -130,13 +176,13 @@ namespace WaterFlow.EditorTools
         {
             switch (kind)
             {
-                case ElementKinds.Joint: LevelEdit.SetJoint(d, arg, rotatable); break;
+                case ElementKinds.Joint: LevelEdit.SetJoint(d, arg, rotatable, open); break;
+                case ElementKinds.Tank: LevelEdit.SetTank(d, tank, arg); break;
                 case ElementKinds.Cap: LevelEdit.SetCap(d); break;
                 case ElementKinds.Tub: LevelEdit.SetTub(d, taps); break;
                 case ElementKinds.TankMid: d.liquid = arg; break;
                 case ElementKinds.TankCorner: d.liquid = arg; LevelEdit.SetValve(d, valve); break;
-                case ElementKinds.Customer:
-                case ElementKinds.CustomerMid: LevelEdit.SetCustomer(d, arg); break;
+                case ElementKinds.Customer: LevelEdit.SetCustomer(d, arg); break;
             }
         }
 
@@ -162,13 +208,16 @@ namespace WaterFlow.EditorTools
             return hit;
         }
 
+        ElementData _data;
+
         void Draw(Rect r, bool on)
         {
             if (Event.current.type != EventType.Repaint) return;
             var pic = new Rect(r.x + 8f, r.y + 5f, r.width - 16f, 40f);
-            Texture(_icon, pic);
+            if (_shot) { var t = PartThumb.Get(_data ?? (_data = New())); if (t) GUI.DrawTexture(new Rect(r.x + 4f, r.y + 2f, r.width - 8f, 45f), t, ScaleMode.ScaleToFit, true); }
+            else Texture(_icon, pic);
             if (_face != null) Texture(_face, new Rect(pic.center.x - 11f, pic.yMax - 24f, 22f, 22f));
-            if (_badge != null) Texture(_badge, new Rect(pic.center.x + 6f, pic.yMax - 20f, 20f, 20f));
+            if (_badge != null && !_shot) Texture(_badge, new Rect(pic.center.x + 6f, pic.yMax - 20f, 20f, 20f));
             for (int i = 0; i < recipe.Length; i++) Texture("UI/Liquid/" + recipe[i] + "_icon.png", new Rect(r.xMax - 18f, r.y + 3f + 17f * i, 16f, 16f));
             GUI.Label(new Rect(r.x + 1f, r.y + 46f, r.width - 2f, r.height - 46f), label, LabelStyle);
             if (!on) return;

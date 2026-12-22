@@ -81,7 +81,11 @@ namespace WaterFlow
         public readonly int[] SourceBit;
         /// <summary>Mặt nạ công thức của khách (0 nếu không phải khách).</summary>
         public readonly int[] RecipeMask;
-        public readonly bool[] IsMix, IsCustomer, IsTerminal, IsSource, IsJoint, IsT, Rotatable, HasValve, IsDecoy, IsLocked;
+        public readonly bool[] IsMix, IsCustomer, IsTerminal, IsSource, IsJoint, Rotatable, HasValve, IsDecoy, IsLocked;
+        /// <summary>Hình ống của phần tử, null nếu không phải ống.</summary>
+        public readonly PipeShape[] Shape;
+        /// <summary>Số thứ tự của miệng 0 của từng phần tử khi xếp mọi miệng thành một dãy; phần tử cuối = tổng số miệng.</summary>
+        public readonly int[] PortBase;
 
         public PuzzleBoard(PuzzleData data)
         {
@@ -92,7 +96,8 @@ namespace WaterFlow
             SourceBit = new int[ElementCount];
             RecipeMask = new int[ElementCount];
             IsMix = new bool[ElementCount]; IsCustomer = new bool[ElementCount]; IsTerminal = new bool[ElementCount];
-            IsSource = new bool[ElementCount]; IsJoint = new bool[ElementCount]; IsT = new bool[ElementCount];
+            IsSource = new bool[ElementCount]; IsJoint = new bool[ElementCount];
+            Shape = new PipeShape[ElementCount]; PortBase = new int[ElementCount + 1];
             Rotatable = new bool[ElementCount]; HasValve = new bool[ElementCount];
             IsDecoy = new bool[ElementCount]; IsLocked = new bool[ElementCount];
             for (int i = 0; i < ElementCount; i++)
@@ -104,7 +109,8 @@ namespace WaterFlow
                 IsCustomer[i] = ElementKinds.IsCustomer(e.kind);
                 IsTerminal[i] = ElementKinds.IsTerminal(e.kind);
                 IsJoint[i] = e.kind == ElementKinds.Joint;
-                IsT[i] = IsJoint[i] && e.shape == "T";
+                Shape[i] = PipeShapes.Of(e);
+                PortBase[i + 1] = PortBase[i] + e.ports.Count;
                 Rotatable[i] = IsJoint[i] && e.rotatable;
                 if (IsSource[i]) SourceBit[i] = ElementIds.LiquidBit(e.liquid);
                 if (IsCustomer[i])
@@ -126,6 +132,12 @@ namespace WaterFlow
         }
 
         public int PortCount(int e) => AnchoredAt[e].Length;
+
+        /// <summary>Nhánh (miệng nhỏ nhất thông với nó) của miệng p khi van của phần tử đang mở / đóng. Phần tử không phải ống: một nhánh.</summary>
+        public int Lane(int e, int p, bool valveOpen) => Shape[e] != null ? Shape[e].Lanes(valveOpen)[p] : 0;
+        public bool OneWay(int e) => Shape[e] != null && Shape[e].oneWay;
+        /// <summary>Van hai ngả: vặn bên nào cũng có một ngả thông, nên vặn khi còn rò không tính là toang.</summary>
+        public bool TwoWay(int e) => Shape[e] != null && Shape[e].twoWay;
 
         /// <summary>Nguồn đang chảy: bồn, bình giữa tầng luôn chảy; bình góc chảy khi không có van hoặc van mở.</summary>
         public bool SourceActive(int e, BoardState s) => IsSource[e] && (!HasValve[e] || s.valveOpen[e]);

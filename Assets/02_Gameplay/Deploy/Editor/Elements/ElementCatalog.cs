@@ -145,7 +145,7 @@ namespace WaterFlow.EditorTools
             // GD: khớp / van mới của 7.png và 8.png không dùng trong 30 màn đầu, sẽ dùng sau.
             foreach (var s in l)
                 if (s.rules == V && string.IsNullOrEmpty(s.notes))
-                    s.notes = "Planned after level 30 (dự kiến dùng sau màn 30). Chưa có luật.";
+                    s.notes = "Planned after level 30 (dự kiến dùng sau màn 30). Luật: PipeShapes.";
 
             // 9.png: bình theo chất, chỉ có hình
             int from9 = l.Count;

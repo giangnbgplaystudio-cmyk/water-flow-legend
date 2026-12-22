@@ -24,13 +24,24 @@ namespace WaterFlow
         public const string Tub = "tub";
         public const string TankCorner = "tank_corner";
         public const string TankMid = "tank_mid";
+        /// <summary>Bình / bồn mái đặt tự do trong lưới, 1–3 cửa ra hướng xuống, chất bất kỳ (TankShapes).</summary>
+        public const string Tank = "tank";
         public const string Customer = "customer";
         public const string CustomerMid = "customer_mid";
 
-        public static bool IsSource(string k) => k == Tub || k == TankCorner || k == TankMid;
+        public static bool IsSource(string k) => k == Tub || k == TankCorner || k == TankMid || k == Tank;
         public static bool IsCustomer(string k) => k == Customer || k == CustomerMid;
+        /// <summary>Khách kiểu cũ trong khung chung phía trên lưới, chỗ đứng theo slot (level 1-30 sinh từ GDD).</summary>
+        public static bool InFrame(ElementData e) => e.kind == Customer && e.width <= 0f;
+        /// <summary>Khách đặt tự do bằng Level Editor.</summary>
+        public static bool IsFree(ElementData e) => e.kind == Customer && e.width > 0f;
         /// <summary>Cổng của khách / đầu bịt không bao giờ tính rò, và không neo được ống.</summary>
         public static bool IsTerminal(string k) => k == Cap || IsCustomer(k);
+
+        /// <summary>Object cha trong Hierarchy, cả trong game lẫn Level Editor: nguồn chất, ống + vòi mềm, khách, trang trí (kĩ sư, sàn).</summary>
+        public const string SourceGroup = "Source", PipeGroup = "Pipe", CustomerGroup = "Customer", DecorGroup = "Decor";
+        public static readonly string[] Groups = { SourceGroup, PipeGroup, CustomerGroup, DecorGroup };
+        public static string GroupOf(string k) => IsSource(k) ? SourceGroup : IsCustomer(k) ? CustomerGroup : PipeGroup;
     }
 
     /// <summary>Id chất (khớp LiquidDefinition.id trong LiquidLibrary) và id prefab (ElementCatalog).</summary>
@@ -38,9 +49,11 @@ namespace WaterFlow
     {
         public const string Water = "water", Gas = "gas", Xang = "xang", Soap = "soap";
         /// <summary>Thứ tự bit của mặt nạ chất trong engine.</summary>
-        public static readonly string[] Liquids = { Water, Gas, Xang, Soap };
+        public static readonly string[] Liquids = LiquidTable.Ids;
 
         public const string ValveLocked = "locked", ValveDecoy = "decoy";
+        /// <summary>Van nằm trên ống (hình ống có van trong PipeShapes); lúc vào tầng đóng hay mở theo valveOpen.</summary>
+        public const string ValvePipe = "pipe";
 
         public const string HoseSpring = "hose_spring", HosePreplugged = "hose_spring_preplugged";
         public const string EndCap = "end_cap", Tub1 = "tub_1tap", Tub2 = "tub_2tap";
@@ -66,9 +79,12 @@ namespace WaterFlow
             return m;
         }
 
-        /// <summary>Prefab khớp: joint_{i|l|t}_{rot|fixed}.</summary>
-        public static string JointPrefab(string shape, bool rotatable) =>
-            "joint_" + shape.ToLowerInvariant() + (rotatable ? "_rot" : "_fixed");
+        public static string JointPrefab(string shape, bool rotatable)
+        {
+            var s = PipeShapes.Get(shape);
+            return rotatable ? s.turnPrefab : s.fixedPrefab;
+        }
+
     }
 
     /// <summary>
@@ -119,32 +135,28 @@ namespace WaterFlow
             for (int i = 0; i < r; i++) { float t = rx; rx = ry; ry = -t; }
         }
 
-        /// <summary>Hướng các nhánh khớp ở rot 0 (khớp với prefab joint_*).</summary>
-        public static int[] JointArms(string shape)
-        {
-            switch (shape)
-            {
-                case "I": return new[] { Dir.W, Dir.E };
-                case "L": return new[] { Dir.E, Dir.N };
-                case "T": return new[] { Dir.W, Dir.E, Dir.S };
-                default: throw new ArgumentException("shape " + shape);
-            }
-        }
-
         public static PortData Port(int dir, float len) =>
             new PortData { dir = dir, dx = Dir.Dx(dir) * len, dy = Dir.Dy(dir) * len };
 
-        /// <summary>Cổng ở rot 0 cho từng loại phần tử (tub: 1 hoặc 2 vòi).</summary>
+        static void Copy(PortData[] from, List<PortData> to)
+        {
+            foreach (var d in from) to.Add(new PortData { dir = d.dir, dx = d.dx, dy = d.dy });
+        }
+
+        /// <summary>Cổng ở rot 0 cho từng loại phần tử (tub: 1 hoặc 2 vòi). shape: loại ống trong PipeShapes, loại bình trong TankShapes.</summary>
         public static List<PortData> DefaultPorts(string kind, string shape, int taps = 1)
         {
             var l = new List<PortData>();
             switch (kind)
             {
                 case ElementKinds.Joint:
-                    foreach (var d in JointArms(shape)) l.Add(Port(d, ArmLen));
+                    Copy(PipeShapes.Get(shape).ports, l);
                     break;
                 case ElementKinds.Cap:
                     l.Add(Port(Dir.W, CapPortLen));
+                    break;
+                case ElementKinds.Tank:
+                    Copy(TankShapes.Get(shape).ports, l);
                     break;
                 case ElementKinds.TankMid:
                     l.Add(Port(Dir.S, ArmLen));
@@ -167,6 +179,18 @@ namespace WaterFlow
             return l;
         }
 
+        /// <summary>Tranh khách: cao / ngang. Ống vào dài CustomerStub từ mép tranh tới miệng.</summary>
+        public const float CustomerAspect = 0.75f, CustomerStub = 0.2f;
+
+        /// <summary>Miệng của khách đặt tự do, ở một mép tranh: dir = mép nào, along = lệch khỏi giữa mép (ô), stub = cách mép (ô).</summary>
+        public static List<PortData> CustomerPorts(float width, int dir, float along = 0f, float stub = CustomerStub)
+        {
+            float R(float v) => (float)Math.Round(v, 3);
+            bool side = dir == Dir.E || dir == Dir.W;
+            float o = (side ? width : width * CustomerAspect) * 0.5f + stub;
+            return new List<PortData> { side ? new PortData { dir = dir, dx = R(Dir.Dx(dir) * o), dy = R(along) } : new PortData { dir = dir, dx = R(along), dy = R(Dir.Dy(dir) * o) } };
+        }
+
         public static void CustomerCenter(int gridSize, int slot, int slotCount, out float x, out float y)
         {
             x = gridSize * (slot + 0.5f) / Math.Max(1, slotCount);
@@ -181,12 +205,16 @@ namespace WaterFlow
         public static void PortPosition(ElementData e, int port, int rot, out float x, out float y)
         {
             var p = e.ports[port];
+            if (Slides(e)) { x = e.x + p.dx + PipeShapes.SlideOf(rot); y = e.y + p.dy; return; }
             RotateOffset(p.dx, p.dy, rot, out float rx, out float ry);
             x = e.x + rx; y = e.y + ry;
         }
 
         /// <summary>Hướng thật của cổng p khi phần tử ở góc xoay rot.</summary>
-        public static int PortDir(ElementData e, int port, int rot) => Dir.Rotate(e.ports[port].dir, rot);
+        public static int PortDir(ElementData e, int port, int rot) => Slides(e) ? e.ports[port].dir : Dir.Rotate(e.ports[port].dir, rot);
+
+        /// <summary>Ống trượt: rot là nấc trượt, không phải góc.</summary>
+        public static bool Slides(ElementData e) => PipeShapes.Slides(e.shape);
 
         public static float Dist(float ax, float ay, float bx, float by)
         {

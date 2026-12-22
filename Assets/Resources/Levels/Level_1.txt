@@ -33,6 +33,9 @@
               "seed": 110110,
               "situation": "Bể cá",
               "ftueText": "Bể cá cạn nước!",
+              "background": "",
+              "plumber": {"mode": 1, "x": 1.04, "y": -0.979, "scale": 1, "flip": false},
+              "ground": {"mode": 1, "x": 0, "y": -0.964, "scale": 1, "flip": false},
               "elements": [
                 {
                   "id": 0,
@@ -52,8 +55,8 @@
                   "col": -1,
                   "row": -1,
                   "slot": -1,
-                  "x": 0.55,
-                  "y": -1,
+                  "x": 0.485,
+                  "y": -1.041,
                   "rot": 0,
                   "solvedRot": 0,
                   "decoy": false,
@@ -143,6 +146,34 @@
                     {"dir": 2, "dx": -0.29, "dy": 0},
                     {"dir": 0, "dx": 0.29, "dy": 0}
                   ]
+                },
+                {
+                  "id": 4,
+                  "kind": "joint",
+                  "prefabId": "joint_i_fixed",
+                  "customerId": "",
+                  "badgePrefabId": "",
+                  "shape": "I",
+                  "rotatable": false,
+                  "liquid": "",
+                  "recipe": [],
+                  "valve": "",
+                  "valvePrefabId": "",
+                  "valveOpen": false,
+                  "valveX": 0,
+                  "valveY": 0,
+                  "col": 0,
+                  "row": 2,
+                  "slot": -1,
+                  "x": 0.5,
+                  "y": 2.5,
+                  "rot": 0,
+                  "solvedRot": 0,
+                  "decoy": true,
+                  "ports": [
+                    {"dir": 2, "dx": -0.29, "dy": 0},
+                    {"dir": 0, "dx": 0.29, "dy": 0}
+                  ]
                 }
               ],
               "hoses": [
@@ -156,8 +187,8 @@
                 {"type": "plug", "element": 3, "hose": 2, "port": 0}
               ],
               "gddCounts": {"customers": 1, "needWater": 1, "needGas": 0, "needXang": 0, "needSoap": 0, "srcWater": 1, "srcGas": 0, "srcXang": 0, "srcSoap": 0, "jointLRot": 0, "jointIRot": 0, "jointTRot": 0, "jointFixed": 3, "caps": 0, "hoses": 4, "preplugged": 3, "cornerTanks": 0, "lockedValves": 0, "decoyTanks": 0, "midTanks": 0, "midCustomers": 0, "tub2": 0, "mixCustomers": 0, "wrongPreplugged": 0},
-              "genCounts": {"customers": 1, "needWater": 1, "needGas": 0, "needXang": 0, "needSoap": 0, "srcWater": 1, "srcGas": 0, "srcXang": 0, "srcSoap": 0, "jointLRot": 0, "jointIRot": 0, "jointTRot": 0, "jointFixed": 2, "caps": 0, "hoses": 3, "preplugged": 2, "cornerTanks": 0, "lockedValves": 0, "decoyTanks": 0, "midTanks": 0, "midCustomers": 0, "tub2": 0, "mixCustomers": 0, "wrongPreplugged": 0},
-              "deviations": ["jointFixed: GDD 3 → 2 (sửa tay)", "hoses: GDD 4 → 3 (sửa tay)", "preplugged: GDD 3 → 2 (sửa tay)"]
+              "genCounts": {"customers": 1, "needWater": 1, "needGas": 0, "needXang": 0, "needSoap": 0, "srcWater": 1, "srcGas": 0, "srcXang": 0, "srcSoap": 0, "jointLRot": 0, "jointIRot": 0, "jointTRot": 0, "jointFixed": 3, "caps": 0, "hoses": 3, "preplugged": 2, "cornerTanks": 0, "lockedValves": 0, "decoyTanks": 0, "midTanks": 0, "midCustomers": 0, "tub2": 0, "mixCustomers": 0, "wrongPreplugged": 0},
+              "deviations": ["hoses: GDD 4 → 3 (sửa tay)", "preplugged: GDD 3 → 2 (sửa tay)"]
             },
             {
               "id": "L1_B1_F1_T2",
@@ -170,6 +201,9 @@
               "seed": 110120,
               "situation": "Chậu cây",
               "ftueText": "Khớp vàng xoay được",
+              "background": "",
+              "plumber": {"mode": 0, "x": 0, "y": 0, "scale": 1, "flip": false},
+              "ground": {"mode": 0, "x": 0, "y": 0, "scale": 1, "flip": false},
               "elements": [
                 {
                   "id": 0,

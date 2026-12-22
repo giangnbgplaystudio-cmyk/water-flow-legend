@@ -93,7 +93,7 @@ Transform:
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 0.55, y: 0.55, z: 0.55}
-  m_ConstrainProportionsScale: 0
+  m_ConstrainProportionsScale: 1
   m_Children:
   - {fileID: 7089247157667761410}
   m_Father: {fileID: 0}
@@ -239,7 +239,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7576351512249620047, guid: a9ed4feb922e36d46a18a3c5115ba62a, type: 3}
       propertyPath: m_Name
-      value: HosePlug_green_1
+      value: part_hose_plug_green
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -301,7 +301,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7576351512249620047, guid: a9ed4feb922e36d46a18a3c5115ba62a, type: 3}
       propertyPath: m_Name
-      value: HosePlug_green_2
+      value: part_hose_plug_green (1)
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -363,7 +363,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8262255227566621289, guid: 8afbf791ac4846349b6dd7af8e822c78, type: 3}
       propertyPath: m_Name
-      value: HoseBody_spring_0
+      value: part_hose_body_spring
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -409,7 +409,7 @@ PrefabInstance:
       objectReference: {fileID: 2100000, guid: 668f48e725017ff409d0b45298836640, type: 2}
     - target: {fileID: 4685678850950126311, guid: dc834c510112f234cb9f048efc055a49, type: 3}
       propertyPath: m_Name
-      value: PipeFillOverlay_Tiled_3
+      value: part_pipe_straight_fill
       objectReference: {fileID: 0}
     - target: {fileID: 5354419362123539287, guid: dc834c510112f234cb9f048efc055a49, type: 3}
       propertyPath: m_LocalPosition.x

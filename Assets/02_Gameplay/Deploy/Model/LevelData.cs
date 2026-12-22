@@ -80,6 +80,12 @@ namespace WaterFlow
         public string situation = "";
         /// <summary>Thẻ FTUE (rỗng = không có thẻ).</summary>
         public string ftueText = "";
+        /// <summary>Tên hình nền trong BackgroundLibrary, rỗng = nền mặc định.</summary>
+        public string background = "";
+        /// <summary>Kĩ sư: x, y = giữa hai chân (đơn vị bàn).</summary>
+        public DecorData plumber = new DecorData();
+        /// <summary>Dải sàn: y = mép trên (đơn vị bàn), luôn phủ hết bề ngang.</summary>
+        public DecorData ground = new DecorData();
         public List<ElementData> elements = new List<ElementData>();
         public List<HoseData> hoses = new List<HoseData>();
         /// <summary>Bước giải theo GDD (Stage_Data).</summary>
@@ -94,6 +100,19 @@ namespace WaterFlow
         public List<string> deviations = new List<string>();
     }
 
+    /// <summary>Hình trang trí đặt trong màn, không ảnh hưởng luật chơi.</summary>
+    [Serializable]
+    public class DecorData
+    {
+        public const int Auto = 0, Placed = 1, Hidden = 2;
+        /// <summary>0 = game tự xếp chỗ, 1 = đứng ở x / y, 2 = ẩn.</summary>
+        public int mode;
+        public float x;
+        public float y;
+        public float scale = 1f;
+        public bool flip;
+    }
+
     /// <summary>Cổng (miệng) của phần tử, tính ở rot = 0. Vị trí thật = tâm + xoay(dx, dy) theo rot (chiều kim đồng hồ).</summary>
     [Serializable]
     public class PortData
@@ -104,12 +123,16 @@ namespace WaterFlow
         public float dy;
     }
 
+    /// <summary>LevelJsonWriter bỏ qua field này khi bằng 0 (file level cũ không phải ghi lại).</summary>
+    [AttributeUsage(AttributeTargets.Field)]
+    public sealed class OmitZeroAttribute : Attribute { }
+
     [Serializable]
     public class ElementData
     {
         /// <summary>= chỉ số trong PuzzleData.elements.</summary>
         public int id;
-        /// <summary>ElementKinds: "joint", "cap", "tub", "tank_corner", "tank_mid", "customer" (khung trên), "customer_mid".</summary>
+        /// <summary>ElementKinds: "joint", "cap", "tub", "tank_corner", "tank_mid", "tank" (bình 1–3 cửa ra), "customer" (khách). Level cũ còn "customer_mid" (khách giữa tầng).</summary>
         public string kind = "";
         /// <summary>Id phần tử trong ElementCatalog / ElementLibrary (tên prefab), vd "joint_l_rot", "cust_fishtank", "customer_mid".</summary>
         public string prefabId = "";
@@ -117,15 +140,15 @@ namespace WaterFlow
         public string customerId = "";
         /// <summary>Khách pha: "customer_mix_badge". Rỗng nếu không phải khách pha.</summary>
         public string badgePrefabId = "";
-        /// <summary>Khớp: "I", "L", "T". Rỗng với phần tử khác.</summary>
+        /// <summary>Khớp: "I", "L", "T"... (PipeShapes). Bình đặt trong lưới: "out1", "roof2"... (TankShapes). Rỗng với phần tử khác.</summary>
         public string shape = "";
         /// <summary>Khớp có nút vàng (chạm để xoay).</summary>
         public bool rotatable;
-        /// <summary>Nguồn: id chất trong LiquidLibrary ("water", "gas", "xang", "soap"). Rỗng với phần tử khác.</summary>
+        /// <summary>Nguồn: id chất trong LiquidLibrary (ElementIds.Liquids). Rỗng với phần tử khác.</summary>
         public string liquid = "";
         /// <summary>Khách: chất cần (1 chất, hoặc 2 chất với khách pha).</summary>
         public List<string> recipe = new List<string>();
-        /// <summary>Van của bình góc: "" (không van), "locked" (van khoá sẵn), "decoy" (bình mồi, van mở sẵn).</summary>
+        /// <summary>Van của bình góc: "" (không van), "locked" (van khoá sẵn), "decoy" (bình mồi, van mở sẵn). Ống có van: "pipe".</summary>
         public string valve = "";
         /// <summary>Prefab van: "valve_lock" / "valve_open_decoy" / "".</summary>
         public string valvePrefabId = "";
@@ -137,7 +160,9 @@ namespace WaterFlow
         /// <summary>Ô lưới (col từ trái, row từ dưới). -1 = ngoài lưới (bồn, bình góc, khách khung trên).</summary>
         public int col = -1;
         public int row = -1;
-        /// <summary>Khách khung trên: thứ tự ô trong khung (0 = trái). -1 với phần tử khác.</summary>
+        /// <summary>Khách đặt tự do: bề ngang tranh (ô), x / y là tâm tranh. 0 = khách kiểu cũ, chỗ đứng cố định (khung trên hoặc giữa tầng).</summary>
+        [OmitZero] public float width;
+        /// <summary>Khách khung trên kiểu cũ: thứ tự ô trong khung (0 = trái). -1 với phần tử khác.</summary>
         public int slot = -1;
         /// <summary>Tâm phần tử (đơn vị bàn).</summary>
         public float x;

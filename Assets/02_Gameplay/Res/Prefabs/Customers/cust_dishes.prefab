@@ -29,9 +29,8 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 7337545573597704219}
-  - {fileID: 2778418624961681420}
-  - {fileID: 1368373778271892318}
+  - {fileID: 2821613630922729300}
+  - {fileID: 3495191546675256690}
   m_Father: {fileID: 4853875490904737791}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &5586514422873608960
@@ -64,7 +63,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 6827563347545983929}
-  m_Father: {fileID: 1802751062550650993}
+  m_Father: {fileID: 2821613630922729300}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &5870856151839290067
 GameObject:
@@ -154,9 +153,7 @@ Transform:
   m_Children:
   - {fileID: 5065206556813821177}
   - {fileID: 8234805472246905520}
-  - {fileID: 4253479396418945885}
-  - {fileID: 194586382882166022}
-  m_Father: {fileID: 1802751062550650993}
+  m_Father: {fileID: 2821613630922729300}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &6467443782201787944
 GameObject:
@@ -188,6 +185,73 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 475902656145016532}
+  m_Father: {fileID: 2821613630922729300}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &6582718271401893625
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2821613630922729300}
+  m_Layer: 0
+  m_Name: Picture
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2821613630922729300
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6582718271401893625}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 7337545573597704219}
+  - {fileID: 2778418624961681420}
+  - {fileID: 1368373778271892318}
+  m_Father: {fileID: 1802751062550650993}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &6611951668690421589
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3495191546675256690}
+  m_Layer: 0
+  m_Name: Pipe
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3495191546675256690
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6611951668690421589}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 4253479396418945885}
+  - {fileID: 194586382882166022}
   m_Father: {fileID: 1802751062550650993}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &698243550503072442
@@ -240,7 +304,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8280675612023791687, guid: fdea5d427fe551749bb4d9db12533795, type: 3}
       propertyPath: m_Name
-      value: CustomerBody_cust_dishes_0
+      value: part_customer_body_cust_dishes
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -258,11 +322,11 @@ PrefabInstance:
   serializedVersion: 2
   m_Modification:
     serializedVersion: 3
-    m_TransformParent: {fileID: 7337545573597704219}
+    m_TransformParent: {fileID: 3495191546675256690}
     m_Modifications:
     - target: {fileID: 2064916172232465969, guid: 06e7837665c6dd940b0e9c28c95bc20f, type: 3}
       propertyPath: m_Name
-      value: PipeMouth_5
+      value: part_pipe_mouth
       objectReference: {fileID: 0}
     - target: {fileID: 2940269997930765360, guid: 06e7837665c6dd940b0e9c28c95bc20f, type: 3}
       propertyPath: m_LocalPosition.x
@@ -320,7 +384,7 @@ PrefabInstance:
   serializedVersion: 2
   m_Modification:
     serializedVersion: 3
-    m_TransformParent: {fileID: 7337545573597704219}
+    m_TransformParent: {fileID: 3495191546675256690}
     m_Modifications:
     - target: {fileID: 516990957726041584, guid: 5c48104ca45fbfc499d7747972265997, type: 3}
       propertyPath: m_LocalPosition.x
@@ -368,7 +432,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7010334432030334876, guid: 5c48104ca45fbfc499d7747972265997, type: 3}
       propertyPath: m_Name
-      value: PipeStraight_4
+      value: part_pipe_straight
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -430,7 +494,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3818327893929821762, guid: 17be597e59188f24eb7c99be81246594, type: 3}
       propertyPath: m_Name
-      value: CustomerFace_happy_cust_dishes_3
+      value: part_customer_face_happy_cust_dishes
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -452,7 +516,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 440408531608198908, guid: 1f1e578977f42954b9b43d7dc74b2332, type: 3}
       propertyPath: m_Name
-      value: frame
+      value: part_customer_frame
       objectReference: {fileID: 0}
     - target: {fileID: 2588349481491746019, guid: 1f1e578977f42954b9b43d7dc74b2332, type: 3}
       propertyPath: m_LocalPosition.x
@@ -514,7 +578,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 3559422899906147211, guid: 1a7fc4291b7ae77458ef928d3bbba6b4, type: 3}
       propertyPath: m_Name
-      value: CustomerFace_waiting_cust_dishes_2
+      value: part_customer_face_waiting_cust_dishes
       objectReference: {fileID: 0}
     - target: {fileID: 5781720814477328937, guid: 1a7fc4291b7ae77458ef928d3bbba6b4, type: 3}
       propertyPath: m_LocalPosition.x

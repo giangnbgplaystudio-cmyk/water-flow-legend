@@ -22,6 +22,10 @@ namespace WaterFlow
 
         static FieldInfo[] Fields(Type t) => t.GetFields(BindingFlags.Public | BindingFlags.Instance);
 
+        /// <summary>Các field phải ghi của một object.</summary>
+        static FieldInfo[] Written(object o) =>
+            Array.FindAll(Fields(o.GetType()), f => !(f.IsDefined(typeof(OmitZeroAttribute), false) && f.GetValue(o) is float v && v == 0f));
+
         static bool IsSimple(Type t) =>
             t.IsPrimitive || t.IsEnum || t == typeof(string) || t == typeof(decimal);
 
@@ -83,7 +87,7 @@ namespace WaterFlow
 
         static void WriteObject(StringBuilder sb, object o, int ind)
         {
-            var fields = Fields(o.GetType());
+            var fields = Written(o);
             if (IsFlat(o))
             {
                 sb.Append('{');

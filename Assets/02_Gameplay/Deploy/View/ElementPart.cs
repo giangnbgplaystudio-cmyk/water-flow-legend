@@ -19,6 +19,16 @@ namespace WaterFlow
             public Vector2 position;
         }
 
+        // Instance trong element mang đúng tên part prefab; cái trùng tên trong cùng nhóm thêm " (1)", " (2)". Code tìm part theo đầu tên.
+        public const string AnyPipe = "part_pipe", Straight = "part_pipe_straight", Mouth = "part_pipe_mouth", Flange = "part_pipe_flange",
+            Knob = "part_rot_knob", Wheel = "part_valve_wheel", Arrow = "part_arrow", TimerRing = "part_timer_ring", SliderRail = "part_slider_rail", CornerTankBody = "part_corner_tank_body_";
+
+        /// <summary>Đúng part này (kể cả bản " (n)"), không tính part khác có tên dài hơn như part_pipe_straight_fill.</summary>
+        public static bool Is(string objectName, string part) => objectName == part || objectName.StartsWith(part + " (");
+
+        // Prefab khách: RotationRoot/Picture = mọi thứ thuộc về tranh, RotationRoot/Pipe = ống vào và miệng ống.
+        public const string Picture = "Picture", Pipe = "Pipe";
+
         public string partId;
         public List<Anchor> anchors = new List<Anchor>();
 

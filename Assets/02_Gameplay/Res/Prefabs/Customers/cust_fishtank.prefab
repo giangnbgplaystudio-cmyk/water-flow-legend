@@ -57,6 +57,39 @@ MonoBehaviour:
   rotationRoot: {fileID: 648728512315736824}
   allowedRotations: 
   rotationStep: 0
+--- !u!1 &2635548491746152400
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1985863769376547619}
+  m_Layer: 0
+  m_Name: Pipe
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1985863769376547619
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2635548491746152400}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1283757266983521813}
+  - {fileID: 4070812639019833345}
+  m_Father: {fileID: 648728512315736824}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &3371400427031952069
 GameObject:
   m_ObjectHideFlags: 0
@@ -87,6 +120,40 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 6559191486793615429}
+  m_Father: {fileID: 2882496517211087794}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &4670589331034098618
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2882496517211087794}
+  m_Layer: 0
+  m_Name: Picture
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2882496517211087794
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4670589331034098618}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 2834104028017502878}
+  - {fileID: 8981191875157634947}
+  - {fileID: 6693942668479890922}
   m_Father: {fileID: 648728512315736824}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &5554153100522744329
@@ -120,9 +187,7 @@ Transform:
   m_Children:
   - {fileID: 2694611477182080462}
   - {fileID: 4068915543994876667}
-  - {fileID: 1283757266983521813}
-  - {fileID: 4070812639019833345}
-  m_Father: {fileID: 648728512315736824}
+  m_Father: {fileID: 2882496517211087794}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &5862950311764838527
 GameObject:
@@ -153,9 +218,8 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 2834104028017502878}
-  - {fileID: 8981191875157634947}
-  - {fileID: 6693942668479890922}
+  - {fileID: 2882496517211087794}
+  - {fileID: 1985863769376547619}
   m_Father: {fileID: 3439536697062334984}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &6336384815042750499
@@ -188,7 +252,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 4418836883361032532}
-  m_Father: {fileID: 648728512315736824}
+  m_Father: {fileID: 2882496517211087794}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &151050647239766693
 PrefabInstance:
@@ -240,7 +304,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7286473762063754620, guid: 664e861d7df96ab47854eef377a9eae6, type: 3}
       propertyPath: m_Name
-      value: CustomerFace_waiting_cust_fishtank_2
+      value: part_customer_face_waiting_cust_fishtank
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -258,11 +322,11 @@ PrefabInstance:
   serializedVersion: 2
   m_Modification:
     serializedVersion: 3
-    m_TransformParent: {fileID: 2834104028017502878}
+    m_TransformParent: {fileID: 1985863769376547619}
     m_Modifications:
     - target: {fileID: 2064916172232465969, guid: 06e7837665c6dd940b0e9c28c95bc20f, type: 3}
       propertyPath: m_Name
-      value: PipeMouth_5
+      value: part_pipe_mouth
       objectReference: {fileID: 0}
     - target: {fileID: 2940269997930765360, guid: 06e7837665c6dd940b0e9c28c95bc20f, type: 3}
       propertyPath: m_LocalPosition.x
@@ -320,7 +384,7 @@ PrefabInstance:
   serializedVersion: 2
   m_Modification:
     serializedVersion: 3
-    m_TransformParent: {fileID: 2834104028017502878}
+    m_TransformParent: {fileID: 1985863769376547619}
     m_Modifications:
     - target: {fileID: 516990957726041584, guid: 5c48104ca45fbfc499d7747972265997, type: 3}
       propertyPath: m_LocalPosition.x
@@ -368,7 +432,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7010334432030334876, guid: 5c48104ca45fbfc499d7747972265997, type: 3}
       propertyPath: m_Name
-      value: PipeStraight_4
+      value: part_pipe_straight
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -390,7 +454,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 440408531608198908, guid: 1f1e578977f42954b9b43d7dc74b2332, type: 3}
       propertyPath: m_Name
-      value: frame
+      value: part_customer_frame
       objectReference: {fileID: 0}
     - target: {fileID: 2588349481491746019, guid: 1f1e578977f42954b9b43d7dc74b2332, type: 3}
       propertyPath: m_LocalPosition.x
@@ -492,7 +556,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4670176906531289095, guid: 0c82d1007a6af274286c03af1fd94135, type: 3}
       propertyPath: m_Name
-      value: CustomerFace_happy_cust_fishtank_3
+      value: part_customer_face_happy_cust_fishtank
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -554,7 +618,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8849564702224115493, guid: 8a318be308c38fb499f69be40db8a92f, type: 3}
       propertyPath: m_Name
-      value: CustomerBody_cust_fishtank_0
+      value: part_customer_body_cust_fishtank
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

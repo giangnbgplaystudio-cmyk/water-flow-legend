@@ -31,6 +31,37 @@ Transform:
   m_Children:
   - {fileID: 7924378333171806324}
   - {fileID: 4865899448071945502}
+  m_Father: {fileID: 6104585109956948975}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &2793459743452891604
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8952687153526194667}
+  m_Layer: 0
+  m_Name: Pipe
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8952687153526194667
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2793459743452891604}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
   - {fileID: 9087383780703085924}
   - {fileID: 7462891505218434620}
   m_Father: {fileID: 4081402853112487848}
@@ -92,6 +123,40 @@ MonoBehaviour:
   rotationRoot: {fileID: 4081402853112487848}
   allowedRotations: 
   rotationStep: 0
+--- !u!1 &3156243239370520626
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6104585109956948975}
+  m_Layer: 0
+  m_Name: Picture
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6104585109956948975
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3156243239370520626}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 2507887726073092974}
+  - {fileID: 554907528413234804}
+  - {fileID: 5747602549614735139}
+  m_Father: {fileID: 4081402853112487848}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &4250220182156267761
 GameObject:
   m_ObjectHideFlags: 0
@@ -122,7 +187,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 8843525308241984747}
-  m_Father: {fileID: 4081402853112487848}
+  m_Father: {fileID: 6104585109956948975}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &5836887745091178217
 GameObject:
@@ -154,7 +219,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 2343287780651433295}
-  m_Father: {fileID: 4081402853112487848}
+  m_Father: {fileID: 6104585109956948975}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &6690125533757115854
 GameObject:
@@ -185,9 +250,8 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 2507887726073092974}
-  - {fileID: 554907528413234804}
-  - {fileID: 5747602549614735139}
+  - {fileID: 6104585109956948975}
+  - {fileID: 8952687153526194667}
   m_Father: {fileID: 3237458434680653983}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &374090682624105189
@@ -200,7 +264,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 3359974329751955323, guid: e8980fd38c8b0464aa4f21b181bb22d3, type: 3}
       propertyPath: m_Name
-      value: CustomerBody_cust_bubblemachine_0
+      value: part_customer_body_cust_bubblemachine
       objectReference: {fileID: 0}
     - target: {fileID: 7550290709674601105, guid: e8980fd38c8b0464aa4f21b181bb22d3, type: 3}
       propertyPath: m_LocalPosition.x
@@ -302,7 +366,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8241903756846825927, guid: 40b6f851ff24ecf46baf6e578514400f, type: 3}
       propertyPath: m_Name
-      value: CustomerFace_waiting_cust_bubblemachine_2
+      value: part_customer_face_waiting_cust_bubblemachine
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -320,11 +384,11 @@ PrefabInstance:
   serializedVersion: 2
   m_Modification:
     serializedVersion: 3
-    m_TransformParent: {fileID: 2507887726073092974}
+    m_TransformParent: {fileID: 8952687153526194667}
     m_Modifications:
     - target: {fileID: 2064916172232465969, guid: 06e7837665c6dd940b0e9c28c95bc20f, type: 3}
       propertyPath: m_Name
-      value: PipeMouth_5
+      value: part_pipe_mouth
       objectReference: {fileID: 0}
     - target: {fileID: 2940269997930765360, guid: 06e7837665c6dd940b0e9c28c95bc20f, type: 3}
       propertyPath: m_LocalPosition.x
@@ -386,7 +450,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 440408531608198908, guid: 1f1e578977f42954b9b43d7dc74b2332, type: 3}
       propertyPath: m_Name
-      value: frame
+      value: part_customer_frame
       objectReference: {fileID: 0}
     - target: {fileID: 2588349481491746019, guid: 1f1e578977f42954b9b43d7dc74b2332, type: 3}
       propertyPath: m_LocalPosition.x
@@ -448,7 +512,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 1213630928323758850, guid: 6e963d7427fa18549a7f989b39bfad3c, type: 3}
       propertyPath: m_Name
-      value: CustomerFace_happy_cust_bubblemachine_3
+      value: part_customer_face_happy_cust_bubblemachine
       objectReference: {fileID: 0}
     - target: {fileID: 2003969389788755259, guid: 6e963d7427fa18549a7f989b39bfad3c, type: 3}
       propertyPath: m_LocalPosition.x
@@ -506,7 +570,7 @@ PrefabInstance:
   serializedVersion: 2
   m_Modification:
     serializedVersion: 3
-    m_TransformParent: {fileID: 2507887726073092974}
+    m_TransformParent: {fileID: 8952687153526194667}
     m_Modifications:
     - target: {fileID: 516990957726041584, guid: 5c48104ca45fbfc499d7747972265997, type: 3}
       propertyPath: m_LocalPosition.x
@@ -554,7 +618,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7010334432030334876, guid: 5c48104ca45fbfc499d7747972265997, type: 3}
       propertyPath: m_Name
-      value: PipeStraight_4
+      value: part_pipe_straight
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

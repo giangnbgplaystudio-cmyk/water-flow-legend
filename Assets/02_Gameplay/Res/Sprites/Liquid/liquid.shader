@@ -18,6 +18,7 @@ Shader "WaterFlow/Liquid2D"
         [HideInInspector] _PathMode ("Path mode", Float) = 0
         [HideInInspector] _PathCorner ("Corner / tank centre", Vector) = (0, 0, 0, 0)
         [HideInInspector] _PathDir ("Inlet arm, outlet arm / tank size", Vector) = (-1, 0, 1, 0)
+        [HideInInspector] _PathCut ("Closed arm: direction, from this far, on", Vector) = (0, 0, 0, 0)
         [HideInInspector] _PathParams ("Distance at corner, radius, front, half width / level", Vector) = (0, 0, 1000000, 0.1)
     }
     SubShader
@@ -37,7 +38,7 @@ Shader "WaterFlow/Liquid2D"
             sampler2D _MainTex;
             float4 _CoreColor, _BorderColor, _WaveColor;
             float _WaveSpeed, _BubbleAlpha, _Gap, _TankGap;
-            float _PathMode; float4 _PathCorner, _PathDir, _PathParams;
+            float _PathMode; float4 _PathCorner, _PathDir, _PathParams, _PathCut;
             struct appdata { float4 vertex : POSITION; float4 color : COLOR; float2 uv : TEXCOORD0; };
             struct v2f { float4 pos : SV_POSITION; float4 color : COLOR; float2 uv : TEXCOORD0; float2 world : TEXCOORD1; };
             v2f vert (appdata v)
@@ -116,6 +117,7 @@ Shader "WaterFlow/Liquid2D"
                 if (_PathMode < 0.5) return float4(c * i.color.rgb, shape);
 
                 float2 p = i.world - _PathCorner.xy, A = _PathDir.xy, B = _PathDir.zw;
+                if (_PathCut.w > 0.5) { float past = dot(p, _PathCut.xy) - _PathCut.z, f = max(fwidth(past), 1e-4); shape *= smoothstep(f, -f, past); }
                 float a = dot(p, A), R = _PathParams.y, w = max(_PathParams.w, 1e-3);
                 float2 st; float calm = 1;   // calm: no bubbles where the arms of a tee meet
                 if (_PathMode < 1.5) st = float2(-a, dot(p, float2(-A.y, A.x)));

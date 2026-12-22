@@ -87,7 +87,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 5145049200096759651}
-  m_Father: {fileID: 5020692650131122762}
+  m_Father: {fileID: 1714508526000425092}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &3764471581280807948
 GameObject:
@@ -118,10 +118,42 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 4730676147227220967}
-  - {fileID: 3180325053204811709}
-  - {fileID: 8785609445672332578}
+  - {fileID: 1714508526000425092}
+  - {fileID: 3714814527696610492}
   m_Father: {fileID: 4401206700966601930}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &5049047296965823363
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3714814527696610492}
+  m_Layer: 0
+  m_Name: Pipe
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3714814527696610492
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5049047296965823363}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 8395246517831465810}
+  - {fileID: 4524527569087752649}
+  m_Father: {fileID: 5020692650131122762}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &5564198829937929524
 GameObject:
@@ -154,8 +186,40 @@ Transform:
   m_Children:
   - {fileID: 5872081305813139740}
   - {fileID: 8564382423022952269}
-  - {fileID: 8395246517831465810}
-  - {fileID: 4524527569087752649}
+  m_Father: {fileID: 1714508526000425092}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &6940541266601606001
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1714508526000425092}
+  m_Layer: 0
+  m_Name: Picture
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1714508526000425092
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6940541266601606001}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 4730676147227220967}
+  - {fileID: 3180325053204811709}
+  - {fileID: 8785609445672332578}
   m_Father: {fileID: 5020692650131122762}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &8876004553222569570
@@ -188,7 +252,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 3536875756060211766}
-  m_Father: {fileID: 5020692650131122762}
+  m_Father: {fileID: 1714508526000425092}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1587437668022171129
 PrefabInstance:
@@ -196,11 +260,11 @@ PrefabInstance:
   serializedVersion: 2
   m_Modification:
     serializedVersion: 3
-    m_TransformParent: {fileID: 4730676147227220967}
+    m_TransformParent: {fileID: 3714814527696610492}
     m_Modifications:
     - target: {fileID: 2064916172232465969, guid: 06e7837665c6dd940b0e9c28c95bc20f, type: 3}
       propertyPath: m_Name
-      value: PipeMouth_5
+      value: part_pipe_mouth
       objectReference: {fileID: 0}
     - target: {fileID: 2940269997930765360, guid: 06e7837665c6dd940b0e9c28c95bc20f, type: 3}
       propertyPath: m_LocalPosition.x
@@ -262,7 +326,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 604691263173067987, guid: 95ffef6111befe049a672652e20fb185, type: 3}
       propertyPath: m_Name
-      value: CustomerFace_waiting_cust_fryer_2
+      value: part_customer_face_waiting_cust_fryer
       objectReference: {fileID: 0}
     - target: {fileID: 8043642549888551005, guid: 95ffef6111befe049a672652e20fb185, type: 3}
       propertyPath: m_LocalPosition.x
@@ -324,7 +388,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 1744913987914524962, guid: 531fbc8539806aa47a118018938b0eef, type: 3}
       propertyPath: m_Name
-      value: CustomerBody_cust_fryer_0
+      value: part_customer_body_cust_fryer
       objectReference: {fileID: 0}
     - target: {fileID: 7703197439206102476, guid: 531fbc8539806aa47a118018938b0eef, type: 3}
       propertyPath: m_LocalPosition.x
@@ -386,7 +450,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 440408531608198908, guid: 1f1e578977f42954b9b43d7dc74b2332, type: 3}
       propertyPath: m_Name
-      value: frame
+      value: part_customer_frame
       objectReference: {fileID: 0}
     - target: {fileID: 2588349481491746019, guid: 1f1e578977f42954b9b43d7dc74b2332, type: 3}
       propertyPath: m_LocalPosition.x
@@ -444,7 +508,7 @@ PrefabInstance:
   serializedVersion: 2
   m_Modification:
     serializedVersion: 3
-    m_TransformParent: {fileID: 4730676147227220967}
+    m_TransformParent: {fileID: 3714814527696610492}
     m_Modifications:
     - target: {fileID: 516990957726041584, guid: 5c48104ca45fbfc499d7747972265997, type: 3}
       propertyPath: m_LocalPosition.x
@@ -492,7 +556,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7010334432030334876, guid: 5c48104ca45fbfc499d7747972265997, type: 3}
       propertyPath: m_Name
-      value: PipeStraight_4
+      value: part_pipe_straight
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -514,7 +578,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 2072075138402181643, guid: c84af6f3b218ce34abdbc89abf2abe6b, type: 3}
       propertyPath: m_Name
-      value: CustomerFace_happy_cust_fryer_3
+      value: part_customer_face_happy_cust_fryer
       objectReference: {fileID: 0}
     - target: {fileID: 5024424326452325959, guid: c84af6f3b218ce34abdbc89abf2abe6b, type: 3}
       propertyPath: m_LocalPosition.x

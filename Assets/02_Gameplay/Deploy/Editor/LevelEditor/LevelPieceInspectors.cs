@@ -23,9 +23,39 @@ namespace WaterFlow.EditorTools
                 if (LevelEdit.CanTurn(d) && LevelWorld.Current && GUILayout.Button("Xoay 90°", EditorStyles.miniButton, GUILayout.Width(70f))) LevelWorld.Current.TurnSelected();
                 GUILayout.FlexibleSpace();
             }
+            if (ElementKinds.IsFree(d)) DrawCustomer(pieces);
             var to = LevelPart.Grid(width, LevelPart.ChoicesFor(d), d);
             if (to != null) { LevelWorld.Change(pieces, to); GUIUtility.ExitGUI(); }
-            if (d.kind == ElementKinds.Customer) GUILayout.Label("Khách khung trên tự xếp đều. Kéo ngang để đổi thứ tự.", EditorStyles.wordWrappedMiniLabel);
+        }
+
+        static readonly string[] Sides = { "Dưới", "Trên", "Trái", "Phải" }, SidesDragged = { "Dưới", "Trên", "Trái", "Phải", "Tự kéo" };
+        static readonly int[] SideDirs = { Dir.S, Dir.N, Dir.W, Dir.E };
+
+        /// <summary>Chất khách cần, phía có miệng ống, cỡ tranh. Áp cho mọi khách đang chọn.</summary>
+        static void DrawCustomer(List<LevelPiece> pieces)
+        {
+            var o = pieces[0];
+            pieces = pieces.FindAll(x => ElementKinds.IsFree(x.data));
+            void Set(string undo, Action<ElementData> change)
+            {
+                Undo.RecordObjects(pieces.ToArray(), undo);
+                foreach (var x in pieces) change(x.data);   // không SetDirty: mảnh là DontSave, SetDirty chỉ làm scene báo chưa lưu
+                SceneView.RepaintAll();
+            }
+            EditorGUI.BeginChangeCheck();
+            var need = (LiquidType)EditorGUILayout.EnumPopup("Nhận chất (đủ là xong)", o.Need);
+            var mix = (LiquidType)EditorGUILayout.EnumPopup("Pha thêm chất", o.NeedMix);
+            if (EditorGUI.EndChangeCheck()) Set("Đổi chất khách cần", x => LevelEdit.SetNeed(x, need, mix));
+
+            EditorGUI.BeginChangeCheck();
+            bool preset = LevelEdit.MouthIsPreset(o.data);
+            int side = EditorGUILayout.Popup("Miệng ống", preset ? Array.IndexOf(SideDirs, o.data.ports[0].dir) : Sides.Length, preset ? Sides : SidesDragged);
+            if (EditorGUI.EndChangeCheck() && side < Sides.Length) Set("Đổi phía miệng ống", x => LevelEdit.SetCustomerShape(x, x.width, SideDirs[side]));
+            GUILayout.Label("Muốn đặt chỗ khác: kéo ô vuông vàng cạnh miệng ống trong tab Scene.", EditorStyles.wordWrappedMiniLabel);
+
+            EditorGUI.BeginChangeCheck();
+            float scale = EditorGUILayout.Slider("Scale tranh", o.PictureScale, LevelEdit.MinScale, LevelEdit.MaxScale);
+            if (EditorGUI.EndChangeCheck()) Set("Đổi scale tranh", x => LevelEdit.SetPictureScale(x, scale));
         }
     }
 

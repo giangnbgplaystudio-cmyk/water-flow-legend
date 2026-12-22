@@ -99,6 +99,7 @@ namespace WaterFlow
         class Particle
         {
             public GameObject go; public Rigidbody2D rb; public SpriteRenderer[] renderers; public Transform trail;
+            public GameObject owner;   // the leak that emitted it
             public float life, infoLife, startScale, endScale, gravity;
         }
 
@@ -235,13 +236,28 @@ namespace WaterFlow
             StartLeak(openEnd, prefab, s, !lf || lf.liquidStream, !hose);
         }
 
-        public void StopLeak(Transform openEnd)
+        /// <param name="quick">What is already in the air goes too, within about a tenth of a second (a hose is about to plug in);
+        /// otherwise it falls to its end.</param>
+        public void StopLeak(Transform openEnd, bool quick = false)
         {
             if (!openEnd || !_leaks.TryGetValue(openEnd, out var go)) return;
             _leaks.Remove(openEnd);
             if (!go) return;
             RemoveStreams(go); StopAll(go); Destroy(go, oneShotLifetime);
+            if (!quick) return;
+            foreach (var p in _live) if (p.owner == go) p.life = Mathf.Max(p.life, p.infoLife - OrigFixedStep);
+            foreach (var ps in go.GetComponentsInChildren<ParticleSystem>(true))
+            {
+                int n = ps.particleCount;
+                if (n == 0) continue;
+                if (_cut.Length < n) _cut = new ParticleSystem.Particle[n * 2];
+                n = ps.GetParticles(_cut);
+                for (int i = 0; i < n; i++) _cut[i].remainingLifetime = Mathf.Min(_cut[i].remainingLifetime, UnityEngine.Random.Range(0.03f, 0.1f));
+                ps.SetParticles(_cut, n);
+            }
         }
+
+        ParticleSystem.Particle[] _cut = new ParticleSystem.Particle[64];
 
         void StartLeak(Transform openEnd, GameObject prefab, LiquidStreamSettings s, bool stream = true, bool pipeMouth = false)
         {
@@ -492,7 +508,7 @@ namespace WaterFlow
             float r = st.s.spawnRadius * UnityEngine.Random.value, a = 2f * Mathf.PI * UnityEngine.Random.value;
             Vector3 pos = e.position + new Vector3(Mathf.Cos(a) * r, Mathf.Sin(a) * r, 0f);
             p.go.transform.SetPositionAndRotation(pos, Quaternion.identity);
-            p.life = 0f; p.infoLife = st.s.life; p.startScale = st.s.startScale; p.endScale = st.s.endScale; p.gravity = st.s.additionalGravity;
+            p.owner = st.owner; p.life = 0f; p.infoLife = st.s.life; p.startScale = st.s.startScale; p.endScale = st.s.endScale; p.gravity = st.s.additionalGravity;
             // RECOVERED LiquidParticle.Initialize: localScale = startScale (absolute)
             p.go.transform.localScale = new Vector3(p.startScale, p.startScale, 1f);
             if (p.trail) { p.trail.localScale = Vector3.one; p.trail.localRotation = Quaternion.identity; }

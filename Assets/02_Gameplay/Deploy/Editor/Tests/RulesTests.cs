@@ -433,6 +433,134 @@ namespace WaterFlow.EditorTools.Tests
             Assert.IsTrue(found, "không tìm thấy thao tác toang nào trên tầng pha");
         }
 
+        // ------------------------------------------------------------------ ống và van mới (PipeShapes)
+
+        static int Pipe(B b, string shape, float x, float y, bool open = false)
+        {
+            int j = b.Add(ElementKinds.Joint, "I", x, y);
+            LevelEdit.SetJoint(b.p.elements[j], shape, string.IsNullOrEmpty(PipeShapes.Get(shape).fixedPrefab), open);
+            return j;
+        }
+
+        static StepCounts Solves(B b, string what)
+        {
+            var sr = new PuzzleSolver().Solve(b.p);
+            Assert.IsTrue(sr.solved, what + ": " + sr.error);
+            return sr.steps;
+        }
+
+        [Test]
+        public void EveryPipeWithTwoJoinedMouths_CarriesWater()
+        {
+            foreach (var s in PipeShapes.All)
+                foreach (bool open in s.valve ? new[] { false, true } : new[] { false })
+                {
+                    var b = new B();
+                    int tub = b.Tub(), j = Pipe(b, s.id, 1.5f, 1.5f, open), c = b.Cust(1.5f, ElementIds.Water);
+                    // nước vào miệng 0, ra miệng cùng nhánh; miệng thừa của nhánh đó có đầu bịt
+                    var lanes = s.Lanes(true);
+                    int from = s.id == "valve_linked" || s.id == "t_valve" ? 2 : s.id == "valve_diverter" ? 1 : 0, to = -1;
+                    const float reach = 3.5f;   // không đủ để nối thẳng bồn với khách
+                    b.Hose(tub, 0, reach: reach);
+                    for (int p = 0; p < s.ports.Length; p++)
+                    {
+                        if (p == from || (lanes[p] != lanes[from] && !s.oneWay)) continue;
+                        if (to < 0) { to = p; b.Hose(j, p, reach: reach); }
+                        else b.Hose(j, p, b.Cap(3f, 0.5f + p), 0, reach);
+                    }
+                    var st = Solves(b, s.id);
+                    Assert.GreaterOrEqual(st.plug, 2, s.id);
+                    if (s.valve && !s.twoWay) Assert.AreEqual(open ? 0 : 1, st.valve, s.id + " số lần vặn van");
+                }
+        }
+
+        [Test]
+        public void TwoPipes_KeepLiquidsApart()
+        {
+            foreach (string id in new[] { "overpass", "l_double" })
+            {
+                var b = new B();
+                int tub = b.Tub(), gas = b.Tank(ElementIds.Gas), j = Pipe(b, id, 1.5f, 1.5f), w = b.Cust(1f, ElementIds.Water), g = b.Cust(2f, ElementIds.Gas);
+                b.Hose(tub, 0, j, 0); b.Hose(j, 1, w, 0); b.Hose(gas, 0, j, 2); b.Hose(j, 3, g, 0);
+                var f = b.Engine().Flow;
+                Assert.IsTrue(f.solved, id);
+                Assert.AreEqual(ElementIds.LiquidBit(ElementIds.Water), f.portLiquid[j][1]);
+                Assert.AreEqual(ElementIds.LiquidBit(ElementIds.Gas), f.portLiquid[j][3]);
+            }
+        }
+
+        [Test]
+        public void ShutValve_HoldsWaterWithoutLeak()
+        {
+            var b = new B();
+            int tub = b.Tub(), j = Pipe(b, "valve_inline", 1.5f, 1.5f), c = b.Cust(1.5f, ElementIds.Water);
+            b.Hose(tub, 0, j, 0); int h = b.Hose(j, 1);
+            var eng = b.Engine();
+            Assert.IsFalse(eng.Flow.HasLeak); Assert.AreEqual(0, eng.Flow.hoseLiquid[h]);
+            var r = eng.ToggleValve(j);
+            Assert.IsTrue(r.oops); Assert.AreEqual(OopsReason.ValveLeak, r.oopsReason);
+            eng.Undo(); eng.Plug(h, c, 0);
+            Assert.IsTrue(eng.ToggleValve(j).solved);
+        }
+
+        [Test]
+        public void TwoWayValves_SwitchTheWay_WithoutOops()
+        {
+            var b = new B();
+            int tub = b.Tub(), j = Pipe(b, "valve_diverter", 1.5f, 1.5f), c = b.Cust(1.5f, ElementIds.Water);
+            b.Hose(tub, 0, j, 2); b.Hose(j, 1, c, 0);
+            var eng = b.Engine();
+            Assert.IsTrue(eng.Flow.HasLeak, "ngả trái đang thông và bỏ trống");
+            Assert.IsTrue(eng.ToggleValve(j).solved);
+            Assert.IsFalse(eng.ToggleValve(j).oops, "đổi về ngả đang rò không phải là toang");
+            b = new B();
+            tub = b.Tub(); j = Pipe(b, "valve_linked", 1.5f, 1.5f); c = b.Cust(1.5f, ElementIds.Water);
+            b.Hose(tub, 0, j, 2); b.Hose(j, 3, c, 0);
+            Assert.IsFalse(b.Engine().IsSolved);
+            Assert.AreEqual(1, Solves(b, "liên động").valve);
+        }
+
+        [Test]
+        public void OneWay_BlocksBackwards()
+        {
+            var b = new B();
+            int tub = b.Tub(), j = Pipe(b, "oneway", 1.5f, 1.5f), c = b.Cust(1.5f, ElementIds.Water);
+            b.Hose(tub, 0, j, 1); b.Hose(j, 0, c, 0);
+            var f = b.Engine().Flow;
+            Assert.IsFalse(f.solved); Assert.IsFalse(f.HasLeak); Assert.AreEqual(0, f.elementLiquid[c]);
+            b.p.hoses[0].plugPort = 0; b.p.hoses[1].anchorPort = 1;
+            Assert.IsTrue(b.Engine().IsSolved);
+        }
+
+        [Test]
+        public void Bulb_MixesTwoLiquids_AndNewLiquidsCount()
+        {
+            var b = new B();
+            int tub = b.Tub(), gas = b.Tank(ElementIds.Gas), j = Pipe(b, "bulb", 1.5f, 1.5f), c = b.Cust(1.5f, ElementIds.Water, ElementIds.Gas);
+            b.Hose(tub, 0, j, 0); b.Hose(gas, 0, j, 1); b.Hose(j, 2, c, 0);
+            Assert.IsTrue(b.Engine().IsSolved);
+            b = new B();
+            int honey = b.Add(ElementKinds.Tank, "out1", 1.5f, 2.5f, "honey"), c1 = b.Cust(1.5f, "honey");
+            b.Hose(honey, 0, c1, 0);
+            Assert.IsTrue(b.Engine().IsSolved);
+        }
+
+        [Test]
+        public void Slider_TapMovesTheMouthsAside()
+        {
+            var b = new B();
+            int j = Pipe(b, "slider", 1.5f, 1.5f);
+            var eng = b.Engine();
+            eng.GetPortPosition(j, 0, out float x0, out float y0);
+            foreach (float want in new[] { PipeShapes.SlideStep, 0f, -PipeShapes.SlideStep, 0f })
+            {
+                Assert.IsTrue(eng.Rotate(j).applied);
+                eng.GetPortPosition(j, 0, out float x, out float y);
+                Assert.AreEqual(x0 + want, x, 1e-4f); Assert.AreEqual(y0, y, 1e-4f);
+                Assert.AreEqual(Dir.W, eng.GetPortDir(j, 0));
+            }
+        }
+
 #if UNITY_EDITOR
         [Test]
         public void Json_RoundTripsWithJsonUtility()

@@ -19,10 +19,10 @@ Nguồn: GDD `Assets/GDD/Plumber-Rush-Master-Design.xlsx` (các sheet Pipes_Join
   - Sau đó `Assets/02_Gameplay/Res/Sprites/manifest.json` ghi đè.
   - Mảng `parts` của manifest ghi đè: `sprite`, `group`, `drawMode`, `pivot`, `tint`, `sizePx`, `ppu`, `borderPx`, `order`, `deriveFrom`, `deriveErode` và `anchors` của từng part.
 - Part sprite được import với PPU lấy từ manifest: field `ppu` của từng part, nếu thiếu thì dùng `partsInfo.ppu` = 100. Art của designer dùng **PPU 140**: ống `pipe_straight` cao 56 px, tức khoảng 0.4 unit. Pivot cũng lấy từ manifest. Sprite lát (`drawMode: tiled`) được đặt Mesh Type Full Rect và Wrap Repeat; `borderPx` [trái, dưới, phải, trên] là viền 9-slice, 2 mép chỉ vẽ 1 lần.
-- Part có `deriveFrom` (dải nước `PipeFillOverlay_Tiled`, `PipeElbowFill`, `PipeElbowShortFill`, `JointTShortFill`, `JointCrossBodyFill`) do builder **sinh PNG**: lấy bóng alpha của PNG nguồn, co vào `deriveErode` px, tô trắng. PNG nguồn đổi thì lần Build sau sinh lại. Không vẽ tay các file này.
+- Part có `deriveFrom` (dải nước `PipeStraightFill`, `PipeElbowFill`, `PipeElbowShortFill`, `JointTShortFill`, `JointCrossBodyFill`) do builder **sinh PNG**: lấy bóng alpha của PNG nguồn, co vào `deriveErode` px, tô trắng. PNG nguồn đổi thì lần Build sau sinh lại. Không vẽ tay các file này.
 - Part nào chưa có PNG thì builder **tự sinh PNG placeholder** (khối màu đơn giản) ở đúng đường dẫn của part, nên builder không dừng vì thiếu art. Part không có dòng `sprite` trong manifest thì placeholder nằm ở `Sprites/Placeholder/<Group>/<PartId>.png`. PNG placeholder được đánh dấu bằng md5 trong `userData` của importer. Khi PNG thật ghi đè lên, dấu này không còn khớp, nên Validate thôi báo "placeholder".
 
-Cấu trúc một **part prefab**, đặt ở `Prefabs/Parts/<Group>/part_<id>.prefab` (`<id>` viết snake_case):
+Cấu trúc một **part prefab**, đặt ở `Prefabs/<Group>/part_<id>.prefab` (`<id>` viết snake_case):
 
 ```
 part_<id>           (ElementPart: partId + anchors; SpriteRenderer Simple hoặc Tiled)
@@ -35,20 +35,22 @@ Cấu trúc một **element prefab**, đặt ở `Prefabs/<Category>/<id>.prefab
 <id>              (ElementView)
 └─ RotationRoot          (xoay theo rotationStep, chiều kim đồng hồ)
    ├─ Base               (luôn bật: các instance part lồng, ví dụ ống, cút, miệng, núm xoay)
-   ├─ <state 1>          (nhóm part chỉ bật ở state này, ví dụ PipeFillOverlay_Tiled khi "filled")
+   ├─ <state 1>          (nhóm part chỉ bật ở state này, ví dụ PipeStraightFill khi "filled")
    └─ <state 2> ...
 ```
 
+- **Khách** (`cust_*`, `customer_mid`) chia đôi dưới `RotationRoot`: `Picture` chứa `Base` / `waiting` / `happy`, `Pipe` chứa ống vào và miệng ống. Xem `Docs/ThemElement.md`.
 - Mỗi con của `Base` hoặc của một state là **instance lồng** (nested prefab link) của part prefab. Builder không bao giờ unpack chúng.
+- **Tên object = tên part prefab**, ví dụ `part_pipe_mouth`. Cùng một nhóm có nhiều cái giống nhau thì cái sau là `part_pipe_mouth (1)`, `part_pipe_mouth (2)`. Đừng đổi tên bằng tay: game tìm miệng ống, núm xoay, van, thân bình theo đầu tên này (hằng số trong `ElementPart`).
 - Element chỉ ghi đè trên instance những thứ sau: vị trí, góc xoay, scale, `SpriteRenderer.size` (độ dài ống lát), màu tint và sorting order.
-- State `filled` bật các dải nước (`PipeFillOverlay_Tiled`, `PipeElbowShortFill`, `JointTShortFill`, `JointCrossBodyFill`), được vẽ theo chất qua `ElementView.liquidTinted`. State này không đổi sang sprite khác.
+- State `filled` bật các dải nước (`PipeStraightFill`, `PipeElbowShortFill`, `JointTShortFill`, `JointCrossBodyFill`), được vẽ theo chất qua `ElementView.liquidTinted`. State này không đổi sang sprite khác.
 - Bố cục nằm trong bảng `ElementCatalog.BuildLayouts()`. Ống được ghi theo dạng "điểm đầu + góc + độ dài". Các phần còn lại gắn vào **anchor** của part, lấy từ manifest:
   - `outlet` của `TankBody_<chất>` và `RoofTubBody`;
   - `lid` của `TubBody`;
   - `rigidPipe` của `CornerTankBody_*`;
   - `inlet` của `CustomerFrame`;
   - `hands` của `PlumberBody`.
-- Phần tử không có bố cục là `customer_mix_badge`. Mỗi state của nó thành một part 1 sprite trong `Parts/Single/`, dùng PNG trong `Customer/_mix_badge/`. Part này vẫn được lồng vào element như các part khác.
+- Phần tử không có bố cục là `customer_mix_badge`. Mỗi state của nó thành một part 1 sprite trong `Customers/Parts/`, dùng PNG trong `Customer/_mix_badge/`. Part này vẫn được lồng vào element như các part khác.
 - Chất của bình `tank_liquid_<chất>_<n>out` được suy ra từ id. Phần tử có đúng một chất thì gán chất đó. Phần tử có dải nước mà chưa có chất thì xem trước bằng nước.
 - `tank_corner` và `tank_mid` có state `gas` / `xang` / `soap`. `ElementView.SetLiquid` tự bật state đúng chất.
 - Trên inspector, sửa `currentState`, `liquid` hoặc `rotationStep` của `ElementView` là xem trước được ngay (OnValidate).
@@ -59,10 +61,10 @@ Cấu trúc một **element prefab**, đặt ở `Prefabs/<Category>/<id>.prefab
 | Loại | Đường dẫn |
 |---|---|
 | Sprite part | `Assets/02_Gameplay/Res/Sprites/<nhóm art>/...png`, theo field `sprite` trong `manifest.json` |
-| Prefab part | `Assets/02_Gameplay/Res/Prefabs/Parts/<Group>/part_<part_id>.prefab` |
+| Prefab part | `Assets/02_Gameplay/Res/Prefabs/<Group>/part_<part_id>.prefab` |
 | Sprite chất | `Assets/02_Gameplay/Res/Sprites/UI/Liquid/<liquid_id>_icon.png`, `<liquid_id>_label.png` |
 | Material nước | `Assets/02_Gameplay/Res/Sprites/Liquid/liquid.mat` (chung 15 chất) |
-| Prefab | `Assets/02_Gameplay/Res/Prefabs/<Category>/<id>.prefab` |
+| Prefab | `Assets/02_Gameplay/Res/Prefabs/<Category>/<id>.prefab`; riêng `Sources` và `Pipes` (nhóm Joints) chia thêm folder theo loại (`TankWater`, `Tub`, `JointL`, `JointT`...) |
 | Định nghĩa chất | `Assets/02_Gameplay/Res/Data/Liquids/liquid_<id>.asset` |
 | Định nghĩa phần tử | `Assets/02_Gameplay/Res/Data/Elements/element_<id>.asset` |
 | Thư viện | `Assets/02_Gameplay/Res/Data/LiquidLibrary.asset`, `ElementLibrary.asset` |
@@ -78,20 +80,20 @@ Cấu trúc một **element prefab**, đặt ở `Prefabs/<Category>/<id>.prefab
 
 | id | Tên | Category | Rules | Từ màn | States | Xoay | Prefab |
 |---|---|---|---|---|---|---|---|
-| joint_i_rot | Khớp I xoay | Joints | gdd | 1 | empty, filled | 0/90 | Joints/joint_i_rot.prefab |
-| joint_i_fixed | Khớp I cố định | Joints | gdd | 1 | empty, filled | – | Joints/joint_i_fixed.prefab |
-| joint_l_rot | Khớp L xoay | Joints | gdd | 2 | empty, filled | 0/90/180/270 | Joints/joint_l_rot.prefab |
-| joint_l_fixed | Khớp L cố định | Joints | gdd | 1 | empty, filled | – | Joints/joint_l_fixed.prefab |
-| joint_t_rot | Khớp T xoay | Joints | gdd | 4 | empty, filled | 0/90/180/270 | Joints/joint_t_rot.prefab |
-| joint_t_fixed | Khớp T cố định | Joints | gdd | 4 | empty, filled | – | Joints/joint_t_fixed.prefab |
-| end_cap | Đầu bịt | Joints | gdd | 4 | default | – | Joints/end_cap.prefab |
-| tank_rigid_pipe | Ống cứng của bình | Sources | gdd | 3 | empty, filled | – | Sources/tank_rigid_pipe.prefab |
+| joint_i_rot | Khớp I xoay | Joints | gdd | 1 | empty, filled | 0/90 | Pipes/JointI/joint_i_rot.prefab |
+| joint_i_fixed | Khớp I cố định | Joints | gdd | 1 | empty, filled | – | Pipes/JointI/joint_i_fixed.prefab |
+| joint_l_rot | Khớp L xoay | Joints | gdd | 2 | empty, filled | 0/90/180/270 | Pipes/JointL/joint_l_rot.prefab |
+| joint_l_fixed | Khớp L cố định | Joints | gdd | 1 | empty, filled | – | Pipes/JointL/joint_l_fixed.prefab |
+| joint_t_rot | Khớp T xoay | Joints | gdd | 4 | empty, filled | 0/90/180/270 | Pipes/JointT/joint_t_rot.prefab |
+| joint_t_fixed | Khớp T cố định | Joints | gdd | 4 | empty, filled | – | Pipes/JointT/joint_t_fixed.prefab |
+| end_cap | Đầu bịt | Joints | gdd | 4 | default | – | Pipes/EndCap/end_cap.prefab |
+| tank_rigid_pipe | Ống cứng của bình | Sources | gdd | 3 | empty, filled | – | Sources/TankCorner/tank_rigid_pipe.prefab |
 | hose_spring | Ống lò xo | Hoses | gdd | 1 | idle, wet | – | Hoses/hose_spring.prefab |
 | hose_spring_preplugged | Ống lò xo cắm sẵn (`isWrongPreplug` = cắm nhầm sẵn, từ màn 5) | Hoses | gdd | 1 | idle, wet | – | Hoses/hose_spring_preplugged.prefab |
-| tub_1tap | Bồn nước 1 vòi | Sources | gdd | 1 | default | – | Sources/tub_1tap.prefab |
-| tub_2tap | Bồn nước 2 vòi | Sources | gdd | 4 | default | – | Sources/tub_2tap.prefab |
-| tank_corner | Bình góc phải (bình có van: valve_lock / valve_open_decoy) | Sources | gdd | 3 | gas, xang, soap | – | Sources/tank_corner.prefab |
-| tank_mid | Bình giữa tầng | Sources | gdd | 2 | gas, xang, soap | – | Sources/tank_mid.prefab |
+| tub_1tap | Bồn nước 1 vòi | Sources | gdd | 1 | default | – | Sources/Tub/tub_1tap.prefab |
+| tub_2tap | Bồn nước 2 vòi | Sources | gdd | 4 | default | – | Sources/Tub/tub_2tap.prefab |
+| tank_corner | Bình góc phải (bình có van: valve_lock / valve_open_decoy) | Sources | gdd | 3 | gas, xang, soap | – | Sources/TankCorner/tank_corner.prefab |
+| tank_mid | Bình giữa tầng | Sources | gdd | 2 | gas, xang, soap | – | Sources/TankMid/tank_mid.prefab |
 | valve_lock | Van khoá | Valves | gdd | 3 | locked, open | – | Valves/valve_lock.prefab |
 | valve_open_decoy | Van mở (bình mồi) | Valves | gdd | 5 | open_leaking, locked | – | Valves/valve_open_decoy.prefab |
 | customer_mid | Khách giữa tầng | Customers | gdd | 1 | waiting, happy | – | Customers/customer_mid.prefab |
@@ -125,18 +127,18 @@ GD đã chốt: các khớp và van này **không dùng trong 30 màn đầu** m
 
 | id | Tên | Category | Từ màn | States | Xoay | Prefab |
 |---|---|---|---|---|---|---|
-| joint_cross | Khớp chữ thập | Joints | 41 | empty, filled | – | Joints/joint_cross.prefab |
-| joint_overpass | Khớp cầu vượt | Joints | 44 | empty, horizontal_only, two_liquids | – | Joints/joint_overpass.prefab |
-| joint_u | Khớp chữ U | Joints | 46 | default | 0/90/180/270 | Joints/joint_u.prefab |
-| joint_z | Khớp chữ Z | Joints | 48 | default | 0/90 | Joints/joint_z.prefab |
-| joint_i_long | Khớp I dài | Joints | 41 | horizontal, vertical | – | Joints/joint_i_long.prefab |
-| joint_l_wide | Khớp L rộng | Joints | 43 | default | 0/90/180/270 | Joints/joint_l_wide.prefab |
-| joint_l_double | Khớp L đôi | Joints | 52 | default, two_liquids | 0/90 | Joints/joint_l_double.prefab |
-| mix_bulb | Bầu pha | Joints | 45 | empty, one_liquid, mixed | – | Joints/mix_bulb.prefab |
-| joint_oneway | Khớp một chiều | Joints | 50 | forward, reverse | – | Joints/joint_oneway.prefab |
-| joint_t_valve | Khớp T có van | Joints | 47 | locked, open | – | Joints/joint_t_valve.prefab |
-| joint_slider | Khớp trượt | Joints | 55 | left, middle, right | – | Joints/joint_slider.prefab |
-| pipe_cross_floor | Ống đứng xuyên tầng | Joints (theo manifest) | 58 | empty, filled | – | Joints/pipe_cross_floor.prefab |
+| joint_cross | Khớp chữ thập | Joints | 41 | empty, filled | – | Pipes/JointCross/joint_cross.prefab |
+| joint_overpass | Khớp cầu vượt | Joints | 44 | empty, horizontal_only, two_liquids | – | Pipes/JointCross/joint_overpass.prefab |
+| joint_u | Khớp chữ U | Joints | 46 | default | 0/90/180/270 | Pipes/JointL/joint_u.prefab |
+| joint_z | Khớp chữ Z | Joints | 48 | default | 0/90 | Pipes/JointL/joint_z.prefab |
+| joint_i_long | Khớp I dài | Joints | 41 | horizontal, vertical | – | Pipes/JointI/joint_i_long.prefab |
+| joint_l_wide | Khớp L rộng | Joints | 43 | default | 0/90/180/270 | Pipes/JointL/joint_l_wide.prefab |
+| joint_l_double | Khớp L đôi | Joints | 52 | default, two_liquids | 0/90 | Pipes/JointL/joint_l_double.prefab |
+| mix_bulb | Bầu pha | Joints | 45 | empty, one_liquid, mixed | – | Pipes/MixBulb/mix_bulb.prefab |
+| joint_oneway | Khớp một chiều | Joints | 50 | forward, reverse | – | Pipes/JointI/joint_oneway.prefab |
+| joint_t_valve | Khớp T có van | Joints | 47 | locked, open | – | Pipes/JointT/joint_t_valve.prefab |
+| joint_slider | Khớp trượt | Joints | 55 | left, middle, right | – | Pipes/JointI/joint_slider.prefab |
+| pipe_cross_floor | Ống đứng xuyên tầng | Joints (theo manifest) | 58 | empty, filled | – | Pipes/JointCross/pipe_cross_floor.prefab |
 | valve_inline | Van khoá trên ống | Valves | 41 | locked, open | – | Valves/valve_inline.prefab |
 | valve_corner | Van góc | Valves | 43 | locked, open | – | Valves/valve_corner.prefab |
 | valve_diverter | Van chia hướng | Valves | 47 | left, right | – | Valves/valve_diverter.prefab |
@@ -147,12 +149,12 @@ GD đã chốt: các khớp và van này **không dùng trong 30 màn đầu** m
 
 | id | Tên | Category | States | Prefab |
 |---|---|---|---|---|
-| tank_liquid_<chất>_1out / _2out / _3out | Bình <chất> 1, 2 hoặc 3 cửa ra | Sources | default | Sources/tank_liquid_<chất>_<n>out.prefab |
-| tub_roof_1tap | Bồn sân thượng 1 vòi | Sources | default | Sources/tub_roof_1tap.prefab |
-| tub_roof_2tap | Bồn sân thượng 2 vòi | Sources | default | Sources/tub_roof_2tap.prefab |
+| tank_liquid_<chất>_1out / _2out / _3out | Bình <chất> 1, 2 hoặc 3 cửa ra | Sources | default | Sources/Tank<Chất>/tank_liquid_<chất>_<n>out.prefab |
+| tub_roof_1tap | Bồn sân thượng 1 vòi | Sources | default | Sources/Tub/tub_roof_1tap.prefab |
+| tub_roof_2tap | Bồn sân thượng 2 vòi | Sources | default | Sources/Tub/tub_roof_2tap.prefab |
 
 - `<chất>` là một trong **15 chất** (mục 3).
-- Tổng cộng có **45 bình**. Ví dụ: `tank_liquid_hotwater_2out` có prefab `Sources/tank_liquid_hotwater_2out.prefab`.
+- Tổng cộng có **45 bình**. Ví dụ: `tank_liquid_hotwater_2out` có prefab `Sources/TankHotwater/tank_liquid_hotwater_2out.prefab`.
 - Mỗi bình = `TankBody_<chất>` (ở gốc) + `TankOutlet_<n>` (gắn ở anchor `outlet` của thân).
   - Thay `Source/tank_water.png` thì 3 bình nước đổi theo.
   - Sửa `part_tank_outlet_2` thì 15 bình 2 cửa và `tub_roof_2tap` đổi theo.
@@ -194,31 +196,31 @@ Trong trận, `BoardView` dựng ống mềm từ prefab `Hoses/hose_rope_green.
 
 PNG tính từ `Assets/02_Gameplay/Res/Sprites/`. Kích thước canvas, PPU và pivot từng file: xem `README.md` trong thư mục đó. Cột "Layer PSD" là tên layer trong file của designer.
 
-| Part (Prefabs/Parts/...) | PNG | Layer PSD | Ghi chú |
+| Part (Prefabs/...) | PNG | Layer PSD | Ghi chú |
 |---|---|---|---|
-| Pipe/PipeStraight | Pipe/Basic/pipe_straight.png | d_1 | Lát theo trục X, viền 9-slice 7/9 px |
-| Pipe/PipeElbow | Pipe/Basic/pipe_elbow.png | d_2 | Cút bán kính lớn, vẽ nối -X/-Y; bố cục xoay thêm 180° (`ElbowSpriteRot`). Nhánh 0.875 / 0.968 unit |
-| Pipe/PipeElbowShort | Pipe/Basic/pipe_elbow_short.png | (tự cắt từ pipe_elbow) | 2 nhánh dài `ArmLen`; `joint_l_rot`, `joint_l_fixed`, vòi bồn nước |
-| Joint/JointTBody | Pipe/Basic/joint_tee.png | d_4 | Thanh trên, chân xuống |
-| Joint/JointTShort | Pipe/Basic/joint_tee_short.png | (tự cắt từ joint_tee) | 3 nhánh dài `ArmLen`; `joint_t_rot`, `joint_t_fixed` |
-| Joint/JointCrossBody | Pipe/Basic/joint_cross.png | d_3 | |
-| Pipe/PipeFillOverlay_Tiled | Pipe/Basic/pipe_straight_fill.png | (tự sinh) | Dải nước |
-| Pipe/PipeElbowFill, PipeElbowShortFill | Pipe/Basic/pipe_elbow_fill.png, pipe_elbow_short_fill.png | (tự sinh) | Dải nước |
-| Joint/JointTShortFill, JointCrossBodyFill | Pipe/Basic/joint_tee_short_fill.png, joint_cross_fill.png | (tự sinh) | Dải nước |
-| Pipe/PipeMouth | Pipe/Basic/pipe_mouth.png | o_1 | Phía hẹp nằm trên đầu ống, phía rộng mở ra +X |
-| Pipe/PipeFlange | Pipe/Basic/pipe_flange.png | c_1 | Mặt bích 2 bu lông ở đầu ống cứng của bình |
-| Joint/EndCapX | Pipe/Basic/end_cap.png | c_cụt | Đầu bịt |
-| Joint/RotKnob | Pipe/Mechanic/rotate_knob.png | btn_xoay | |
-| Valve/ValveWheel, ValveWheel_open | Pipe/Mechanic/valve_closed.png, valve_open.png | btn_closed, btn_open | Đỏ = khoá, xanh = mở |
-| Hose/HosePlug_green, HosePlug_purple | Hose/plug_green.png, plug_purple.png | o_2, o_3 | Đầu cắm 2 đầu ống lò xo |
-| Hose/HoseBody_spring, HoseBody_preplugged | Hose/hose_green.png, hose_purple.png | x2, x1 | Thân ống lò xo xanh / tím (cắm sẵn) |
-| Hose/SocketHighlight | FX/socket_highlight.png | o_line | Viền sáng ổ cắm hợp lệ |
-| FX/FX_Oops | FX/warning_mark.png | ! | |
+| Pipes/Basic/PipeStraight | Pipe/Basic/pipe_straight.png | d_1 | Lát theo trục X, viền 9-slice 7/9 px |
+| Pipes/Basic/PipeElbow | Pipe/Basic/pipe_elbow.png | d_2 | Cút bán kính lớn, vẽ nối -X/-Y; bố cục xoay thêm 180° (`ElbowSpriteRot`). Nhánh 0.875 / 0.968 unit |
+| Pipes/Basic/PipeElbowShort | Pipe/Basic/pipe_elbow_short.png | (tự cắt từ pipe_elbow) | 2 nhánh dài `ArmLen`; `joint_l_rot`, `joint_l_fixed`, vòi bồn nước |
+| Pipes/JointT/JointTBody | Pipe/Basic/joint_tee.png | d_4 | Thanh trên, chân xuống |
+| Pipes/JointT/JointTShort | Pipe/Basic/joint_tee_short.png | (tự cắt từ joint_tee) | 3 nhánh dài `ArmLen`; `joint_t_rot`, `joint_t_fixed` |
+| Pipes/JointCross/JointCrossBody | Pipe/Basic/joint_cross.png | d_3 | |
+| Pipes/Fill/PipeStraightFill | Pipe/Basic/pipe_straight_fill.png | (tự sinh) | Dải nước |
+| Pipes/Fill/PipeElbowFill, PipeElbowShortFill | Pipe/Basic/pipe_elbow_fill.png, pipe_elbow_short_fill.png | (tự sinh) | Dải nước |
+| Pipes/Fill/JointTShortFill, JointCrossBodyFill | Pipe/Basic/joint_tee_short_fill.png, joint_cross_fill.png | (tự sinh) | Dải nước |
+| Pipes/Basic/PipeMouth | Pipe/Basic/pipe_mouth.png | o_1 | Phía hẹp nằm trên đầu ống, phía rộng mở ra +X |
+| Pipes/Basic/PipeFlange | Pipe/Basic/pipe_flange.png | c_1 | Mặt bích 2 bu lông ở đầu ống cứng của bình |
+| Pipes/EndCap/EndCapX | Pipe/Basic/end_cap.png | c_cụt | Đầu bịt |
+| Pipes/Basic/RotKnob | Pipe/Mechanic/rotate_knob.png | btn_xoay | |
+| Valves/Parts/ValveWheel, ValveWheel_open | Pipe/Mechanic/valve_closed.png, valve_open.png | btn_closed, btn_open | Đỏ = khoá, xanh = mở |
+| Hoses/Parts/HosePlug_green, HosePlug_purple | Hose/plug_green.png, plug_purple.png | o_2, o_3 | Đầu cắm 2 đầu ống lò xo |
+| Hoses/Parts/HoseBody_spring, HoseBody_preplugged | Hose/hose_green.png, hose_purple.png | x2, x1 | Thân ống lò xo xanh / tím (cắm sẵn) |
+| Hoses/Parts/SocketHighlight | FX/socket_highlight.png | o_line | Viền sáng ổ cắm hợp lệ |
+| FX/Parts/FX_Oops | FX/warning_mark.png | ! | |
 | UI/TutorialHand | UI/tutorial_hand.png | hand | Pivot ở đầu ngón tay |
-| Tank/TubBody, TubLid | Source/tub_body.png, tub_lid.png | bình nước_2, bình nước_1 | Nắp gắn ở anchor `lid` |
-| Tank/CornerTankBody_*, MidTankBody_* | Source/tank_corner_<chất>.png, tank_mid_<chất>.png | gas, xăng, xà bông | Anchor `rigidPipe` của bình góc ở nắp trên |
-| Character/PlumberBody, PlumberHands | Character/plumber_body.png, plumber_hands.png | man_1, man_2 | Ghép thành `Character/part_plumber`; tay ở order 12, trên đồ đang cầm |
-| Floor/Floor | Floor/floor.png | bệ | Lát theo X |
+| Sources/Tub/TubBody, TubLid | Source/tub_body.png, tub_lid.png | bình nước_2, bình nước_1 | Nắp gắn ở anchor `lid` |
+| Sources/TankCorner/CornerTankBody_*, MidTankBody_* | Source/tank_corner_<chất>.png, tank_mid_<chất>.png | gas, xăng, xà bông | Anchor `rigidPipe` của bình góc ở nắp trên |
+| Decor/PlumberBody, PlumberHands | Character/plumber_body.png, plumber_hands.png | man_1, man_2 | Ghép thành `Decor/part_plumber`; tay ở order 12, trên đồ đang cầm |
+| Decor/Floor | Floor/floor.png | bệ | Lát theo X |
 
 Part còn dùng art tạm (PPU 100): `Arrow`, `TimerRing`, `MixBulb_*`, `CrossFloor_*`, `SliderRail`, `TankBody_*`, `RoofTubBody`, `CustomerFrame`, `CustomerBody_*`, `CustomerFace_*`, `FX_Leak`.
 
@@ -241,7 +243,7 @@ Element được ghép từ **part dùng chung**. **Thay PNG của một part th
    - `PipeMouth` mở về phía +X, pivot ở mép phía ống;
    - `PipeElbow` vẽ nối -X và -Y, pivot ở chỗ 2 đường tâm ống gặp nhau.
 4. `FX_Leak` nên vẽ **trắng hoặc xám**, vì code nhân màu chất vào. Thân bình, khách và các art khác đã có màu sẵn thì không bị tô.
-5. **Sửa part prefab** (`Prefabs/Parts/<Group>/part_<id>.prefab`) bằng tay cũng được, nhưng lần Build sau sẽ ghi đè `ElementPart`, sprite, draw mode, size, màu và sorting order của SpriteRenderer gốc.
+5. **Sửa part prefab** (`Prefabs/<Group>/part_<id>.prefab`) bằng tay cũng được, nhưng lần Build sau sẽ ghi đè `ElementPart`, sprite, draw mode, size, màu và sorting order của SpriteRenderer gốc.
    - Part lá (có sprite) bị builder xoá hết GameObject con. Muốn thêm con thì tạo part ghép mới trong `ElementCatalog.Layouts.cs`.
 6. **Không unpack** instance part trong element prefab. Nếu unpack thì element không còn nhận thay đổi của part nữa. `Validate Elements` báo những chỗ bị unpack hoặc link gãy; chạy lại `Build Elements` sẽ thay chúng bằng instance lồng đúng.
 7. **Đổi bố cục** (vị trí, độ dài ống, part nào nằm trong state nào): sửa `ElementCatalog.BuildLayouts()` rồi chạy `Build Elements`. Không sửa vị trí bằng tay trong element prefab, vì lần build sau sẽ ghi đè.
@@ -250,46 +252,46 @@ Element được ghép từ **part dùng chung**. **Thay PNG của một part th
 
 Bảng đầy đủ in ra bằng menu `Water Flow/Log Part Usage`. Tóm tắt:
 
-| Part (Prefabs/Parts/...) | Element dùng nó |
+| Part (Prefabs/...) | Element dùng nó |
 |---|---|
-| Pipe/PipeStraight | joint_i_rot, joint_i_fixed, end_cap, joint_overpass, joint_u, joint_z, joint_i_long, joint_l_wide, joint_l_double, joint_oneway, joint_slider; valve_inline, valve_corner, valve_timer, valve_linked, valve_lock, valve_open_decoy; tank_rigid_pipe, tank_corner, tank_mid, tub_1tap, tub_2tap; 16 khách (15 khách + customer_mid); qua TankOutlet_1/2/3 là 45 bình tank_liquid_* cùng tub_roof_1tap/2tap. |
-| Pipe/PipeMouth | Mọi khớp (trừ mix_bulb, pipe_cross_floor), end_cap, valve_inline, valve_corner, valve_diverter, valve_timer, valve_linked, tank_mid, tub_1tap, tub_2tap, 16 khách; qua TankOutlet_1/2/3 là 45 bình và tub_roof_1tap/2tap. |
-| Pipe/PipeElbow | joint_l_wide, joint_l_double, joint_u, joint_z, valve_corner; qua TankOutlet_2/3 là 30 bình 2 hoặc 3 cửa và tub_roof_2tap. |
-| Pipe/PipeElbowShort | joint_l_rot, joint_l_fixed, tub_1tap, tub_2tap. |
-| Pipe/PipeElbowShortFill | joint_l_rot, joint_l_fixed (`filled`). |
-| Pipe/PipeElbowFill | joint_l_double (`two_liquids`). |
-| Pipe/PipeFillOverlay_Tiled | joint_i_rot, joint_i_fixed, tank_rigid_pipe (`filled`); joint_overpass (`horizontal_only`, `two_liquids`); joint_l_double (`two_liquids`); hose_spring, hose_spring_preplugged (`wet`); thanh nối của valve_linked. |
-| Pipe/PipeFlange | tank_rigid_pipe, tank_corner, valve_lock, valve_open_decoy. |
-| Joint/JointTShort, JointTShortFill | joint_t_rot, joint_t_fixed. |
-| Joint/JointTBody | joint_t_valve, valve_diverter; qua TankOutlet_2 là 15 bình 2 cửa và tub_roof_2tap. |
-| Joint/JointCrossBody | joint_cross; qua TankOutlet_3 là 15 bình 3 cửa. |
-| Joint/JointCrossBodyFill | joint_cross (`filled`). |
-| Joint/RotKnob | joint_i_rot, joint_l_rot, joint_t_rot, joint_u, joint_z, joint_i_long, joint_l_wide, joint_l_double, joint_slider. |
-| Joint/EndCapX | end_cap. |
-| Valve/ValveWheel, ValveWheel_open | valve_inline, valve_corner, valve_timer, valve_linked, joint_t_valve, valve_lock, valve_open_decoy. |
-| Valve/Arrow | joint_oneway, valve_diverter. |
-| Valve/TimerRing | valve_timer. |
-| Tank/TankBody_<chất> (15) | tank_liquid_<chất>_1out / _2out / _3out. |
-| Tank/TankOutlet_1 (part ghép) | 15 bình tank_liquid_*_1out, tub_roof_1tap. |
-| Tank/TankOutlet_2 (part ghép) | 15 bình tank_liquid_*_2out, tub_roof_2tap. |
-| Tank/TankOutlet_3 (part ghép) | 15 bình tank_liquid_*_3out. |
-| Tank/CornerTankBody_gas | tank_corner (state gas), valve_lock. |
-| Tank/CornerTankBody_xang | tank_corner (state xang), tank_rigid_pipe. |
-| Tank/CornerTankBody_soap | tank_corner (state soap), valve_open_decoy. |
-| Tank/MidTankBody_gas/xang/soap | tank_mid. |
-| Tank/TubBody, TubLid | tub_1tap, tub_2tap. |
-| Tank/RoofTubBody | tub_roof_1tap, tub_roof_2tap. |
-| Customer/CustomerFrame | 15 khách và customer_mid. |
-| Customer/CustomerBody_<id>, CustomerFace_waiting_<id>, CustomerFace_happy_<id> | Đúng khách `<id>`, gồm cả customer_mid. |
-| Hose/HoseBody_spring, HosePlug_green | hose_spring. |
-| Hose/HoseBody_preplugged, HosePlug_purple | hose_spring_preplugged. |
-| Complex/MixBulb_empty/one_liquid/mixed | mix_bulb. |
-| Complex/CrossFloor_empty/filled | pipe_cross_floor. |
-| Complex/SliderRail | joint_slider. |
-| FX/FX_Leak | fx_leak. |
-| FX/FX_Oops | fx_oops. |
-| Single/CustomerMixBadge_waiting_one, CustomerMixBadge_done | customer_mix_badge. |
-| Hose/SocketHighlight, Floor/Floor, Character/Plumber | Không nằm trong element; scene `GamePlay.unity` dùng trực tiếp. |
+| Pipes/Basic/PipeStraight | joint_i_rot, joint_i_fixed, end_cap, joint_overpass, joint_u, joint_z, joint_i_long, joint_l_wide, joint_l_double, joint_oneway, joint_slider; valve_inline, valve_corner, valve_timer, valve_linked, valve_lock, valve_open_decoy; tank_rigid_pipe, tank_corner, tank_mid, tub_1tap, tub_2tap; 16 khách (15 khách + customer_mid); qua TankOutlet_1/2/3 là 45 bình tank_liquid_* cùng tub_roof_1tap/2tap. |
+| Pipes/Basic/PipeMouth | Mọi khớp (trừ mix_bulb, pipe_cross_floor), end_cap, valve_inline, valve_corner, valve_diverter, valve_timer, valve_linked, tank_mid, tub_1tap, tub_2tap, 16 khách; qua TankOutlet_1/2/3 là 45 bình và tub_roof_1tap/2tap. |
+| Pipes/Basic/PipeElbow | joint_l_wide, joint_l_double, joint_u, joint_z, valve_corner; qua TankOutlet_2/3 là 30 bình 2 hoặc 3 cửa và tub_roof_2tap. |
+| Pipes/Basic/PipeElbowShort | joint_l_rot, joint_l_fixed, tub_1tap, tub_2tap. |
+| Pipes/Fill/PipeElbowShortFill | joint_l_rot, joint_l_fixed (`filled`). |
+| Pipes/Fill/PipeElbowFill | joint_l_double (`two_liquids`). |
+| Pipes/Fill/PipeStraightFill | joint_i_rot, joint_i_fixed, tank_rigid_pipe (`filled`); joint_overpass (`horizontal_only`, `two_liquids`); joint_l_double (`two_liquids`); hose_spring, hose_spring_preplugged (`wet`); thanh nối của valve_linked. |
+| Pipes/Basic/PipeFlange | tank_rigid_pipe, tank_corner, valve_lock, valve_open_decoy. |
+| Pipes/JointT/JointTShort, JointTShortFill | joint_t_rot, joint_t_fixed. |
+| Pipes/JointT/JointTBody | joint_t_valve, valve_diverter; qua TankOutlet_2 là 15 bình 2 cửa và tub_roof_2tap. |
+| Pipes/JointCross/JointCrossBody | joint_cross; qua TankOutlet_3 là 15 bình 3 cửa. |
+| Pipes/Fill/JointCrossBodyFill | joint_cross (`filled`). |
+| Pipes/Basic/RotKnob | joint_i_rot, joint_l_rot, joint_t_rot, joint_u, joint_z, joint_i_long, joint_l_wide, joint_l_double, joint_slider. |
+| Pipes/EndCap/EndCapX | end_cap. |
+| Valves/Parts/ValveWheel, ValveWheel_open | valve_inline, valve_corner, valve_timer, valve_linked, joint_t_valve, valve_lock, valve_open_decoy. |
+| Valves/Parts/Arrow | joint_oneway, valve_diverter. |
+| Valves/Parts/TimerRing | valve_timer. |
+| Sources/Tank<Chất>/TankBody_<chất> (15) | tank_liquid_<chất>_1out / _2out / _3out. |
+| Sources/TankOutlet/TankOutlet_1 (part ghép) | 15 bình tank_liquid_*_1out, tub_roof_1tap. |
+| Sources/TankOutlet/TankOutlet_2 (part ghép) | 15 bình tank_liquid_*_2out, tub_roof_2tap. |
+| Sources/TankOutlet/TankOutlet_3 (part ghép) | 15 bình tank_liquid_*_3out. |
+| Sources/TankCorner/CornerTankBody_gas | tank_corner (state gas), valve_lock. |
+| Sources/TankCorner/CornerTankBody_xang | tank_corner (state xang), tank_rigid_pipe. |
+| Sources/TankCorner/CornerTankBody_soap | tank_corner (state soap), valve_open_decoy. |
+| Sources/TankMid/MidTankBody_gas/xang/soap | tank_mid. |
+| Sources/Tub/TubBody, TubLid | tub_1tap, tub_2tap. |
+| Sources/Tub/RoofTubBody | tub_roof_1tap, tub_roof_2tap. |
+| Customers/Parts/CustomerFrame | 15 khách và customer_mid. |
+| Customers/Parts/CustomerBody_<id>, CustomerFace_waiting_<id>, CustomerFace_happy_<id> | Đúng khách `<id>`, gồm cả customer_mid. |
+| Hoses/Parts/HoseBody_spring, HosePlug_green | hose_spring. |
+| Hoses/Parts/HoseBody_preplugged, HosePlug_purple | hose_spring_preplugged. |
+| Pipes/MixBulb/MixBulb_empty/one_liquid/mixed | mix_bulb. |
+| Pipes/JointCross/CrossFloor_empty/filled | pipe_cross_floor. |
+| Pipes/JointI/SliderRail | joint_slider. |
+| FX/Parts/FX_Leak | fx_leak. |
+| FX/Parts/FX_Oops | fx_oops. |
+| Customers/Parts/CustomerMixBadge_waiting_one, CustomerMixBadge_done | customer_mix_badge. |
+| Hoses/Parts/SocketHighlight, Decor/Floor, Decor/Plumber | Không nằm trong element; scene `GamePlay.unity` dùng trực tiếp. |
 | UI/TutorialHand | Chưa dùng. |
 
 ## 5. Quyết định GD đã chốt
@@ -311,7 +313,7 @@ Bảng đầy đủ in ra bằng menu `Water Flow/Log Part Usage`. Tóm tắt:
 3. **Ống xuyên tầng (`pipe_cross_floor`):**
    - Nối giữa hai tầng của cùng một toà như thế nào?
    - Ống thuộc tầng trên hay tầng dưới, và hiện ở đâu khi camera chuyển tầng?
-   - Manifest xếp ống vào category `Joints` (prefab ở `Prefabs/Joints/`).
+   - Manifest xếp ống vào category `Joints` (prefab ở `Prefabs/Pipes/`).
 4. **Màn > 50:** GDD hiện chỉ có bộ 50 màn. Cần biết:
    - Đường cong độ khó và thời gian sau màn 50.
    - Màn giới thiệu 12 chất mới. Khớp/van mới đang ghi màn 41–58 trong manifest (mục 2.3), cần GD xác nhận.

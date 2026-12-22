@@ -85,6 +85,28 @@ namespace WaterFlow.EditorTools.Tests
         }
 
         [Test]
+        public void Scene_ThreeGroups_KeepFileOrder()
+        {
+            var basis = Simple(out var joint);
+            var names = new List<string>();
+            foreach (Transform t in _root) names.Add(t.name);
+            CollectionAssert.AreEqual(ElementKinds.Groups, names);
+            string before = LevelJsonWriter.Write(Read(basis));
+            // mảnh bị kéo lồng vào mảnh khác: về lại nhóm, không mất, file không đổi
+            joint.transform.SetParent(SceneBoard.Pieces(_root)[0].transform, true);
+            Assert.AreEqual(before, LevelJsonWriter.Write(Read(basis)));
+            // nhân bản: bản mới đứng cuối file, đúng nhóm
+            var tub = SceneBoard.Pieces(_root)[0];
+            Object.Instantiate(tub.gameObject, tub.transform.parent);
+            var p = Read(basis);
+            Assert.AreEqual(4, p.elements.Count);
+            Assert.AreEqual(ElementKinds.Tub, p.elements[3].kind);
+            foreach (var o in SceneBoard.Pieces(_root)) Assert.AreEqual(ElementKinds.GroupOf(o.data.kind), o.transform.parent.name);
+            foreach (var h in SceneBoard.Hoses(_root)) Assert.AreEqual(ElementKinds.PipeGroup, h.transform.parent.name);
+            foreach (var o in SceneBoard.Pieces(_root)) Assert.IsTrue(PrefabUtility.IsAnyPrefabInstanceRoot(o.transform.GetChild(0).gameObject), o.name + " phải là instance của prefab");
+        }
+
+        [Test]
         public void Check_AcceptsAllShippedPuzzles()
         {
             for (int n = 1; n <= 30; n++)
@@ -144,6 +166,47 @@ namespace WaterFlow.EditorTools.Tests
         }
 
         [Test]
+        public void Scene_PlumberAndFloor_AutoPlacedHidden()
+        {
+            var basis = Simple(out _);
+            var p = Read(basis);
+            Assert.AreEqual(DecorData.Auto, p.plumber.mode); Assert.AreEqual(DecorData.Auto, p.ground.mode);
+
+            var man = SceneDecor.Get(_root, false);
+            man.transform.localPosition = new Vector3(2f, 0.5f, 0f);
+            man.transform.localScale = new Vector3(-1.5f, 1.5f, 1f);
+            SceneDecor.Get(_root, true).transform.localPosition = new Vector3(9f, -0.7f, 0f);
+            p = Read(basis);
+            Assert.AreEqual(DecorData.Placed, p.plumber.mode);
+            Assert.AreEqual(2f, p.plumber.x, 1e-4f); Assert.AreEqual(0.5f, p.plumber.y, 1e-4f);
+            Assert.AreEqual(1.5f, p.plumber.scale, 1e-4f); Assert.IsTrue(p.plumber.flip);
+            Assert.AreEqual(DecorData.Placed, p.ground.mode); Assert.AreEqual(-0.7f, p.ground.y, 1e-4f);
+
+            // lưu ra file rồi mở lại: y nguyên
+            p = JsonUtility.FromJson<PuzzleData>(LevelJsonWriter.Write(p));
+            SceneBoard.Build(_root, p);
+            Assert.AreEqual(LevelJsonWriter.Write(p), LevelJsonWriter.Write(Read(p)));
+
+            Object.DestroyImmediate(SceneDecor.Get(_root, false).gameObject);
+            p = Read(p);
+            Assert.AreEqual(DecorData.Hidden, p.plumber.mode);
+            SceneBoard.Build(_root, p);
+            Assert.IsNull(SceneDecor.Get(_root, false));
+        }
+
+        [Test]
+        public void Scene_DeletePiece_UndoReconnectsHoses()
+        {
+            var basis = Simple(out var joint);
+            string before = LevelJsonWriter.Write(Read(basis));
+            Undo.IncrementCurrentGroup();
+            Undo.DestroyObjectImmediate(joint.gameObject);
+            Undo.PerformUndo();
+            SceneBoard.Relink(_root);
+            Assert.AreEqual(before, LevelJsonWriter.Write(Read(basis)));
+        }
+
+        [Test]
         public void Scene_Preplug_AlreadySolved_IsAnError()
         {
             var basis = Simple(out _);
@@ -154,18 +217,107 @@ namespace WaterFlow.EditorTools.Tests
         }
 
         [Test]
-        public void Scene_TopCustomers_OrderFollowsX()
+        public void Scene_OldCustomers_KeepFileUntilMoved()
         {
-            var p0 = LevelEdit.NewPuzzle(3);
+            // level cũ: khách khung trên + giữa tầng. Chưa dời thì lưu y nguyên, đổi chất vẫn giữ khung, dời một khách thì cả khung thành tự do
+            PuzzleData p0 = null;
+            for (int n = 5; n <= 30 && p0 == null; n++)
+                foreach (var q in Puzzles(Load(n)))
+                    if (q.elements.FindAll(ElementKinds.InFrame).Count >= 2 && q.elements.Exists(e => e.kind == ElementKinds.CustomerMid)) { p0 = q; break; }
             SceneBoard.Build(_root, p0);
+            Assert.AreEqual(LevelJsonWriter.Write(p0), LevelJsonWriter.Write(Read(p0)));
+            var cust = System.Array.FindAll(SceneBoard.Pieces(_root), o => ElementKinds.IsCustomer(o.data.kind));
+            foreach (var o in cust) Assert.IsTrue(ElementKinds.IsFree(o.data));
+            foreach (var o in cust)
+            {
+                var e = p0.elements[o.data.id];
+                Assert.Less(Vector2.Distance(o.PortPos(0), new Vector2(e.x + e.ports[0].dx, e.y + e.ports[0].dy)), 0.003f, "miệng ống không đổi chỗ");
+            }
+            var top = System.Array.FindAll(cust, o => o.oldCount > 0);
+            var mid = System.Array.Find(cust, o => o.oldCount == 0);
+            LevelEdit.SetNeed(top[0].data, LiquidType.Honey);
+            var p = Read(p0);
+            Assert.IsTrue(ElementKinds.InFrame(p.elements[top[0].data.id]));
+            CollectionAssert.AreEqual(new[] { "honey" }, p.elements[top[0].data.id].recipe);
+
+            top[0].transform.localPosition = new Vector3(-0.3f, 1.27f, 0f);
+            p = Read(p0);
+            foreach (var o in top) Assert.IsTrue(ElementKinds.IsFree(p.elements[o.data.id]));
+            Assert.AreEqual(ElementKinds.CustomerMid, p.elements[mid.data.id].kind);
+            Assert.AreEqual(-0.3f, p.elements[top[0].data.id].x, 1e-4f); Assert.AreEqual(1.27f, p.elements[top[0].data.id].y, 1e-4f, "không hút, không xếp lại");
+
+            // ghi ra file rồi mở lại: y nguyên
+            p = JsonUtility.FromJson<PuzzleData>(LevelJsonWriter.Write(p));
+            SceneBoard.Build(_root, p);
+            Assert.AreEqual(LevelJsonWriter.Write(p), LevelJsonWriter.Write(Read(p)));
+        }
+
+        static float MouthSize(LevelPiece o)
+        {
+            foreach (var r in o.GetComponentsInChildren<SpriteRenderer>()) if (r.name.StartsWith(ElementPart.Mouth)) return r.transform.lossyScale.x;
+            Assert.Fail("không thấy miệng ống"); return 0f;
+        }
+
+        [Test]
+        public void Customer_MouthOnFourSides_AndDragged()
+        {
+            var basis = Simple(out _);
+            var o = SceneBoard.Pieces(_root)[1];
+            foreach (int dir in new[] { Dir.E, Dir.N, Dir.W, Dir.S })
+            {
+                LevelEdit.SetCustomerShape(o.data, 1.6f, dir);
+                Assert.IsTrue(LevelEdit.MouthIsPreset(o.data));
+                var want = new Vector2(Dir.Dx(dir), Dir.Dy(dir));
+                Assert.AreEqual(1f, Vector2.Dot(o.PortDir(0), want), 1e-4f);
+                Assert.AreEqual((dir == Dir.E || dir == Dir.W ? 0.8f : 0.6f) + 0.2f, Vector2.Dot(o.PortPos(0) - o.Pos, want), 1e-3f);
+                Read(basis);   // dựng hình không lỗi
+            }
+            LevelEdit.DragMouth(o.data, 1.3f, -0.3f);
+            Read(basis);
+            Assert.AreEqual(Dir.E, o.data.ports[0].dir); Assert.IsFalse(LevelEdit.MouthIsPreset(o.data));
+            Assert.AreEqual(1.3f, o.data.ports[0].dx, 1e-3f); Assert.AreEqual(-0.3f, o.data.ports[0].dy, 1e-3f);
+            float mouth = MouthSize(o);
+            LevelEdit.SetPictureScale(o.data, 0.8f);
+            Read(basis);
+            Assert.AreEqual(mouth, MouthSize(o), 1e-4f, "scale tranh không đổi cỡ miệng ống");
+            Assert.AreEqual(0.8f, BoardView.PictureOf(o.transform.GetChild(0).gameObject).localScale.x, 1e-3f, "scale tranh = scale của object Picture");
+            Assert.AreEqual(0.9f, o.data.ports[0].dx, 1e-3f); Assert.AreEqual(-0.15f, o.data.ports[0].dy, 1e-3f, "thu nhỏ: miệng đi theo mép");
+            LevelEdit.SetPictureScale(o.data, 1.4f);
+            LevelEdit.DragMouth(o.data, 1f, 0.5f);
+            LevelEdit.SetPictureScale(o.data, LevelEdit.MinScale);
+            Assert.LessOrEqual(o.data.ports[0].dy + 0.1f, LevelEdit.MinScale * 0.5f * BoardGeometry.CustomerAspect, "ống không lòi ra góc tranh nhỏ");
+            LevelEdit.SetPictureScale(o.data, 0.8f);
+            LevelEdit.DragMouth(o.data, 0.1f, 0.05f);
+            Assert.Greater(Mathf.Abs(o.data.ports[0].dy), 0.4f, "không vào trong tranh");
+            var p = JsonUtility.FromJson<PuzzleData>(LevelJsonWriter.Write(Read(basis)));
+            SceneBoard.Build(_root, p);
+            Assert.AreEqual(LevelJsonWriter.Write(p), LevelJsonWriter.Write(Read(p)));
+        }
+
+        /// <summary>Khách mới cũng phải theo: tranh gom vào Picture, ống vào gom vào Pipe.</summary>
+        [Test]
+        public void CustomerPrefabs_PictureAndPipeApart()
+        {
+            foreach (var id in ElementRegister.CustomerIds())
+                Assert.IsNull(ElementRegister.CustomerIssue(id), id);
+        }
+
+        [Test]
+        public void Customer_NeedDecidesTheWin()
+        {
+            foreach (LiquidType t in System.Enum.GetValues(typeof(LiquidType)))
+                if (t != LiquidType.None) Assert.AreEqual(t, LiquidTable.TypeOf(LiquidTable.IdOf(t)), t + " chưa có dòng trong LiquidTable");
+            var basis = Simple(out _);
+            Assert.IsTrue(LevelEdit.Check(Read(basis), Budget).Ok);
             var fish = SceneBoard.Pieces(_root)[1];
-            var plant = Put(ElementKinds.Customer, "cust_plant", 4f, 4.45f);
-            Read(p0);
-            Assert.AreEqual(0, fish.data.slot); Assert.AreEqual(1, plant.data.slot);
-            plant.transform.localPosition = new Vector3(0f, 4f, 0f);
-            Read(p0);
-            Assert.AreEqual(1, fish.data.slot); Assert.AreEqual(0, plant.data.slot);
-            Assert.AreEqual(0.75f, plant.Pos.x, 1e-4f);
+            LevelEdit.SetNeed(fish.data, LiquidType.Honey);
+            Assert.AreEqual(LiquidType.Honey, fish.Need);
+            Assert.IsFalse(LevelEdit.Check(Read(basis), Budget).Ok, "chỉ có nước, khách cần mật");
+            LevelEdit.SetNeed(fish.data, LiquidType.Water, LiquidType.Gas);
+            Assert.AreEqual(LiquidType.Gas, fish.NeedMix);
+            Assert.AreEqual(ElementIds.MixBadge, fish.data.badgePrefabId);
+            LevelEdit.SetNeed(fish.data, LiquidType.None);
+            Assert.AreEqual(LiquidType.Water, fish.Need, "khách luôn cần ít nhất một chất");
         }
 
         [Test]
@@ -251,8 +403,27 @@ namespace WaterFlow.EditorTools.Tests
                     var def = lib.Find(BoardView.PrefabIdOf(d, lib));
                     Assert.IsTrue(def != null && def.prefab2D, part.label);
                 }
+            // mọi ống, van trên ống, bình theo chất, bồn mái trong thư viện đều phải có nút trong khay
+            var have = new HashSet<string>();
+            foreach (var p in LevelPart.ChoicesFor(new ElementData { kind = ElementKinds.Joint })) have.Add(p.New().prefabId);
+            foreach (var q in ElementIds.Liquids)
+                foreach (var p in LevelPart.SourcesOf(q))
+                {
+                    var d = p.New();
+                    Assert.IsTrue(p.Is(d), p.label); Assert.AreEqual(q, d.liquid);
+                    var def = lib.Find(BoardView.PrefabIdOf(d, lib));
+                    Assert.IsTrue(def != null && def.prefab2D, p.label);
+                    have.Add(d.prefabId);
+                }
+            // và mọi dòng trong các bảng đều có prefab
+            foreach (var id in ElementRegister.Wanted())
+                Assert.IsTrue(lib.elements.Exists(e => e.id == id && e.prefab2D), id + ": chưa có prefab, hoặc chưa chạy Water Flow/Sync Elements");
             foreach (var e in lib.elements)
-                if (e.id.StartsWith("cust_")) Assert.IsTrue(System.Array.Exists(LevelPart.TopCustomers, x => x.arg == e.id), e.id + " không có trong khay khách");
+                if (e.id != "pipe_cross_floor" && (e.id.StartsWith("joint_") || e.id.StartsWith("tank_liquid_") || e.id.StartsWith("tub_") || e.id == "mix_bulb"
+                    || (e.id.StartsWith("valve_") && e.id != ElementIds.ValveLock && e.id != ElementIds.ValveOpenDecoy)))
+                    Assert.IsTrue(have.Contains(e.id), e.id + " không có trong khay");
+            foreach (var e in lib.elements)
+                if (e.id.StartsWith("cust_")) Assert.IsTrue(System.Array.Exists(LevelPart.Customers, x => x.arg == e.id), e.id + " không có trong khay khách");
         }
 
         [Test]
@@ -266,9 +437,9 @@ namespace WaterFlow.EditorTools.Tests
             CollectionAssert.AreEqual(new[] { ElementIds.Water, ElementIds.Gas }, e.recipe);
             Assert.AreEqual(ElementIds.MixBadge, e.badgePrefabId);
             var mid = Put(ElementKinds.CustomerMid, "cust_plant", 0.5f, 0.5f);
-            Assert.IsNull(Part(mid, "Ấm trà"), "khách pha chỉ đứng ở khung trên");
+            Assert.IsNotNull(Part(mid, "Ấm trà"), "khách pha đứng được ở giữa tầng");
             SceneBoard.Change(mid, Part(mid, "Cún"));
-            Assert.AreEqual(ElementIds.CustomerMid, mid.data.prefabId);
+            Assert.AreEqual("cust_dog", mid.data.prefabId);
             CollectionAssert.AreEqual(new[] { ElementIds.Soap }, mid.data.recipe);
         }
 

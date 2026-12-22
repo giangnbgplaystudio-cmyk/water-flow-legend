@@ -29,11 +29,15 @@ namespace WaterFlow
     /// <summary>Kết quả tính dòng chảy cho một trạng thái.</summary>
     public sealed class FlowResult
     {
-        /// <summary>Mặt nạ chất của từng phần tử (0 = khô). Khách pha hợp lệ có 2 bit.</summary>
+        /// <summary>Mặt nạ chất của từng phần tử (0 = khô), gộp mọi miệng. Khách pha hợp lệ có 2 bit.</summary>
         public int[] elementLiquid;
+        /// <summary>portLiquid[e][p] = mặt nạ chất ở miệng p (cầu vượt, L đôi: hai đường khác chất).</summary>
+        public int[][] portLiquid;
+        /// <summary>lane[e][p] = nhánh của miệng p ở trạng thái này (miệng nhỏ nhất thông với nó).</summary>
+        public int[][] lane;
         /// <summary>Mặt nạ chất trong từng ống (0 = khô).</summary>
         public int[] hoseLiquid;
-        /// <summary>Số hiệu nhóm liên thông của từng phần tử.</summary>
+        /// <summary>Số hiệu nhóm liên thông của từng miệng (chỉ số PuzzleBoard.PortBase[e] + p).</summary>
         public int[] component;
         public readonly List<LiquidLeak> leaks = new List<LiquidLeak>();
         public readonly List<int> fedCustomers = new List<int>();
@@ -52,13 +56,15 @@ namespace WaterFlow
 
     /// <summary>
     /// Luật dòng chảy (thuần C#):
-    /// 1. Đồ thị phần tử: ống có mắt đang cắm nối phần tử neo với phần tử được cắm. Bên trong khớp / bồn mọi cổng thông nhau.
+    /// 1. Đồ thị phần tử: ống có mắt đang cắm nối phần tử neo với phần tử được cắm. Bên trong khớp / bồn mọi cổng thông nhau,
+    ///    trừ ống nhiều đường, ống có van và ống một chiều (PipeShapes): mỗi nhánh thông nhau là một nút riêng của đồ thị.
+    ///    Ống một chiều: miệng vào ướt thì thông sang miệng ra; chỉ miệng ra ướt thì coi như bịt.
     ///    Khách, đầu bịt là lá (1 cổng). Hướng dòng không quan trọng: chất lan khắp nhóm liên thông.
     /// 2. Nguồn chảy: bồn và bình giữa tầng luôn chảy; bình góc chảy khi không van hoặc van mở. Chất của nhóm = OR chất các nguồn chảy.
     /// 3. Rò: trong nhóm ướt, cổng của khớp / bồn / bình không có ống neo và không có mắt ống cắm vào; ống ướt có mắt chưa cắm.
     ///    Cổng khách / đầu bịt không bao giờ rò.
     /// 4. Toang: nhóm 1 chất có khách không cần chất đó → WrongLiquid. Nhóm ≥ 2 chất → MixedLiquids, trừ mẫu pha hợp lệ:
-    ///    đúng 2 chất, trong nhóm có đúng 1 khách và đó là khách pha cần đúng 2 chất này, và có một khớp T mà bỏ nó đi thì
+    ///    đúng 2 chất, trong nhóm có đúng 1 khách và đó là khách pha cần đúng 2 chất này, và có một khớp T (T có van đang mở, bầu pha) mà bỏ nó đi thì
     ///    nguồn chất A, nguồn chất B và khách pha nằm ở 3 phần khác nhau (2 chất gặp nhau tại T, nhánh thứ 3 ra khách pha).
     /// 5. Khách được phục vụ: nhóm 1 chất đúng công thức 1 chất, hoặc mẫu pha hợp lệ. Khách pha có 1 chất của công thức: chờ (không toang).
     /// </summary>
@@ -66,49 +72,55 @@ namespace WaterFlow
     {
         public static FlowResult Evaluate(PuzzleBoard b, BoardState s)
         {
-            int n = b.ElementCount, hn = b.HoseCount;
-            var r = new FlowResult
-            {
-                elementLiquid = new int[n],
-                hoseLiquid = new int[hn],
-                component = new int[n],
-            };
+            int n = b.ElementCount, hn = b.HoseCount, np = b.PortBase[n];
+            var r = new FlowResult { elementLiquid = new int[n], portLiquid = new int[n][], lane = new int[n][], hoseLiquid = new int[hn], component = new int[np] };
 
-            // kề nhau qua ống đang cắm
-            var adj = new List<int>[n];
-            for (int i = 0; i < n; i++) adj[i] = new List<int>();
-            // eyeAt[e][p] = ống có mắt cắm ở cổng (e, p)
-            var eyeAt = new int[n][];
-            for (int i = 0; i < n; i++) { eyeAt[i] = new int[b.PortCount(i)]; for (int p = 0; p < eyeAt[i].Length; p++) eyeAt[i][p] = -1; }
+            // nút = nhánh; nút của miệng p: PortBase[e] + lane[e][p]. owner[nút] = phần tử
+            var owner = new int[np];
+            var adj = new List<int>[np];
+            // eyeAt[miệng] = có mắt ống cắm
+            var eyeAt = new bool[np];
+            for (int e = 0; e < n; e++)
+            {
+                r.lane[e] = new int[b.PortCount(e)]; r.portLiquid[e] = new int[b.PortCount(e)];
+                for (int p = 0; p < r.lane[e].Length; p++)
+                {
+                    r.lane[e][p] = b.Lane(e, p, s.valveOpen[e]);
+                    owner[b.PortBase[e] + p] = e; adj[b.PortBase[e] + p] = new List<int>();
+                }
+            }
+            int Node(int e, int p) => b.PortBase[e] + r.lane[e][p];
             for (int h = 0; h < hn; h++)
             {
-                int e = s.eyeElement[h];
-                if (e < 0) continue;
-                int a = b.Data.hoses[h].anchorElement;
-                adj[a].Add(e); adj[e].Add(a);
-                if (s.eyePort[h] >= 0 && s.eyePort[h] < eyeAt[e].Length) eyeAt[e][s.eyePort[h]] = h;
+                int e = s.eyeElement[h], p = s.eyePort[h];
+                if (e < 0 || p < 0 || p >= b.PortCount(e)) continue;
+                int x = Node(b.Data.hoses[h].anchorElement, b.Data.hoses[h].anchorPort), y = Node(e, p);
+                adj[x].Add(y); adj[y].Add(x);
+                eyeAt[b.PortBase[e] + p] = true;
             }
 
-            // nhóm liên thông
-            for (int i = 0; i < n; i++) r.component[i] = -1;
+            // nhóm liên thông; ống một chiều có miệng vào ướt thì nối hai miệng rồi tính lại
             var comps = new List<List<int>>();
-            var stack = new Stack<int>();
-            for (int i = 0; i < n; i++)
+            int[] compMask;
+            while (true)
             {
-                if (r.component[i] >= 0) continue;
-                var list = new List<int>();
-                int id = comps.Count;
-                r.component[i] = id; stack.Push(i);
-                while (stack.Count > 0)
+                Components(adj, r.component, comps);
+                compMask = new int[comps.Count];
+                for (int i = 0; i < n; i++) if (b.PortCount(i) > 0 && b.SourceActive(i, s)) compMask[r.component[b.PortBase[i]]] |= b.SourceBit[i];
+                bool joined = false;
+                for (int i = 0; i < n; i++)
                 {
-                    int x = stack.Pop(); list.Add(x);
-                    foreach (int y in adj[x]) if (r.component[y] < 0) { r.component[y] = id; stack.Push(y); }
+                    if (!b.OneWay(i)) continue;
+                    int x = b.PortBase[i], y = x + 1;
+                    if (r.lane[i][1] == 0 || compMask[r.component[x]] == 0) continue;
+                    if (r.component[x] != r.component[y]) { adj[x].Add(y); adj[y].Add(x); joined = true; }
+                    r.lane[i][1] = 0;
+                    // miệng 1 giờ thuộc nút 0: chuyển mọi vòi của nó sang
+                    foreach (int z in adj[y].ToArray()) if (z != x) { adj[y].Remove(z); adj[z].Remove(y); adj[x].Add(z); adj[z].Add(x); }
                 }
-                comps.Add(list);
+                if (!joined) break;
             }
-
-            var compMask = new int[comps.Count];
-            for (int i = 0; i < n; i++) if (b.SourceActive(i, s)) compMask[r.component[i]] |= b.SourceBit[i];
+            for (int e = 0; e < n; e++) for (int p = 0; p < b.PortCount(e); p++) r.component[b.PortBase[e] + p] = r.component[Node(e, p)];
             var mixOk = new bool[comps.Count];
 
             for (int c = 0; c < comps.Count; c++)
@@ -118,25 +130,27 @@ namespace WaterFlow
                 var list = comps[c];
                 if (BitCount(m) >= 2)
                 {
-                    if (IsValidMix(b, s, list, m, adj)) mixOk[c] = true;
-                    else Oops(r, OopsReason.MixedLiquids, FirstMixElement(b, list));
+                    if (IsValidMix(b, s, r, owner, list, m, adj)) mixOk[c] = true;
+                    else Oops(r, OopsReason.MixedLiquids, FirstMixElement(b, owner, list));
                 }
                 else
                 {
-                    foreach (int e in list)
-                        if (b.IsCustomer[e] && (b.RecipeMask[e] & m) == 0) Oops(r, OopsReason.WrongLiquid, e);
+                    foreach (int x in list)
+                        if (b.IsCustomer[owner[x]] && (b.RecipeMask[owner[x]] & m) == 0) Oops(r, OopsReason.WrongLiquid, owner[x]);
                 }
             }
 
-            for (int i = 0; i < n; i++) r.elementLiquid[i] = compMask[r.component[i]];
-            for (int h = 0; h < hn; h++) r.hoseLiquid[h] = r.elementLiquid[b.Data.hoses[h].anchorElement];
+            for (int i = 0; i < n; i++)
+                for (int p = 0; p < b.PortCount(i); p++) r.elementLiquid[i] |= r.portLiquid[i][p] = compMask[r.component[b.PortBase[i] + p]];
+            for (int h = 0; h < hn; h++) r.hoseLiquid[h] = r.portLiquid[b.Data.hoses[h].anchorElement][b.Data.hoses[h].anchorPort];
 
             // khách
             bool allFed = true;
             for (int i = 0; i < n; i++)
             {
                 if (!b.IsCustomer[i]) continue;
-                int c = r.component[i], m = compMask[c];
+                if (b.PortCount(i) == 0) { allFed = false; continue; }
+                int c = r.component[b.PortBase[i]], m = compMask[c];
                 bool fed = m != 0 && (b.IsMix[i] ? mixOk[c] && m == b.RecipeMask[i] : m == b.RecipeMask[i]);
                 if (fed) r.fedCustomers.Add(i);
                 else
@@ -150,11 +164,11 @@ namespace WaterFlow
             // rò
             for (int i = 0; i < n; i++)
             {
-                int m = r.elementLiquid[i];
-                if (m == 0 || b.IsTerminal[i]) continue;
+                if (b.IsTerminal[i]) continue;
                 for (int p = 0; p < b.PortCount(i); p++)
                 {
-                    if (b.AnchoredAt[i][p] >= 0 || eyeAt[i][p] >= 0) continue;
+                    int m = r.portLiquid[i][p];
+                    if (m == 0 || b.AnchoredAt[i][p] >= 0 || eyeAt[b.PortBase[i] + p]) continue;
                     b.PortPosition(i, p, s, out float x, out float y);
                     r.leaks.Add(new LiquidLeak { element = i, port = p, hose = -1, liquidMask = m, x = x, y = y });
                 }
@@ -176,13 +190,31 @@ namespace WaterFlow
         /// <summary>Nhóm của phần tử e có rò không, tính cả rò ở đầu mắt ống (luật "mở van khi nhánh còn rò = toang").</summary>
         public static bool ComponentHasLeak(PuzzleBoard b, FlowResult r, int e)
         {
-            int c = r.component[e];
             foreach (var l in r.leaks)
             {
-                int owner = l.hose >= 0 ? b.Data.hoses[l.hose].anchorElement : l.element;
-                if (owner >= 0 && r.component[owner] == c) return true;
+                int at = l.hose >= 0 ? b.PortBase[b.Data.hoses[l.hose].anchorElement] + b.Data.hoses[l.hose].anchorPort : b.PortBase[l.element] + l.port;
+                for (int p = 0; p < b.PortCount(e); p++) if (r.component[b.PortBase[e] + p] == r.component[at]) return true;
             }
             return false;
+        }
+
+        static void Components(List<int>[] adj, int[] comp, List<List<int>> comps)
+        {
+            comps.Clear();
+            for (int i = 0; i < comp.Length; i++) comp[i] = -1;
+            var stack = new Stack<int>();
+            for (int i = 0; i < comp.Length; i++)
+            {
+                if (comp[i] >= 0) continue;
+                var list = new List<int>();
+                comp[i] = comps.Count; stack.Push(i);
+                while (stack.Count > 0)
+                {
+                    int x = stack.Pop(); list.Add(x);
+                    foreach (int y in adj[x]) if (comp[y] < 0) { comp[y] = comps.Count; stack.Push(y); }
+                }
+                comps.Add(list);
+            }
         }
 
         static void Oops(FlowResult r, OopsReason reason, int e)
@@ -191,31 +223,33 @@ namespace WaterFlow
             r.oops = true; r.oopsReason = reason; r.oopsElement = e;
         }
 
-        static int FirstMixElement(PuzzleBoard b, List<int> list)
+        static int FirstMixElement(PuzzleBoard b, int[] owner, List<int> list)
         {
-            foreach (int e in list) if (b.IsCustomer[e]) return e;
-            foreach (int e in list) if (b.IsJoint[e]) return e;
-            return list.Count > 0 ? list[0] : -1;
+            foreach (int x in list) if (b.IsCustomer[owner[x]]) return owner[x];
+            foreach (int x in list) if (b.IsJoint[owner[x]]) return owner[x];
+            return list.Count > 0 ? owner[list[0]] : -1;
         }
 
         public static int BitCount(int m) { int c = 0; while (m != 0) { c += m & 1; m >>= 1; } return c; }
 
-        static bool IsValidMix(PuzzleBoard b, BoardState s, List<int> list, int mask, List<int>[] adj)
+        static bool IsValidMix(PuzzleBoard b, BoardState s, FlowResult r, int[] owner, List<int> list, int mask, List<int>[] adj)
         {
             if (BitCount(mask) != 2) return false;
             int mix = -1;
-            foreach (int e in list)
+            foreach (int x in list)
             {
+                int e = owner[x];
                 if (!b.IsCustomer[e]) continue;
                 if (mix >= 0 || !b.IsMix[e] || b.RecipeMask[e] != mask) return false;
-                mix = e;
+                mix = x;
             }
             if (mix < 0) return false;
             int bitA = mask & -mask, bitB = mask & ~bitA;
             // thử từng khớp T làm điểm gặp
             foreach (int t in list)
             {
-                if (!b.IsT[t]) continue;
+                int te = owner[t];
+                if (b.Shape[te] == null || !b.Shape[te].mixPoint || System.Array.FindAll(r.lane[te], l => b.PortBase[te] + l == t).Length < 3) continue;
                 var part = new Dictionary<int, int>();
                 int pid = 0;
                 foreach (int start in adj[t])
@@ -231,11 +265,11 @@ namespace WaterFlow
                 }
                 if (!part.TryGetValue(mix, out int pm)) continue;
                 int pa = -1, pb = -1; bool bad = false;
-                foreach (int e in list)
+                foreach (int x in list)
                 {
-                    if (!b.SourceActive(e, s)) continue;
-                    if (e == t) { bad = true; break; }
-                    if (!part.TryGetValue(e, out int pe)) { bad = true; break; }
+                    int e = owner[x];
+                    if (!b.SourceActive(e, s) || x != b.PortBase[e]) continue;
+                    if (!part.TryGetValue(x, out int pe)) { bad = true; break; }
                     if (b.SourceBit[e] == bitA) { if (pa >= 0 && pa != pe) bad = true; pa = pe; }
                     else if (b.SourceBit[e] == bitB) { if (pb >= 0 && pb != pe) bad = true; pb = pe; }
                 }

@@ -16,35 +16,6 @@ namespace WaterFlow.EditorTools
         public T Pick<T>(IList<T> l) => l[Int(l.Count)];
     }
 
-    /// <summary>Tên khách (cột Khách của Stage_Data) → id khách + công thức.</summary>
-    public static class CustomerTable
-    {
-        public sealed class Entry { public string name, id; public string[] recipe; }
-
-        public static readonly Entry[] All =
-        {
-            E("Bể cá", "cust_fishtank", "water"), E("Chậu cây", "cust_plant", "water"), E("Bồn tắm", "cust_bathtub", "water"),
-            E("Bếp lẩu", "cust_hotpot", "gas"), E("Bánh sinh nhật", "cust_cake", "gas"), E("Bếp nướng", "cust_grill", "gas"),
-            E("Xe máy", "cust_motorbike", "xang"), E("Đèn dầu", "cust_oillamp", "xang"), E("Chảo chiên", "cust_fryer", "xang"),
-            E("Cún", "cust_dog", "soap"), E("Chồng bát", "cust_dishes", "soap"), E("Máy giặt", "cust_washer", "soap"),
-            E("Máy thổi bong bóng", "cust_bubblemachine", "water", "soap"), E("Ấm trà", "cust_teapot", "water", "gas"),
-            E("Pháo hoa", "cust_fireworks", "gas", "xang"),
-        };
-
-        static Entry E(string n, string id, params string[] r) => new Entry { name = n, id = id, recipe = r };
-
-        public static Entry Find(string name)
-        {
-            string k = Norm(name);
-            foreach (var e in All) if (Norm(e.name) == k) return e;
-            // "Bồn tắm của ông", "Chảo khoai chiên" ... ở cột Tình huống
-            foreach (var e in All) if (k.StartsWith(Norm(e.name), StringComparison.Ordinal)) return e;
-            return null;
-        }
-
-        static string Norm(string s) => (s ?? "").Trim().Normalize(System.Text.NormalizationForm.FormC).ToLowerInvariant();
-    }
-
     /// <summary>
     /// Sinh 1 câu đố từ 1 dòng Stage_Data:
     /// 1. Đọc số lượng → danh sách nguồn / khách / khớp / đầu bịt.
@@ -1078,8 +1049,9 @@ namespace WaterFlow.EditorTools
                         break;
                     case ElementKinds.TankCorner:
                     case ElementKinds.TankMid:
+                    case ElementKinds.Tank:
                         if (e.kind == ElementKinds.TankCorner) c.cornerTanks++; else c.midTanks++;
-                        if (e.liquid == ElementIds.Gas) c.srcGas++; else if (e.liquid == ElementIds.Xang) c.srcXang++; else if (e.liquid == ElementIds.Soap) c.srcSoap++;
+                        if (e.liquid == ElementIds.Water) c.srcWater++; else if (e.liquid == ElementIds.Gas) c.srcGas++; else if (e.liquid == ElementIds.Xang) c.srcXang++; else if (e.liquid == ElementIds.Soap) c.srcSoap++;
                         if (e.valve == ElementIds.ValveLocked) c.lockedValves++;
                         if (e.valve == ElementIds.ValveDecoy) c.decoyTanks++;
                         break;
@@ -1087,7 +1059,7 @@ namespace WaterFlow.EditorTools
                         if (!e.rotatable) c.jointFixed++;
                         else if (e.shape == "L") c.jointLRot++;
                         else if (e.shape == "I") c.jointIRot++;
-                        else c.jointTRot++;
+                        else if (e.shape == "T") c.jointTRot++;
                         break;
                     case ElementKinds.Cap: c.caps++; break;
                 }

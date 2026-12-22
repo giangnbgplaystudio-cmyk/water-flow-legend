@@ -13,6 +13,7 @@ Assets/
 ├─ 02_Gameplay/            gameplay riêng của game (namespace WaterFlow, WaterFlow.EditorTools)
 │  ├─ Deploy/
 │  │  ├─ Model/            luật chơi và dữ liệu, không vẽ: PuzzleEngine, PuzzleBoard, LiquidFlow, BoardGeometry, LevelData, LevelRules, GamePaths, …
+│  │  │  └─ Elements/      bảng phần tử: PipeShapes, TankShapes (kèm LiquidTable), CustomerTable. Cách thêm / xoá: Docs/ThemElement.md
 │  │  ├─ View/             BoardView, CorrugatedHose, ElementView, GameHud, LevelResult, VfxAudio, LeakFx, PipeWater, …
 │  │  ├─ Authoring/        LevelPiece, LevelHose: mảnh và vòi trong tab Scene của Level Editor (chỉ có trong Editor)
 │  │  ├─ Controller/       LevelController (vòng chơi), BoardInput (chạm / kéo), Autoplay (tự chơi để kiểm tra)
@@ -25,7 +26,7 @@ Assets/
 │     ├─ Audio/
 │     ├─ Data/             ElementLibrary, LiquidLibrary; Elements/element_<id>, Liquids/liquid_<id>
 │     ├─ Materials/        hose_green, hose_purple, Sprite2D
-│     ├─ Prefabs/          Customers, FX (Leak), Hoses, Joints, Sources, Valves (phần tử); Parts/ (mảnh ghép part_<id>)
+│     ├─ Prefabs/          Customers, FX, Hoses, Pipes (khớp + ống), Sources, Valves (phần tử; mảnh ghép part_<id> ở folder con Parts/; Sources và Pipes chia theo loại, part nằm cùng folder), Pipes/Basic + Pipes/Fill (ống và nước dùng chung), Decor (kĩ sư, sàn)
 │     ├─ Scenes/           GamePlay (tên khớp SceneName.GAME_PLAY, có trong Build Settings)
 │     ├─ Shaders/          Hose2D, Sprite2D
 │     ├─ Sprites/          Background, Character, Customer, Floor, FX, Hose, Liquid, Pipe (Basic, Mechanic), Source, UI; manifest.json; README.md (cách thay art)

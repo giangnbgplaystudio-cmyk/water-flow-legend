@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEditor;
 using UnityEngine;
 
@@ -6,8 +7,8 @@ namespace WaterFlow.EditorTools
 {
     /// <summary>
     /// Câu đố dưới dạng object trong tab Scene: dựng từ PuzzleData (<see cref="Build"/>) và đọc ngược lại
-    /// (<see cref="Collect"/>). 1 đơn vị scene = 1 ô, gốc (0,0) = góc dưới trái lưới. Con trực tiếp của root là các
-    /// LevelPiece rồi LevelHose, thứ tự trong Hierarchy = thứ tự trong file.
+    /// (<see cref="Collect"/>). 1 đơn vị scene = 1 ô, gốc (0,0) = góc dưới trái lưới. Dưới root có ba object cha
+    /// <see cref="ElementKinds.Groups"/>; mảnh và vòi nằm trong nhóm của nó. Thứ tự mảnh trong file theo data.id, thứ tự vòi theo Hierarchy.
     /// </summary>
     public static class SceneBoard
     {
@@ -20,8 +21,60 @@ namespace WaterFlow.EditorTools
         static ElementLibrary s_elements;
         static ElementLibrary Elements => s_elements ? s_elements : s_elements = AssetDatabase.LoadAssetAtPath<ElementLibrary>(GamePaths.Data + "/ElementLibrary.asset");
 
-        public static LevelPiece[] Pieces(Transform root) => root.GetComponentsInChildren<LevelPiece>(true);
+        static LiquidLibrary s_liquids;
+        static LiquidLibrary Liquids => s_liquids ? s_liquids : s_liquids = AssetDatabase.LoadAssetAtPath<LiquidLibrary>(GamePaths.Data + "/LiquidLibrary.asset");
+
+        /// <summary>Các mảnh theo thứ tự trong file (chia nhóm trong Hierarchy không làm đổi file).</summary>
+        public static LevelPiece[] Pieces(Transform root) => root.GetComponentsInChildren<LevelPiece>(true).OrderBy(o => o.data.id).ToArray();
         public static LevelHose[] Hoses(Transform root) => root.GetComponentsInChildren<LevelHose>(true);
+
+        /// <summary>Object cha của một nhóm, tạo nếu chưa có.</summary>
+        public static Transform Group(Transform root, string name)
+        {
+            var g = root.Find(name);
+            if (g) return g;
+            g = new GameObject(name) { hideFlags = root.gameObject.hideFlags }.transform;
+            g.SetParent(root, false);
+            return g;
+        }
+
+        public static void PutIn(Transform o, Transform group)
+        {
+            if (o.parent != group) o.SetParent(group, true);
+        }
+
+        /// <summary>Hình là instance còn nối với prefab trong game: mở / sửa prefab được ngay từ Hierarchy.</summary>
+        public static GameObject Spawn(GameObject prefab, Transform owner)
+        {
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, owner.gameObject.scene);
+            foreach (var t in go.GetComponentsInChildren<Transform>(true)) t.gameObject.hideFlags = owner.gameObject.hideFlags;
+            // object ẩn giữ liên kết prefab cũng phải có cờ, không thì thêm / xoá mảnh làm scene báo chưa lưu
+            PrefabUtility.GetPrefabInstanceHandle(go).hideFlags = owner.gameObject.hideFlags;
+            return go;
+        }
+
+        /// <summary>Ghi các chỉnh sửa bằng code thành override, không thì Unity trả instance về như prefab khi nạp lại script.</summary>
+        public static void Record(GameObject go)
+        {
+            foreach (var t in go.GetComponentsInChildren<Transform>(true))
+            {
+                PrefabUtility.RecordPrefabInstancePropertyModifications(t.gameObject);
+                foreach (var c in t.GetComponents<Component>()) if (c) PrefabUtility.RecordPrefabInstancePropertyModifications(c);
+            }
+        }
+
+        /// <summary>Bỏ hình của mọi mảnh và vòi; lần Refresh / DrawHose sau dựng lại từ prefab mới nhất.</summary>
+        public static void DropArt(Transform root)
+        {
+            foreach (var o in Pieces(root)) Clear(o.transform);
+            foreach (var h in Hoses(root)) Clear(h.transform);
+            foreach (var d in root.GetComponentsInChildren<LevelDecor>(true)) Clear(d.transform);
+        }
+
+        public static void Clear(Transform t)
+        {
+            for (int i = t.childCount - 1; i >= 0; i--) Object.DestroyImmediate(t.GetChild(i).gameObject);
+        }
 
         static T Clone<T>(T o) => JsonUtility.FromJson<T>(JsonUtility.ToJson(o));
 
@@ -29,9 +82,11 @@ namespace WaterFlow.EditorTools
 
         public static void Build(Transform root, PuzzleData p)
         {
-            for (int i = root.childCount - 1; i >= 0; i--) Object.DestroyImmediate(root.GetChild(i).gameObject);
+            Clear(root);
+            foreach (var g in ElementKinds.Groups) Group(root, g);
             var pieces = new List<LevelPiece>();
             foreach (var e in p.elements) pieces.Add(NewPiece(root, Clone(e)));
+            Loosen(pieces, p);
             foreach (var h in p.hoses)
             {
                 var hose = NewHose(root);
@@ -43,7 +98,59 @@ namespace WaterFlow.EditorTools
                 if (!hose.plug.Attached && hose.anchor.Attached)
                     hose.plug.free = hose.anchor.Pos + hose.anchor.piece.PortDir(hose.anchor.port) * BoardGeometry.EyeRestLen;
             }
+            SceneDecor.Build(root, p);
             Refresh(root, p.gridSize, false);
+        }
+
+        /// <summary>
+        /// Khách kiểu cũ (khung trên, giữa tầng) thành khách kéo tự do, đứng đúng chỗ và đúng cỡ như trong game, miệng ống không đổi
+        /// chỗ. Dữ liệu gốc giữ ở LevelPiece.old để câu chưa dời khách thì lưu lại y nguyên (<see cref="Saved"/>).
+        /// </summary>
+        static void Loosen(List<LevelPiece> pieces, PuzzleData p)
+        {
+            int top = p.elements.FindAll(ElementKinds.InFrame).Count;
+            var px = Handles.GetMainGameViewSize();
+            float aspect = px.y > 0f ? px.x / px.y : 9f / 16f;
+            float R(float v) => (float)System.Math.Round(v, 3);
+            foreach (var o in pieces)
+            {
+                var d = o.data;
+                if (!ElementKinds.IsCustomer(d.kind) || ElementKinds.IsFree(d)) continue;
+                o.old = Clone(d);
+                o.oldCount = ElementKinds.InFrame(d) ? top : 0;
+                var pic = WithLook(look => look.FixedPicture(d, p.gridSize, aspect, top));
+                float x = R(d.x + pic.x), y = R(d.y + pic.y);
+                var port = d.ports[0];
+                d.ports = new List<PortData> { new PortData { dir = port.dir, dx = R(d.x + port.dx - x), dy = R(d.y + port.dy - y) } };
+                d.kind = ElementKinds.Customer; d.width = R(pic.z); d.x = x; d.y = y;
+                d.slot = d.col = d.row = -1;
+                if (!string.IsNullOrEmpty(d.customerId)) d.prefabId = d.customerId;
+                d.badgePrefabId = d.recipe.Count >= 2 ? ElementIds.MixBadge : "";
+                o.oldAt = new Vector3(x, y, d.width);
+                o.transform.localPosition = new Vector3(x, y, 0f);
+            }
+        }
+
+        /// <summary>Khách mở từ level cũ mà chưa dời, chưa đổi cỡ, chưa đổi phía miệng ống.</summary>
+        static bool Untouched(LevelPiece o)
+        {
+            var d = o.data;
+            return ElementKinds.IsCustomer(o.old.kind) && ElementKinds.IsFree(d) && d.ports[0].dir == o.old.ports[0].dir
+                   && Mathf.Abs(d.x + d.ports[0].dx - o.old.x - o.old.ports[0].dx) < 0.0025f && Mathf.Abs(d.y + d.ports[0].dy - o.old.y - o.old.ports[0].dy) < 0.0025f
+                   && Mathf.Abs(d.x - o.oldAt.x) < 0.0015f && Mathf.Abs(d.y - o.oldAt.y) < 0.0015f && Mathf.Abs(d.width - o.oldAt.z) < 0.0015f;
+        }
+
+        /// <summary>Dữ liệu để ghi ra file. Khung trên của level cũ chỉ giữ khi mọi khách trong khung còn nguyên chỗ: khung chia đều theo số khách.</summary>
+        static ElementData Saved(LevelPiece o, LevelPiece[] all)
+        {
+            var d = Clone(o.data);
+            if (!Untouched(o)) return d;
+            if (o.oldCount > 0 && System.Array.FindAll(all, x => x.oldCount > 0 && Untouched(x)).Length != o.oldCount) return d;
+            var was = Clone(o.old);
+            was.customerId = d.customerId; was.recipe = d.recipe;
+            was.prefabId = was.kind == ElementKinds.CustomerMid ? ElementIds.CustomerMid : d.prefabId;
+            was.badgePrefabId = was.kind == ElementKinds.CustomerMid ? "" : d.badgePrefabId;
+            return was;
         }
 
         static LevelHose.End At(List<LevelPiece> l, int e, int port) =>
@@ -51,8 +158,9 @@ namespace WaterFlow.EditorTools
 
         public static LevelPiece NewPiece(Transform root, ElementData d)
         {
-            var go = new GameObject(LevelEdit.NameOf(d));
-            go.transform.SetParent(root, false);
+            d.id = NextId(Pieces(root));   // mảnh mới đứng cuối file
+            var go = new GameObject(LevelEdit.ObjectName(d)) { hideFlags = root.gameObject.hideFlags };   // có cờ trước khi gắn prefab, không thì scene bị báo chưa lưu
+            go.transform.SetParent(Group(root, ElementKinds.GroupOf(d.kind)), false);
             go.transform.localPosition = new Vector3(d.x, d.y, 0f);
             go.transform.localRotation = Quaternion.Euler(0f, 0f, -90f * Dir.Mod4(d.rot));
             var piece = go.AddComponent<LevelPiece>();
@@ -60,10 +168,12 @@ namespace WaterFlow.EditorTools
             return piece;
         }
 
+        static int NextId(LevelPiece[] sorted) => sorted.Length == 0 ? 0 : sorted[sorted.Length - 1].data.id + 1;
+
         public static LevelHose NewHose(Transform root)
         {
-            var go = new GameObject("Vòi");
-            go.transform.SetParent(root, false);
+            var go = new GameObject("hose") { hideFlags = root.gameObject.hideFlags };
+            go.transform.SetParent(Group(root, ElementKinds.PipeGroup), false);
             var h = go.AddComponent<LevelHose>();
             h.anchor.port = h.plug.port = h.solved.port = -1;
             return h;
@@ -75,8 +185,13 @@ namespace WaterFlow.EditorTools
             var pieces = Pieces(root);
             bool Free(Vector2 c) { foreach (var o in pieces) if (Vector2.Distance(o.Pos, c) < 0.8f) return false; return true; }
             float x, y;
-            if (d.kind == ElementKinds.Customer) { BoardGeometry.CustomerCenter(n, 0, 1, out x, out y); return new Vector2(n + 1f, y); }
-            if (!LevelEdit.IsGrid(d.kind))
+            if (d.kind == ElementKinds.Customer)
+                foreach (float at in new[] { 0f, -1.5f, 1.5f })
+                {
+                    var c = new Vector2(n * 0.5f + at, n + LevelEdit.TopRow);
+                    if (System.Array.TrueForAll(pieces, o => Vector2.Distance(o.Pos, c) >= 1.4f)) return c;
+                }
+            else if (!LevelEdit.IsGrid(d.kind))
             {
                 bool tub = d.kind == ElementKinds.Tub;
                 if (tub) BoardGeometry.TubCenter(out x, out y); else BoardGeometry.CornerCenter(n, out x, out y);
@@ -103,7 +218,7 @@ namespace WaterFlow.EditorTools
             if (to.Is(o.data)) return;
             string undo = "Đổi thành " + to.label;
             var was = o.data.ports;
-            var hoses = System.Array.FindAll(Hoses(o.transform.parent), h => h.anchor.piece == o || h.plug.piece == o || h.solved.piece == o);
+            var hoses = System.Array.FindAll(Hoses(o.transform.root), h => h.anchor.piece == o || h.plug.piece == o || h.solved.piece == o);
             Undo.RecordObject(o, undo);
             if (hoses.Length > 0) Undo.RecordObjects(hoses, undo);
             var at = new List<Vector2>();
@@ -119,9 +234,19 @@ namespace WaterFlow.EditorTools
             foreach (var h in hoses)
             {
                 Keep(ref h.anchor); Keep(ref h.plug); Keep(ref h.solved);
-                EditorUtility.SetDirty(h);
             }
-            EditorUtility.SetDirty(o);
+        }
+
+        /// <summary>Xoá mảnh rồi Ctrl+Z: Unity dựng lại mảnh nhưng vòi vẫn trỏ vào bản đã chết, tìm lại theo id để vòi nối như cũ.</summary>
+        public static void Relink(Transform root)
+        {
+            void Fix(ref LevelHose.End e)
+            {
+                if (e.piece || ReferenceEquals(e.piece, null)) return;
+                var back = EditorUtility.InstanceIDToObject(e.piece.GetInstanceID()) as LevelPiece;
+                if (back) e.piece = back;
+            }
+            foreach (var h in Hoses(root)) { Fix(ref h.anchor); Fix(ref h.plug); Fix(ref h.solved); }
         }
 
         // ------------------------------------------------------------------ giữ scene khớp dữ liệu
@@ -133,9 +258,15 @@ namespace WaterFlow.EditorTools
         public static void Refresh(Transform root, int n, bool magnet)
         {
             var pieces = Pieces(root);
-            var top = new List<LevelPiece>();
-            foreach (var o in pieces) if (o.data.kind == ElementKinds.Customer) top.Add(o);
-            top.Sort((a, b) => a.Pos.x.CompareTo(b.Pos.x));
+            // mảnh bị kéo ra khỏi nhóm thì về lại nhóm; làm trước Dress vì Dress xoá con lạ của mảnh
+            foreach (var o in pieces) PutIn(o.transform, Group(root, ElementKinds.GroupOf(o.data.kind)));
+            foreach (var h in Hoses(root)) PutIn(h.transform, Group(root, ElementKinds.PipeGroup));
+            // mảnh vừa nhân bản trùng id với mảnh gốc: xếp xuống cuối
+            var twins = new List<LevelPiece>();
+            int next = NextId(pieces);
+            for (int i = 1; i < pieces.Length; i++) if (pieces[i].data.id == pieces[i - 1].data.id) twins.Add(pieces[i]);
+            foreach (var o in twins) o.data.id = next++;
+            if (twins.Count > 0) pieces = Pieces(root);
             var used = new HashSet<LevelPiece>();
             foreach (var h in Hoses(root)) { if (h.anchor.piece) used.Add(h.anchor.piece); if (h.plug.piece) used.Add(h.plug.piece); }
 
@@ -144,12 +275,7 @@ namespace WaterFlow.EditorTools
                 var d = o.data;
                 Vector2 pos = o.Pos;
                 int rot = LevelEdit.CanTurn(d) ? o.Rot : 0;
-                if (d.kind == ElementKinds.Customer)
-                {
-                    d.slot = top.IndexOf(o);
-                    BoardGeometry.CustomerCenter(n, d.slot, top.Count, out pos.x, out pos.y);
-                }
-                else if (magnet && LevelEdit.IsGrid(d.kind))
+                if (magnet && LevelEdit.IsGrid(d.kind))
                 {
                     var c = new Vector2(Mathf.Floor(pos.x) + 0.5f, Mathf.Floor(pos.y) + 0.5f);
                     if (Vector2.Distance(c, pos) < Magnet) pos = c;
@@ -168,76 +294,82 @@ namespace WaterFlow.EditorTools
                     // khớp xoay đã nối vòi: đang xáo góc lúc vào tầng, góc lời giải giữ nguyên
                     if (!d.rotatable || !used.Contains(o)) d.solvedRot = rot;
                 }
-                Dress(o, n, top.Count);
+                Dress(o);
             }
+            WithLook(look => { SceneDecor.Refresh(root, n, look); return 0; });
         }
 
-        /// <summary>Hình của mảnh = một bản của prefab trong game, là con duy nhất của LevelPiece; tên con cho biết đang vẽ gì.</summary>
-        static void Dress(LevelPiece o, int n, int topCount)
+        /// <summary>Số đo bố cục của game: lấy ở BoardView trong scene, không có thì dùng số mặc định.</summary>
+        public static T WithLook<T>(System.Func<BoardView, T> use)
+        {
+            var view = Object.FindFirstObjectByType<BoardView>(FindObjectsInactive.Include);
+            if (view) return use(view);
+            // còn lại từ trước lần nạp script gần nhất thì dùng tiếp
+            if (!s_look) foreach (var v in Resources.FindObjectsOfTypeAll<BoardView>()) if (v.name == "LevelEditorLook") s_look = v;
+            if (!s_look)
+            {
+                s_look = new GameObject("LevelEditorLook") { hideFlags = HideFlags.HideAndDontSave }.AddComponent<BoardView>();
+                s_look.gameObject.SetActive(false);
+            }
+            return use(s_look);
+        }
+
+        static BoardView s_look;
+
+        /// <summary>Hình của mảnh = một instance của prefab trong game, là con duy nhất của LevelPiece; tên con cho biết đang vẽ gì.</summary>
+        static void Dress(LevelPiece o)
         {
             var d = o.data;
             string id = BoardView.PrefabIdOf(d, Elements);
-            string key = id + " " + d.liquid + (d.kind == ElementKinds.Customer ? " 1/" + topCount : "");
-            if (o.transform.childCount == 1 && o.transform.GetChild(0).name == key) return;
-            for (int i = o.transform.childCount - 1; i >= 0; i--) Object.DestroyImmediate(o.transform.GetChild(i).gameObject);
-            o.name = LevelEdit.NameOf(d);
-
+            string key = id + (string.IsNullOrEmpty(d.liquid) ? "" : " " + d.liquid) + (d.kind == ElementKinds.Joint && d.valveOpen ? " open" : "") + (ElementKinds.IsCustomer(d.kind) ? " " + d.width + " mouth " + d.ports[0].dir + " " + d.ports[0].dx + " " + d.ports[0].dy + " " + string.Join("+", d.recipe) : "");
             var def = Elements ? Elements.Find(id) : null;
-            if (def == null || !def.prefab2D)
+            bool art = def != null && def.prefab2D;
+            float size = art ? BoardView.SizeOf(def.prefab2D) : 1f;
+            float look = size;   // vừa đổi scale prefab (khách: cả scale của Picture) thì dựng lại
+            if (art && ElementKinds.IsCustomer(d.kind)) { var pic = BoardView.PictureOf(def.prefab2D); if (pic) look *= pic.localScale.x; }
+            bool same = Mathf.Approximately(o.size, look);
+            o.size = look;
+            var old = o.transform.childCount == 1 ? o.transform.GetChild(0).gameObject : null;
+            if (same && old && old.name == key && (!art || PrefabUtility.IsAnyPrefabInstanceRoot(old))) return;
+            Clear(o.transform);
+            o.name = LevelEdit.ObjectName(d);
+
+            if (!art)
             {
                 Debug.LogError("[Level Editor] Không có prefab cho " + id);
                 new GameObject(key).transform.SetParent(o.transform, false);
                 return;
             }
             // đo miệng ống khi prefab đứng ở gốc toạ độ, sau đó mới gắn vào mảnh
-            var go = Object.Instantiate(def.prefab2D);
+            var go = Spawn(def.prefab2D, o.transform);
             go.name = key;
             go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
             go.transform.localScale = Vector3.one * ArtScale;
             var view = go.GetComponent<ElementView>();
-            if (view) { view.ApplyAll(); BoardView.ShowTankLiquid(view, d, Elements); }
+            if (view) { view.ApplyAll(); BoardView.ShowTankLiquid(view, d, Elements); BoardView.ShowPipeState(view, d, d.valveOpen); }
             var mouth = new Transform[d.ports.Count];
             Vector3 shift = BoardView.MatchMouths(go, d, 1f, mouth);
-            if (ElementKinds.IsCustomer(d.kind)) FitCustomer(go, d, mouth[0], n, topCount);
-            else go.transform.position = shift;
+            if (ElementKinds.IsCustomer(d.kind)) {
+                BoardView.ShowNeed(go, d, Liquids.Find);
+                FitCustomer(go, d, mouth[0], size);
+            }
+            else
+            {
+                go.transform.position = shift * size;
+                go.transform.localScale *= size;
+            }
             go.transform.SetParent(o.transform, false);
+            Record(go);
         }
 
-        /// <summary>Hình khách vừa khung của nó, ống vào nối từ miệng tới mép hình.</summary>
-        static void FitCustomer(GameObject go, ElementData d, Transform mouth, int n, int topCount)
+        /// <summary>Đặt khách như trong game: chỉ object Picture đổi scale, ống vào nối từ mép tranh tới miệng.</summary>
+        static void FitCustomer(GameObject go, ElementData d, Transform mouth, float size)
         {
             var port = new Vector2(d.ports[0].dx, d.ports[0].dy);
             var dir = new Vector2(Dir.Dx(d.ports[0].dir), Dir.Dy(d.ports[0].dir));
-            float w = (float)n / Mathf.Max(1, topCount) - 0.1f, half = BoardGeometry.RoomHeight / 2f - 0.05f;
-            var box = d.kind == ElementKinds.Customer ? Rect.MinMaxRect(-w / 2f, -half, w / 2f, half) : Rect.MinMaxRect(-0.6f, -0.42f, 0.48f, port.y - 0.08f);
-            if (!BoardView.TryBounds(go, out var b, BoardView.IsPipePart) || b.size.x < 1e-4f || b.size.y < 1e-4f) return;
-            float s = Mathf.Min(box.width / b.size.x, box.height / b.size.y);
-            go.transform.localScale *= s;
-            BoardView.TryBounds(go, out b, BoardView.IsPipePart);
-            Vector2 shift = box.center - (Vector2)b.center;
-            if (d.kind == ElementKinds.CustomerMid) shift.y = box.yMax - b.max.y;
-            go.transform.position += (Vector3)shift;
-            BoardView.TryBounds(go, out b, BoardView.IsPipePart);
-
-            var look = Quaternion.Euler(0f, 0f, Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg);
-            if (mouth)
-            {
-                mouth.SetPositionAndRotation(port, look);
-                mouth.localScale /= s;
-            }
-            bool first = true;
-            foreach (var r in go.GetComponentsInChildren<SpriteRenderer>(true))
-            {
-                if (!r.name.StartsWith("PipeStraight")) continue;
-                float edge = dir.y < 0f ? b.min.y : b.max.y, len = Mathf.Abs(port.y - edge);
-                if (!first || len < 1e-3f) { r.gameObject.SetActive(false); continue; }
-                first = false;
-                r.transform.localScale /= s;
-                r.transform.SetPositionAndRotation(new Vector3(port.x, edge, 0f), look);
-                if (r.drawMode != SpriteDrawMode.Simple) r.size = new Vector2(len / ArtScale, r.size.y);
-                float pivot = r.sprite ? r.sprite.pivot.x / r.sprite.rect.width : 0.5f;
-                r.transform.position += (Vector3)(dir * (len * pivot));
-            }
+            float w = d.width, h = w * BoardGeometry.CustomerAspect;
+            if (!BoardView.FitPicture(go, new Rect(-w * 0.5f, -h * 0.5f, w, h), size, false, out var b)) return;
+            BoardView.LayPipe(go, mouth, port, dir, BoardView.PipeStart(b, port, dir, 1f));
         }
 
         // ------------------------------------------------------------------ vòi: hình
@@ -249,11 +381,62 @@ namespace WaterFlow.EditorTools
         public static void DrawHose(LevelHose h, LevelHose.End a, LevelHose.End b)
         {
             Vector2 p0 = a.Pos, p3 = b.Pos;
-            CorrugatedHose.PredictRope(p0, p3, Out(a, p3 - p0), -Out(b, p0 - p3), PipeW, s_rope, true);   // đúng dáng trong game
+            var rope = RopePrefab(h.preplugged);
+            float pipe = PipeW * BoardView.HoseSizeOf(Elements, h.preplugged, rope);
+            Vector2 outA = Out(a, p3 - p0), outB = Out(b, p0 - p3);
+            p3 = DressHose(h, a, outA, b, outB);
+            CorrugatedHose.PredictRope(p0, p3, outA, -outB, pipe, s_rope, true);   // đúng dáng trong game
             // chưa cắm sẵn = vòi còn rời lúc vào tầng, đầu kia chỉ là đích: vẽ mờ
             var col = h.preplugged ? Purple : Green;
             col.a = h.preplugged ? 1f : 0.7f;
-            Line(h.gameObject, 31, PipeW * 0.75f, col, s_rope);
+            Line(h.gameObject, 31, pipe * 0.75f, col, s_rope);
+        }
+
+        /// <summary>Như BoardView: hình vòi vẽ to 2.76 lần so với ống.</summary>
+        const float HoseScale = ArtScale / 2.76f;
+
+        static GameObject RopePrefab(bool preplugged) =>
+            AssetDatabase.LoadAssetAtPath<GameObject>(GamePaths.Prefabs + "/Hoses/" + (preplugged ? "hose_rope_purple" : "hose_rope_green") + ".prefab");
+
+        /// <summary>Hai đầu nối lấy từ prefab vòi trong game (thân vòi trong prefab chỉ dựng khi chạy, ở đây vẽ bằng nét). Trả về tâm đầu cắm, nơi thân vòi kết thúc.</summary>
+        static Vector2 DressHose(LevelHose h, LevelHose.End a, Vector2 outA, LevelHose.End b, Vector2 outB)
+        {
+            var prefab = RopePrefab(h.preplugged);
+            if (!prefab) return b.Pos;
+            var t = h.transform.childCount == 1 ? h.transform.GetChild(0) : null;
+            if (!t || t.name != prefab.name)
+            {
+                Clear(h.transform);
+                t = Spawn(prefab, h.transform).transform;
+                t.name = prefab.name;
+                t.SetParent(h.transform, false);
+                foreach (var r in t.GetComponentsInChildren<SpriteRenderer>(true)) r.sortingOrder = 33;
+                Record(t.gameObject);
+            }
+            var rope = t.GetComponent<CorrugatedHose>();
+            if (!rope || !rope.startConnectorMesh || !rope.movableConnectorMesh) return b.Pos;
+            var scale = Vector3.one * (HoseScale * BoardView.HoseSizeOf(Elements, h.preplugged, prefab));
+            if (t.localScale != scale) t.localScale = scale;
+            Turn(t, -outA);   // đầu gốc trong prefab quay về -X
+            Move(t, rope.startConnectorMesh, a.Pos);
+            Turn(rope.lastPoint, -outB);
+            // cắm rồi thì đầu vòi đứng trước miệng ống, hai mặt chạm nhau
+            float gap = b.Attached ? BoardView.HalfLength(rope.startConnectorMesh) + BoardView.HalfLength(rope.movableConnectorMesh) : 0f;
+            var plug = b.Pos + outB * gap;
+            Move(rope.lastPoint, rope.movableConnectorMesh, plug);
+            return plug;
+        }
+
+        static void Turn(Transform t, Vector2 right)
+        {
+            var q = Quaternion.Euler(0f, 0f, Mathf.Atan2(right.y, right.x) * Mathf.Rad2Deg);
+            if (Quaternion.Angle(t.rotation, q) > 0.01f) t.rotation = q;
+        }
+
+        static void Move(Transform t, Renderer part, Vector2 to)
+        {
+            var by = to - (Vector2)BoardView.SpriteCenter(part);
+            if (by.sqrMagnitude > 1e-8f) t.position += (Vector3)by;
         }
 
         static Vector2 Out(LevelHose.End e, Vector2 toOther) =>
@@ -290,10 +473,12 @@ namespace WaterFlow.EditorTools
         {
             var p = Clone(basis);
             p.elements.Clear(); p.hoses.Clear();
+            p.plumber = SceneDecor.Read(root, false); p.ground = SceneDecor.Read(root, true);
             var ids = new Dictionary<LevelPiece, int>();
-            foreach (var o in Pieces(root))
+            var pieces = Pieces(root);
+            foreach (var o in pieces)
             {
-                var d = Clone(o.data);
+                var d = Saved(o, pieces);
                 d.id = ids[o] = p.elements.Count;
                 p.elements.Add(d);
             }
@@ -326,7 +511,8 @@ namespace WaterFlow.EditorTools
         public static void Adopt(Transform root, PuzzleData p)
         {
             var pieces = new List<LevelPiece>(Pieces(root));
-            for (int i = 0; i < pieces.Count && i < p.elements.Count; i++) pieces[i].data = Clone(p.elements[i]);
+            for (int i = 0; i < pieces.Count && i < p.elements.Count; i++) { pieces[i].data = Clone(p.elements[i]); pieces[i].old = new ElementData(); }
+            Loosen(pieces, p);
             foreach (var h in Hoses(root))
             {
                 var d = p.hoses.Find(x => At(pieces, x.anchorElement, x.anchorPort).Same(h.anchor))

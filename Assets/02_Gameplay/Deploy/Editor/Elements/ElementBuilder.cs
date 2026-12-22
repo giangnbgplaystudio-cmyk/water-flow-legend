@@ -11,7 +11,7 @@ namespace WaterFlow.EditorTools
 {
     /// <summary>
     /// Dựng dữ liệu + prefab 2D cho các phần tử theo kiểu LẮP GHÉP:
-    /// 1) part prefab dùng chung (Prefabs/Parts/&lt;Group&gt;/part_&lt;id&gt;.prefab, sprite trỏ trong Sprites/manifest.json, xem README.md ở đó);
+    /// 1) part prefab dùng chung (Prefabs/&lt;Group&gt;/part_&lt;id&gt;.prefab, sprite trỏ trong Sprites/manifest.json, xem README.md ở đó);
     /// 2) element prefab = các instance part LỒNG (nested prefab, không unpack), đặt theo bảng bố cục ElementCatalog.
     /// Thay PNG của part, hoặc sửa part prefab, thì mọi element dùng part đó đổi theo.
     /// Chạy lại bao nhiêu lần cũng được: sửa tại chỗ, giữ GUID của part, element, definition (kể cả prefab 1-sprite cũ).
@@ -21,7 +21,6 @@ namespace WaterFlow.EditorTools
         public const string SpriteRoot = GamePaths.Sprites;
         public const string ManifestPath = SpriteRoot + "/manifest.json";
         public const string PrefabRoot = GamePaths.Prefabs;
-        public const string PartPrefabRoot = PrefabRoot + "/Parts";
         public const string DataRoot = GamePaths.Data;
         public const string LiquidDataDir = DataRoot + "/Liquids";
         public const string ElementDataDir = DataRoot + "/Elements";
@@ -112,7 +111,7 @@ namespace WaterFlow.EditorTools
                         spec.sprites.TryGetValue(st, out var sp);
                         AddPart(ctx, new PartSpec
                         {
-                            id = pid, group = "Single", sprite = sp ?? ConventionSpritePath(spec, st), ppu = Ppu(spec),
+                            id = pid, group = spec.id.StartsWith("customer") ? "Customers/Parts" : "Misc", sprite = sp ?? ConventionSpritePath(spec, st), ppu = Ppu(spec),
                             size = new Vector2(ElementCatalog.CardWorldSize, ElementCatalog.CardWorldSize),
                             shape = PlaceholderShape.Rect, placeholderColor = new Color(0.75f, 0.75f, 0.8f),
                             liquidTint = spec.perLiquid && !HasLiquidArt(spec, st), isSingleFallback = true,
@@ -122,6 +121,9 @@ namespace WaterFlow.EditorTools
                 }
                 ctx.layouts[spec.id] = b.Build();
             }
+
+            foreach (var l in ctx.layouts.Values) NameObjects(l.items);
+            foreach (var p in ctx.partList) if (p.IsComposite) NameObjects(p.children);
 
             // Part được bố cục gọi tới mà chưa khai báo: tạo part placeholder để builder không bao giờ lỗi.
             var referenced = new List<PartPlacement>();
@@ -138,6 +140,18 @@ namespace WaterFlow.EditorTools
                     });
                 }
             return ctx;
+        }
+
+        private static void NameObjects(List<PartPlacement> items)
+        {
+            var used = new Dictionary<string, int>();
+            foreach (var p in items)
+            {
+                var name = PartPrefabName(p.part);
+                used.TryGetValue(p.group + "/" + name, out int n);
+                used[p.group + "/" + name] = n + 1;
+                p.objectName = n == 0 ? name : name + " (" + n + ")";
+            }
         }
 
         private static void AddPart(Ctx ctx, PartSpec p)
@@ -326,7 +340,8 @@ namespace WaterFlow.EditorTools
         }
 
         // ---------- parts ----------
-        internal static string PartPrefabPath(PartSpec p) => PartPrefabRoot + "/" + p.group + "/part_" + Snake(p.id) + ".prefab";
+        internal static string PartPrefabName(string partId) => "part_" + Snake(partId);
+        internal static string PartPrefabPath(PartSpec p) => PrefabRoot + "/" + p.group + "/" + PartPrefabName(p.id) + ".prefab";
 
         private static void BuildLeafPart(Ctx ctx, PartSpec spec, ref int created, ref int updated, ref int placeholders)
         {
@@ -394,8 +409,10 @@ namespace WaterFlow.EditorTools
             {
                 var view = GetOrAdd<ElementView>(root);
                 bool fallback = layout.items.TrueForAll(it => ctx.parts.TryGetValue(it.part, out var ps) && ps.isSingleFallback);
-                root.transform.localScale = Vector3.one * (fallback ? 1f : ElementScale);
                 var rr = root.transform.Find(RotationRootName);
+                // the root scale is the size set by hand: only a new prefab, or one getting its first real art, gets the default
+                if (rr == null || (!fallback && root.transform.localScale == Vector3.one))
+                    root.transform.localScale = Vector3.one * (fallback ? 1f : ElementScale);
                 if (rr == null)
                 {
                     rr = new GameObject(RotationRootName).transform;
@@ -406,17 +423,25 @@ namespace WaterFlow.EditorTools
 
                 var groups = new List<string> { BaseGroup };
                 groups.AddRange(layout.states);
+                if (layout.picture) groups.Add(ElementPart.Pipe);
                 var entries = new List<ElementView.StateEntry>();
                 var tinted = new List<SpriteRenderer>();
                 var keep = new HashSet<Transform>();
                 for (int gi = 0; gi < groups.Count; gi++)
                 {
                     var gname = groups[gi];
-                    var g = rr.Find(gname);
+                    var parent = HolderOf(rr, layout, gname);
+                    if (parent == null)
+                    {
+                        parent = new GameObject(ElementPart.Picture).transform;
+                        parent.SetParent(rr, false);
+                    }
+                    keep.Add(parent);
+                    var g = parent.Find(gname);
                     if (g == null)
                     {
                         g = new GameObject(gname).transform;
-                        g.SetParent(rr, false);
+                        g.SetParent(parent, false);
                     }
                     g.SetSiblingIndex(gi);
                     g.localPosition = Vector3.zero;
@@ -429,11 +454,12 @@ namespace WaterFlow.EditorTools
 
                     var items = resolved.FindAll(r => (string.IsNullOrEmpty(r.p.group) ? BaseGroup : r.p.group) == gname);
                     SyncChildren(ctx, g, items, tinted);
-                    if (gname == BaseGroup) g.gameObject.SetActive(true);
+                    if (gname == BaseGroup || !layout.states.Contains(gname)) g.gameObject.SetActive(true);
                     else entries.Add(new ElementView.StateEntry { state = gname, root = g.gameObject });
                 }
-                for (int i = rr.childCount - 1; i >= 0; i--)
-                    if (!keep.Contains(rr.GetChild(i))) Object.DestroyImmediate(rr.GetChild(i).gameObject);
+                foreach (var holder in new[] { rr, layout.picture ? HolderOf(rr, layout, BaseGroup) : rr })
+                    for (int i = holder.childCount - 1; i >= 0; i--)
+                        if (!keep.Contains(holder.GetChild(i))) Object.DestroyImmediate(holder.GetChild(i).gameObject);
 
                 view.elementId = spec.id;
                 view.states = entries;
@@ -451,6 +477,10 @@ namespace WaterFlow.EditorTools
             if (prefab == null) ctx.log.AppendLine("  ! failed to save element prefab " + path);
             return prefab;
         }
+
+        /// <summary>Object chứa nhóm part: RotationRoot; khách thì Base và các state nằm trong Picture. null = chưa có Picture.</summary>
+        private static Transform HolderOf(Transform rr, ElementLayout layout, string group) =>
+            layout.picture && group != ElementPart.Pipe ? rr.Find(ElementPart.Picture) : rr;
 
         /// <summary>Tính vị trí cuối: theo anchor (Rel) và dời ống theo pivot của sprite (pos của Arm là điểm đầu ống).</summary>
         private static List<Resolved> Resolve(Ctx ctx, List<PartPlacement> items)
@@ -496,7 +526,7 @@ namespace WaterFlow.EditorTools
                     ctx.log.AppendLine("  ! part prefab missing: " + r.p.part);
                     continue;
                 }
-                var t = parent.Find(r.p.name);
+                var t = parent.Find(r.p.objectName);
                 if (t != null && !IsLinkedTo(t.gameObject, prefab))
                 {
                     Object.DestroyImmediate(t.gameObject);
@@ -505,7 +535,7 @@ namespace WaterFlow.EditorTools
                 if (t == null)
                 {
                     var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
-                    go.name = r.p.name;
+                    go.name = r.p.objectName;
                     t = go.transform;
                 }
                 t.SetSiblingIndex(idx++);
@@ -773,9 +803,11 @@ namespace WaterFlow.EditorTools
                     }
                     foreach (var p in ctx.layouts[spec.id].items)
                     {
-                        var g = rr.Find(string.IsNullOrEmpty(p.group) ? BaseGroup : p.group);
-                        var t = g != null ? g.Find(p.name) : null;
-                        string where = spec.id + "/" + (g != null ? g.name : p.group) + "/" + p.name;
+                        string group = string.IsNullOrEmpty(p.group) ? BaseGroup : p.group;
+                        var holder = HolderOf(rr, ctx.layouts[spec.id], group);
+                        var g = holder != null ? holder.Find(group) : null;
+                        var t = g != null ? g.Find(p.objectName) : null;
+                        string where = spec.id + "/" + (g != null ? g.name : p.group) + "/" + p.objectName;
                         if (t == null) { badLinks.Add(where + ": missing (run Build)"); continue; }
                         var go = t.gameObject;
                         if (!PrefabUtility.IsPartOfPrefabInstance(go)) { badLinks.Add(where + ": UNPACKED (not a nested prefab link)"); continue; }
@@ -947,7 +979,7 @@ namespace WaterFlow.EditorTools
         internal static string ConventionSpritePath(ElementSpec spec, string state) =>
             SpriteRoot + "/" + ElementCatalog.PartSpriteRoot + "/" + spec.id + "__" + state + ".png";
 
-        internal static string PrefabPath(ElementSpec spec) => PrefabRoot + "/" + spec.category + "/" + Snake(spec.id) + ".prefab";
+        internal static string PrefabPath(ElementSpec spec) => PrefabRoot + "/" + ElementCatalog.ElementFolder(spec) + "/" + Snake(spec.id) + ".prefab";
 
         // ---------- helpers ----------
         /// <summary>Đường dẫn trong manifest: "Assets/..." giữ nguyên, còn lại tính từ thư mục Sprites.</summary>

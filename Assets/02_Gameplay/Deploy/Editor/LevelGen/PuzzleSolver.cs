@@ -45,6 +45,10 @@ namespace WaterFlow.EditorTools
         int portTotal;
         bool[] inert;
         bool[] activeSrc;
+        /// <summary>Van (bình góc và trên ống) mở hay đóng ở tổ hợp đang thử.</summary>
+        bool[] open;
+        /// <summary>Miệng → nút (nhánh thông nhau) ở tổ hợp van đang thử; nút và miệng dùng chung cách đánh số.</summary>
+        int[] node, owner;
         int mixMasks; // OR của mọi công thức khách pha (để cắt nhánh pha)
         List<int> mixRecipes = new List<int>();
         long nodes;
@@ -59,7 +63,7 @@ namespace WaterFlow.EditorTools
             public int[] eyeE;    // -2 = chưa quyết, ≥0 = phần tử
             public int[] eyeP;
             public bool[] taken;  // cổng đã có mắt ống được gán
-            public int[] comp;    // -1 = khô
+            public int[] comp;    // theo nút, -1 = khô
             public int[] compMask;
             public int cost;
 
@@ -88,41 +92,42 @@ namespace WaterFlow.EditorTools
             portBase = new int[n + 1];
             for (int i = 0; i < n; i++) portBase[i + 1] = portBase[i] + b.PortCount(i);
             portTotal = portBase[n];
+            node = new int[portTotal]; owner = new int[portTotal];
             mixRecipes.Clear(); mixMasks = 0;
             for (int i = 0; i < n; i++) if (b.IsMix[i]) { mixRecipes.Add(b.RecipeMask[i]); mixMasks |= b.RecipeMask[i]; }
 
             var res = new SolveResult();
             bestCost = int.MaxValue; bestFinal = null; nodes = 0; budgetHit = false;
 
-            // van khoá: thử mở và đóng (≤ 2^k, thực tế k ≤ 1)
+            // van khoá và van trên ống: thử mở và đóng (2^k tổ hợp)
             var locked = new List<int>();
-            for (int i = 0; i < n; i++) if (b.IsLocked[i]) locked.Add(i);
+            for (int i = 0; i < n; i++) if (b.IsLocked[i] || (b.HasValve[i] && b.Shape[i] != null)) locked.Add(i);
+            if (locked.Count > 12) { res.error = "quá nhiều van"; return res; }
             int combos = 1 << locked.Count;
             for (int mask = 0; mask < combos; mask++)
             {
-                inert = new bool[n]; activeSrc = new bool[n];
+                inert = new bool[n]; activeSrc = new bool[n]; open = new bool[n];
                 valveCostBase = 0;
                 for (int i = 0; i < n; i++)
                 {
+                    int k = locked.IndexOf(i);
+                    open[i] = k >= 0 ? (mask & (1 << k)) != 0 : !b.IsDecoy[i];
+                    if (b.HasValve[i] && open[i] != s0.valveOpen[i]) valveCostBase++;
+                    for (int p = 0; p < b.PortCount(i); p++) { node[portBase[i] + p] = portBase[i] + b.Lane(i, p, open[i]); owner[portBase[i] + p] = i; }
                     if (!b.IsSource[i]) continue;
-                    bool open;
-                    if (b.IsDecoy[i]) open = false;
-                    else if (b.IsLocked[i]) open = (mask & (1 << locked.IndexOf(i))) != 0;
-                    else open = true;
-                    if (b.HasValve[i] && open != s0.valveOpen[i]) valveCostBase++;
-                    activeSrc[i] = open;
-                    inert[i] = !open;
+                    activeSrc[i] = open[i];
+                    inert[i] = !open[i];
                 }
                 var root = new Node
                 {
                     rot = new int[n], eyeE = new int[hn], eyeP = new int[hn], taken = new bool[portTotal],
-                    comp = new int[n], compMask = new int[n], cost = valveCostBase,
+                    comp = new int[portTotal], compMask = new int[portTotal], cost = valveCostBase,
                 };
+                for (int i = 0; i < portTotal; i++) root.comp[i] = -1;
                 for (int i = 0; i < n; i++)
                 {
                     root.rot[i] = b.Rotatable[i] ? -1 : s0.rot[i];
-                    root.comp[i] = -1;
-                    if (activeSrc[i]) { root.comp[i] = i; root.compMask[i] = b.SourceBit[i]; }
+                    if (activeSrc[i]) { root.comp[portBase[i]] = portBase[i]; root.compMask[portBase[i]] = b.SourceBit[i]; }
                 }
                 for (int h = 0; h < hn; h++) { root.eyeE[h] = -2; root.eyeP[h] = -1; }
                 if (root.cost < bestCost) Dfs(root);
@@ -138,6 +143,9 @@ namespace WaterFlow.EditorTools
         }
 
         int PortIdx(int e, int p) => portBase[e] + p;
+        /// <summary>Nút của miệng p.</summary>
+        int At(int e, int p) => node[portBase[e] + p];
+        int AnchorNode(int h) => At(data.hoses[h].anchorElement, data.hoses[h].anchorPort);
 
         static int RotCost(int from, int to) => Dir.Mod4(to - from);
 
@@ -152,9 +160,10 @@ namespace WaterFlow.EditorTools
             bool any = false;
             for (int e = 0; e < n && bestCount > 0; e++)
             {
-                if (nd.comp[e] < 0 || b.IsTerminal[e] || inert[e]) continue;
+                if (b.IsTerminal[e] || inert[e]) continue;
                 for (int p = 0; p < b.PortCount(e); p++)
                 {
+                    if (nd.comp[At(e, p)] < 0) continue;
                     int h = b.AnchoredAt[e][p];
                     List<Opt> opts;
                     if (h >= 0)
@@ -204,7 +213,7 @@ namespace WaterFlow.EditorTools
                     {
                         b.PortPosition(e2, p2, r, out float x, out float y);
                         if (BoardGeometry.Dist(ax, ay, x, y) > hd.Reach + BoardGeometry.ReachEps) continue;
-                        if (!MergeOk(nd, a, e2)) continue;
+                        if (!MergeOk(nd, At(a, hd.anchorPort), At(e2, p2))) continue;
                         int cost = (r0 < 0 ? RotCost(s0.rot[e2], r) : 0) + PlugCost(nd, h, e2, p2, r);
                         l.Add(new Opt { kind = 0, hose = h, e = e2, p = p2, r = r, cost = cost });
                     }
@@ -229,7 +238,7 @@ namespace WaterFlow.EditorTools
                 {
                     b.PortPosition(a, hd.anchorPort, r, out float x, out float y);
                     if (BoardGeometry.Dist(px, py, x, y) > hd.Reach + BoardGeometry.ReachEps) continue;
-                    if (!MergeOk(nd, e, a)) continue;
+                    if (!MergeOk(nd, At(e, p), At(a, hd.anchorPort))) continue;
                     int cost = (r0 < 0 ? RotCost(s0.rot[a], r) : 0) + PlugCostAnchorRot(nd, h, e, p, a, r);
                     l.Add(new Opt { kind = 1, hose = h, e = e, p = p, r = r, cost = cost });
                 }
@@ -253,7 +262,7 @@ namespace WaterFlow.EditorTools
             return popped ? 1 : 0;
         }
 
-        /// <summary>Nối phần tử x (ướt) với y có làm hỏng luật chất không.</summary>
+        /// <summary>Nối nút x (ướt) với nút y có làm hỏng luật chất không.</summary>
         bool MergeOk(Node nd, int x, int y)
         {
             int cx = nd.comp[x], cy = nd.comp[y];
@@ -266,12 +275,12 @@ namespace WaterFlow.EditorTools
                 if (!ok) return false;
             }
             // khách trong 2 nhóm (y khô: chỉ y)
-            if (!CustomerOk(y, m)) return false;
-            if (!CustomerOk(x, m)) return false;
+            if (!CustomerOk(owner[y], m)) return false;
+            if (!CustomerOk(owner[x], m)) return false;
             for (int e = 0; e < n; e++)
             {
                 if (!b.IsCustomer[e]) continue;
-                int ce = nd.comp[e];
+                int ce = nd.comp[portBase[e]];
                 if (ce < 0 || (ce != cx && ce != cy)) continue;
                 if (!CustomerOk(e, m)) return false;
             }
@@ -297,21 +306,37 @@ namespace WaterFlow.EditorTools
             c.taken[PortIdx(te, tp)] = true;
             c.cost += o.cost;
             // nhóm
-            int ca = c.comp[a], ct = c.comp[te];
-            if (ca < 0 && ct < 0) return false; // không xảy ra: một đầu luôn ướt
-            if (ca < 0) Absorb(c, a, ct);
-            else if (ct < 0) Absorb(c, te, ca);
-            else if (ca != ct)
+            int na = AnchorNode(h), nt = At(te, tp);
+            if (c.comp[na] < 0 && c.comp[nt] < 0) return false; // không xảy ra: một đầu luôn ướt
+            Join(c, na, nt);
+            // ống một chiều: miệng vào ướt thì nước sang miệng ra
+            for (bool again = true; again;)
             {
-                int m = c.compMask[ca] | c.compMask[ct];
-                for (int i = 0; i < n; i++) if (c.comp[i] == ct) c.comp[i] = ca;
-                c.compMask[ca] = m; c.compMask[ct] = 0;
+                again = false;
+                for (int e = 0; e < n; e++)
+                {
+                    if (!b.OneWay(e)) continue;
+                    int x = At(e, 0), y = At(e, 1);
+                    if (c.comp[x] < 0 || c.comp[x] == c.comp[y]) continue;
+                    if (!MergeOk(c, x, y)) return false;
+                    Join(c, x, y); again = true;
+                }
             }
             return true;
         }
 
-        /// <summary>Phần tử khô e gia nhập nhóm cid (kéo theo các phần tử khô đã nối với e bằng ống đã gán — không có, vì ống chỉ gán khi một đầu ướt).</summary>
-        static void Absorb(Node c, int e, int cid) { c.comp[e] = cid; }
+        /// <summary>Gộp nhóm của hai nút. Nút khô chỉ có một mình: ống chỉ gán khi một đầu ướt.</summary>
+        void Join(Node c, int x, int y)
+        {
+            int cx = c.comp[x], cy = c.comp[y];
+            if (cx < 0) c.comp[x] = cy;
+            else if (cy < 0) c.comp[y] = cx;
+            else if (cx != cy)
+            {
+                c.compMask[cx] |= c.compMask[cy]; c.compMask[cy] = 0;
+                for (int i = 0; i < portTotal; i++) if (c.comp[i] == cy) c.comp[i] = cx;
+            }
+        }
 
         void Leaf(Node nd)
         {
@@ -319,7 +344,7 @@ namespace WaterFlow.EditorTools
             for (int e = 0; e < n; e++)
             {
                 if (!b.IsCustomer[e]) continue;
-                int ce = nd.comp[e];
+                int ce = nd.comp[portBase[e]];
                 if (ce < 0) return;
                 int m = nd.compMask[ce];
                 if (m != b.RecipeMask[e]) return;
@@ -329,7 +354,7 @@ namespace WaterFlow.EditorTools
             for (int i = 0; i < n; i++)
             {
                 f.rot[i] = nd.rot[i] >= 0 ? nd.rot[i] : s0.rot[i];
-                f.valveOpen[i] = b.HasValve[i] ? activeSrc[i] : s0.valveOpen[i];
+                f.valveOpen[i] = b.HasValve[i] ? open[i] : s0.valveOpen[i];
             }
             for (int h = 0; h < hn; h++)
             {
@@ -340,7 +365,7 @@ namespace WaterFlow.EditorTools
                 int a = data.hoses[h].anchorElement;
                 bool popped = (b.Rotatable[a] && f.rot[a] != s0.rot[a]) || (b.Rotatable[ie] && f.rot[ie] != s0.rot[ie]);
                 if (popped) continue;
-                bool blocked = nd.taken[PortIdx(ie, ip)] || nd.comp[ie] >= 0 || nd.comp[a] >= 0;
+                bool blocked = nd.taken[PortIdx(ie, ip)] || nd.comp[At(ie, ip)] >= 0 || nd.comp[AnchorNode(h)] >= 0;
                 if (blocked) { cost++; continue; }
                 f.eyeElement[h] = ie; f.eyePort[h] = ip;
             }
@@ -376,9 +401,11 @@ namespace WaterFlow.EditorTools
                 return true;
             }
 
-            // 1. khoá bình mồi
+            // 1. khoá bình mồi, đóng van, vặn van hai ngả (ngả mới gây toang lúc này thì để bước 5)
             for (int i = 0; i < n; i++)
-                if (b.HasValve[i] && !f.valveOpen[i] && eng.State.valveOpen[i])
+                if (b.TwoWay(i) && f.valveOpen[i] != eng.State.valveOpen[i]) Do(new ActionData { type = "valve", element = i });
+            for (int i = 0; i < n; i++)
+                if (b.HasValve[i] && !b.TwoWay(i) && !f.valveOpen[i] && eng.State.valveOpen[i])
                     if (!Do(new ActionData { type = "valve", element = i })) { res.error = "không khoá được van e" + i; return; }
             // 2. xoay
             for (int i = 0; i < n; i++)
@@ -424,9 +451,9 @@ namespace WaterFlow.EditorTools
                 }
                 if (!freed) { res.error = "kẹt khi cắm (toang hoặc cổng bận)"; return; }
             }
-            // 5. mở van khoá
+            // 5. mở van
             for (int i = 0; i < n; i++)
-                if (b.HasValve[i] && f.valveOpen[i] && !eng.State.valveOpen[i])
+                if (b.HasValve[i] && f.valveOpen[i] != eng.State.valveOpen[i])
                     if (!Do(new ActionData { type = "valve", element = i })) { res.error = "mở van e" + i + " bị toang"; return; }
 
             st.total = st.rotate + st.plug + st.unplug + st.valve;

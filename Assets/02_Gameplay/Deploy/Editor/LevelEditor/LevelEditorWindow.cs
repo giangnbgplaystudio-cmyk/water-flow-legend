@@ -26,7 +26,7 @@ namespace WaterFlow.EditorTools
         [SerializeField] int _index;
         [SerializeField] string _savedText = "", _diskText = "";
         [SerializeField] Vector2 _levelScroll, _partScroll, _selScroll;
-        [SerializeField] bool _levelInfo, _midRoom, _back;
+        [SerializeField] bool _levelInfo, _back, _left;
         [SerializeField] int _tab;
         float _levelsW, _selH, _statusH;
 
@@ -52,6 +52,38 @@ namespace WaterFlow.EditorTools
             var w = GetWindow<LevelEditorWindow>("Level Editor", true);
             w.minSize = new Vector2(540f, 480f);
             w.Show();
+            if (EditorApplication.isPlayingOrWillChangePlaymode) w._back = true;   // thoát Play rồi mới chuyển scene
+            else if (!LevelWorld.Current) w.ShowPuzzle();
+        }
+
+        /// <summary>Chuyển sang scene LevelEditor; false = người dùng bấm Huỷ khi được hỏi lưu scene đang mở.</summary>
+        static bool EnterScene()
+        {
+            if (EditorSceneManager.GetActiveScene().path == GamePaths.LevelEditorScene) return true;
+            if (EditorApplication.isPlayingOrWillChangePlaymode || !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return false;
+            return EditorSceneManager.OpenScene(GamePaths.LevelEditorScene, OpenSceneMode.Single).IsValid();
+        }
+
+        /// <summary>Mở scene khác thì dọn câu đố, không để mảnh lọt sang scene đó.</summary>
+        void OnSceneOpening(string path, OpenSceneMode mode)
+        {
+            if (mode == OpenSceneMode.Single && path != GamePaths.LevelEditorScene) Leave();
+        }
+
+        /// <summary>Rời scene bằng cách khác (New Scene, đổi scene đang chọn) thì cũng dọn; về lại LevelEditor thì dựng lại.</summary>
+        void OnActiveScene(UnityEngine.SceneManagement.Scene from, UnityEngine.SceneManagement.Scene to)
+        {
+            if (to.path != GamePaths.LevelEditorScene) Leave();
+            else if (_left) { _left = false; ShowPuzzle(); }
+        }
+
+        void Leave()
+        {
+            if (!LevelWorld.Current) return;
+            Sync(LevelWorld.Current);
+            if (_loose.Count > 0) Debug.LogWarning("[Level Editor] Rời scene LevelEditor: " + _loose[0] + " Các vòi đó bị bỏ.");
+            _left = true;
+            PutAway();
         }
 
         void OnEnable()
@@ -62,6 +94,8 @@ namespace WaterFlow.EditorTools
             wantsMouseMove = true;   // vạch chia sáng lên khi rê chuột tới
             saveChangesMessage = "Màn đang sửa chưa lưu.";
             EditorApplication.playModeStateChanged += OnPlayMode;
+            EditorSceneManager.sceneOpening += OnSceneOpening;
+            EditorSceneManager.activeSceneChangedInEditMode += OnActiveScene;
             RefreshList();
             if (Level == null) Open(_number); else Changed();
         }
@@ -69,6 +103,8 @@ namespace WaterFlow.EditorTools
         void OnDisable()
         {
             EditorApplication.playModeStateChanged -= OnPlayMode;
+            EditorSceneManager.sceneOpening -= OnSceneOpening;
+            EditorSceneManager.activeSceneChangedInEditMode -= OnActiveScene;
         }
 
         void OnDestroy() => PutAway();
@@ -141,12 +177,15 @@ namespace WaterFlow.EditorTools
         bool LooseOk() => !LevelWorld.Current || _loose.Count == 0 ||
             EditorUtility.DisplayDialog("Level Editor", _loose[0] + "\nRời câu đố này thì các vòi đó bị xoá.", "Rời đi", "Ở lại");
 
-        /// <summary>Đưa câu đố đang chọn ra tab Scene.</summary>
+        /// <summary>Đưa câu đố đang chọn ra tab Scene, trong scene LevelEditor.</summary>
         LevelWorld ShowPuzzle()
         {
             var slots = Slots();
             if (_index >= slots.Count) { LevelWorld.Close(); return null; }
-            var st = LevelWorld.Show(slots[_index].p, "Màn " + _number + " · " + Title(slots[_index]));
+            _left = false;
+            // bấm Huỷ: không để câu cũ nằm lại, không thì nó bị đọc nhầm vào câu vừa chọn
+            if (!EnterScene()) { LevelWorld.Close(); return null; }
+            var st = LevelWorld.Show(slots[_index].p, ObjectName(slots[_index]));
             _loose.Clear();
             return st;
         }
@@ -364,6 +403,9 @@ namespace WaterFlow.EditorTools
             GUILayout.EndArea();
         }
 
+        /// <summary>Tên object gốc trong Hierarchy, vd "level_30_building_2_floor_1_turn_1".</summary>
+        string ObjectName(Slot s) => "level_" + _number + (Level.buildings.Count > 1 ? "_building_" + s.b.index : "") + "_floor_" + s.f.floor + "_turn_" + s.p.turn;
+
         string Title(Slot s)
         {
             string t = Level.buildings.Count > 1 ? "Toà " + s.b.index + " · " : "";
@@ -444,7 +486,12 @@ namespace WaterFlow.EditorTools
             {
                 GUILayout.Space(16f);
                 float bw = (LevelsW - 46f) / 3f;
-                if (GUILayout.Button("+ Câu", EditorStyles.miniButtonLeft, GUILayout.Width(bw))) InsertPuzzle(LevelEdit.NewPuzzle(Level.gridSize));
+                if (GUILayout.Button("+ Câu", EditorStyles.miniButtonLeft, GUILayout.Width(bw))) 
+                {
+                    var np = LevelEdit.NewPuzzle(Level.gridSize);
+                    if (Puzzle != null) np.background = Puzzle.background;
+                    InsertPuzzle(np);
+                }
                 using (new EditorGUI.DisabledScope(Puzzle == null))
                     if (GUILayout.Button("Chép", EditorStyles.miniButtonMid, GUILayout.Width(bw))) InsertPuzzle(JsonUtility.FromJson<PuzzleData>(JsonUtility.ToJson(Puzzle)));
                 using (new EditorGUI.DisabledScope(slots.Count < 2))
@@ -489,7 +536,7 @@ namespace WaterFlow.EditorTools
 
         // ------------------------------------------------------------------ mảnh
 
-        static readonly string[] Tabs = { "Ống", "Bình + van", "Khách" }, Rooms = { "Khung trên", "Giữa tầng" };
+        static readonly string[] Tabs = { "Ống", "Bình + van", "Khách", "Kĩ sư + nền" };
 
         void DrawPalette()
         {
@@ -499,31 +546,83 @@ namespace WaterFlow.EditorTools
                 if (_tab == 0)
                 {
                     Group("Ống cố định", LevelPart.FixedPipes);
-                    Group("Ống xoay (người chơi bấm để xoay)", LevelPart.TurnPipes);
+                    Group("Ống xoay / trượt (người chơi bấm)", LevelPart.TurnPipes);
+                    Group("Ống có van (người chơi bấm van)", LevelPart.ValvePipes);
                     Group("Vòi", s_hose);
-                    Note("Khoá (van) nằm trên bình góc: xem thẻ Bình + van.\nChữ thập, cầu vượt, một chiều, ống trượt, van giữa ống, van hẹn giờ mới có hình, luật chơi chưa có nên chưa đặt được.");
+                    foreach (var s in PipeShapes.All) if (s.note.Length > 0) Note("• " + s.FullName + ": " + s.note + ".");
+                    Note("• Mở van khi còn chỗ rò là toang (trừ chia hướng và liên động).");
                 }
                 else if (_tab == 1)
                 {
-                    Group("Bồn nước", LevelPart.Tubs);
-                    Group("Bình giữa tầng", LevelPart.MidTanks);
-                    Group("Bình góc, không van", LevelPart.CornerTanks);
-                    Group("Bình góc, van khoá sẵn (người chơi phải mở)", LevelPart.LockedTanks);
-                    Group("Bình góc mồi, van mở sẵn (người chơi phải khoá)", LevelPart.DecoyTanks);
+                    foreach (var q in ElementIds.Liquids) Group(char.ToUpper(LevelEdit.LiquidName(q)[0]) + LevelEdit.LiquidName(q).Substring(1), LevelPart.SourcesOf(q));
+                    Note("Van khoá: người chơi phải mở. Bình mồi: van mở sẵn, người chơi phải khoá.\nMỗi cửa ra phải nối vòi, bỏ trống là rò. 11 chất từ nước nóng trở xuống chưa có khách riêng: chọn một khách rồi đổi chất cần.");
                 }
+                else if (_tab == 3) DrawDecor();
                 else
                 {
-                    bool mid = GUILayout.Toolbar(_midRoom ? 1 : 0, Rooms) == 1;
-                    if (mid != _midRoom) { _midRoom = mid; GUIUtility.ExitGUI(); }
-                    var all = _midRoom ? LevelPart.MidCustomers : LevelPart.TopCustomers;
+                    var all = LevelPart.Customers;
                     foreach (var q in ElementIds.Liquids)
-                        Group("Cần " + LevelEdit.LiquidName(q), Array.FindAll(all, c => c.recipe.Length == 1 && c.recipe[0] == q));
-                    if (_midRoom) Note("Khách cần 2 chất chỉ đứng ở khung trên.");
-                    else Group("Cần 2 chất (khách pha)", Array.FindAll(all, c => c.recipe.Length > 1));
+                        if (Array.Exists(all, c => c.recipe.Length == 1 && c.recipe[0] == q)) Group("Cần " + LevelEdit.LiquidName(q), Array.FindAll(all, c => c.recipe.Length == 1 && c.recipe[0] == q));
+                    Group("Cần 2 chất (khách pha)", Array.FindAll(all, c => c.recipe.Length > 1));
+                    Note("Khách kéo đi đâu cũng được. Chất cần, phía có miệng ống và cỡ tranh: chọn khách rồi sửa ở Inspector hoặc mục 3 bên dưới.");
                 }
             GUILayout.Space(8f);
             LevelWorld.Magnet = EditorGUILayout.ToggleLeft("Hút vào tâm ô khi thả gần", LevelWorld.Magnet);
             Note("Trong tab Scene:\n• Dời, xoay, nhân bản, xoá như object thường (W, E, Ctrl+D, Delete, Ctrl+Z).\n• Kéo từ chấm này sang chấm kia để nối vòi.");
+        }
+
+        [SerializeField] bool _backOne;
+
+        void DrawDecor()
+        {
+            GUILayout.Label("Kĩ sư và sàn", EditorStyles.miniBoldLabel);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                var w = LevelWorld.Current;
+                foreach (bool floor in new[] { false, true })
+                {
+                    bool shown = !w || SceneDecor.Get(w.Root, floor);
+                    if (!GUILayout.Button((shown ? "Chọn " : "Hiện ") + (floor ? "sàn" : "kĩ sư"), GUILayout.Height(28f))) continue;
+                    var st = Stage();
+                    if (st) st.PickDecor(floor);
+                    GUIUtility.ExitGUI();
+                }
+            }
+            Note("Kéo trong tab Scene để đặt chỗ (sàn chỉ lên xuống). Chưa kéo thì kĩ sư tự đứng cạnh bồn như cũ. Delete = ẩn.\nCỡ, quay mặt, về chỗ tự động: ở mục 3 bên dưới.");
+
+            GUILayout.Space(4f);
+            GUILayout.Label("Hình nền", EditorStyles.miniBoldLabel);
+            _backOne = EditorGUILayout.ToggleLeft("Chỉ đổi câu đang mở (tắt = đổi cả level)", _backOne);
+            var p = Puzzle;
+            if (p == null) return;
+            if (!s_backs) s_backs = SceneDecor.Backgrounds();
+            const float W = 84f, H = 150f;
+            int cols = Mathf.Max(1, (int)(GridW / W)), n = s_backs.sprites.Count;
+            var area = GUILayoutUtility.GetRect(cols * W, (n + cols - 1) / cols * H, GUILayout.ExpandWidth(false));
+            var cur = s_backs.Find(p.background);
+            for (int i = 0; i < n; i++)
+            {
+                var s = s_backs.sprites[i];
+                if (!s) continue;
+                var r = new Rect(area.x + i % cols * W, area.y + i / cols * H, W - 4f, H - 4f);
+                if (s == cur) EditorGUI.DrawRect(r, new Color(1f, 0.8f, 0.1f));
+                GUI.DrawTexture(new Rect(r.x + 3f, r.y + 3f, r.width - 6f, r.height - 6f), s.texture, ScaleMode.ScaleAndCrop, true);
+                if (GUI.Button(r, new GUIContent("", s.name), GUIStyle.none)) { SetBackground(i == 0 ? "" : s.name); GUIUtility.ExitGUI(); }
+            }
+            Note("Thêm nền mới: thả PNG vào " + GamePaths.Sprites + "/Background rồi bấm:");
+            if (GUILayout.Button("Tìm nền mới", EditorStyles.miniButton, GUILayout.Width(100f))) { s_backs = SceneDecor.Backgrounds(); GUIUtility.ExitGUI(); }
+        }
+
+        static BackgroundLibrary s_backs;
+
+        void SetBackground(string id)
+        {
+            Sync(LevelWorld.Current);
+            if (_backOne) Puzzle.background = id;
+            else foreach (var s in Slots()) s.p.background = id;
+            Changed();
+            var w = LevelWorld.Current;
+            if (w) w.SetBackground(s_backs.Find(id));
         }
 
         static readonly LevelPart[] s_hose = { LevelPart.Hose };
@@ -553,6 +652,12 @@ namespace WaterFlow.EditorTools
         {
             var l = LevelWorld.Selected();
             var hose = Selection.activeGameObject ? Selection.activeGameObject.GetComponentInParent<LevelHose>() : null;
+            var decor = Selection.activeGameObject ? Selection.activeGameObject.GetComponentInParent<LevelDecor>() : null;
+            if (decor)
+            {
+                using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode)) LevelDecorInspector.Draw(decor);
+                return;
+            }
             if (l.Count == 0 && !hose) { Note("Chọn một ống, bình, khách hoặc vòi trong tab Scene để đổi ở đây."); return; }
             using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
                 if (l.Count > 0) LevelPieceInspector.Draw(l, GridW); else LevelHoseInspector.Draw(hose);

@@ -11,6 +11,8 @@ namespace WaterFlow
         public const string Sprites = Res + "/Sprites";
         public const string Vfx = Res + "/VFX";
         public const string GamePlayScene = Res + "/Scenes/GamePlay.unity";
+        /// <summary>Scene trống chỉ để sửa màn bằng Level Editor, không vào build.</summary>
+        public const string LevelEditorScene = Res + "/Scenes/LevelEditor.unity";
 
         /// <summary>Thư mục file màn (JSON LevelData, đuôi .txt), sinh bởi LevelGenerator từ GDD hoặc sửa bằng Level Editor.</summary>
         public const string LevelsDir = "Assets/Resources/Levels";

@@ -131,6 +131,7 @@ namespace WaterFlow
             PuzzleIndex = i;
             var p = _puzzles[i];
             Engine = new PuzzleEngine(p);
+            _openFor.Clear();
             board.Build(Engine);
             if (hud) hud.SetTitle(Title(p));
             string card = p.ftueText;
@@ -162,6 +163,27 @@ namespace WaterFlow
                 if (Timer.IsOut && !autoMode) { Lose(); return; }
             }
             if (hud) hud.SetTime(Timer.TimeLeft, Timer.TimeLeft <= 10f);
+            if (Phase == GamePhase.Playing) TickTimerValves(Time.deltaTime);
+        }
+
+        /// <summary>Seconds each open timer valve has been open.</summary>
+        readonly Dictionary<int, float> _openFor = new Dictionary<int, float>();
+
+        /// <summary>A timer valve shuts itself after PipeShape.autoShutSec; its ring turns once meanwhile.</summary>
+        void TickTimerValves(float dt)
+        {
+            foreach (var d in Engine.Data.elements)
+            {
+                float sec = Engine.Board.Shape[d.id]?.autoShutSec ?? 0f;
+                if (sec <= 0f) continue;
+                if (!Engine.State.valveOpen[d.id]) { _openFor.Remove(d.id); board.SetTimerRing(d.id, 0f); continue; }
+                _openFor.TryGetValue(d.id, out float t);
+                _openFor[d.id] = t += dt;
+                board.SetTimerRing(d.id, t / sec);
+                if (t < sec) continue;
+                TryValve(d.id);
+                return;
+            }
         }
 
         // ------------------------------------------------------------------ moves

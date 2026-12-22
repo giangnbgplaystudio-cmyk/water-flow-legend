@@ -6,7 +6,7 @@ namespace WaterFlow.EditorTools
     /// <summary>Hình placeholder khi part chưa có PNG.</summary>
     internal enum PlaceholderShape { Rect, HBand, Ellipse, Ring, Triangle, Frame }
 
-    /// <summary>Một part prefab dùng chung: part_&lt;id&gt;.prefab trong Prefabs/Parts/&lt;group&gt;/.</summary>
+    /// <summary>Một part prefab dùng chung: part_&lt;id&gt;.prefab trong Prefabs/&lt;group&gt;/.</summary>
     internal class PartSpec
     {
         public string id;
@@ -42,7 +42,10 @@ namespace WaterFlow.EditorTools
     /// <summary>Một instance part (nested prefab) đặt trong element hoặc trong part ghép.</summary>
     internal class PartPlacement
     {
+        /// <summary>Khoá trong bố cục (cho <see cref="relTo"/>), không phải tên object.</summary>
         public string name;
+        /// <summary>Tên object trong prefab = tên part prefab, thêm " (n)" nếu trùng trong cùng nhóm (<see cref="ElementBuilder.NameObjects"/>).</summary>
+        public string objectName;
         public string part;
         /// <summary>"" = Base (luôn bật); khác rỗng = tên state.</summary>
         public string group = "";
@@ -67,6 +70,8 @@ namespace WaterFlow.EditorTools
     {
         public List<string> states = new List<string>();
         public List<PartPlacement> items = new List<PartPlacement>();
+        /// <summary>Khách: Base và các state nằm trong object Picture, group Pipe (ống + miệng) nằm riêng cạnh nó.</summary>
+        public bool picture;
     }
 
     /// <summary>
@@ -106,73 +111,95 @@ namespace WaterFlow.EditorTools
         private static readonly string[] CornerLiquids = { "gas", "xang", "soap" };
 
         // ---------- parts ----------
+        static string TankFolder(string liquid) => "Sources/Tank" + ElementBuilder.Pascal(liquid);
+
+        /// <summary>Thư mục (dưới Prefabs) của element. Bình và khớp ống: mỗi loại một folder, chứa luôn part riêng của loại đó.</summary>
+        public static string ElementFolder(ElementSpec spec)
+        {
+            const string liquidTank = "tank_liquid_";
+            if (spec.id.StartsWith(liquidTank)) return TankFolder(spec.id.Substring(liquidTank.Length, spec.id.LastIndexOf('_') - liquidTank.Length));
+            if (spec.id == "tank_corner" || spec.id == "tank_rigid_pipe") return "Sources/TankCorner";
+            if (spec.id == "tank_mid") return "Sources/TankMid";
+            if (spec.id.StartsWith("tub_")) return "Sources/Tub";
+            switch (spec.id)
+            {
+                case "joint_i_fixed": case "joint_i_rot": case "joint_i_long": case "joint_oneway": case "joint_slider": return "Pipes/JointI";
+                case "joint_l_fixed": case "joint_l_rot": case "joint_l_wide": case "joint_l_double": case "joint_u": case "joint_z": return "Pipes/JointL";
+                case "joint_t_fixed": case "joint_t_rot": case "joint_t_valve": return "Pipes/JointT";
+                case "joint_cross": case "joint_overpass": case "pipe_cross_floor": return "Pipes/JointCross";
+                case "mix_bulb": return "Pipes/MixBulb";
+                case "end_cap": return "Pipes/EndCap";
+            }
+            return spec.category == ElementCategory.Joints ? "Pipes" : spec.category.ToString();
+        }
+
         public static List<PartSpec> BuildParts()
         {
             var p = new List<PartSpec>();
-            p.Add(Leaf("PipeStraight", "Pipe", 64, 40, PlaceholderShape.HBand, "#5B6CF0", 0).Tiled().A("west", -0.32f, 0).A("east", 0.32f, 0));
-            p.Add(Leaf("PipeElbow", "Pipe", 50, 50, PlaceholderShape.Rect, "#5B6CF0", 1).Pv(0.4f, 0.4f).A("east", 0.3f, 0).A("north", 0, 0.3f));
-            p.Add(Leaf("PipeElbowFill", "Pipe", 50, 50, PlaceholderShape.Rect, "#FFFFFF", 2).Pv(0.4f, 0.4f).Liq());
-            p.Add(Leaf("PipeElbowShort", "Pipe", 79, 77, PlaceholderShape.Rect, "#5B6CF0", 1).Pv(0.7409f, 0.7546f));
-            p.Add(Leaf("PipeElbowShortFill", "Pipe", 79, 77, PlaceholderShape.Rect, "#FFFFFF", 2).Pv(0.7409f, 0.7546f).Liq());
-            p.Add(Leaf("PipeFillOverlay_Tiled", "Pipe", 64, 40, PlaceholderShape.HBand, "#FFFFFF", 2).Tiled().Liq());
-            p.Add(Leaf("PipeMouth", "Pipe", 47, 55, PlaceholderShape.Ring, "#F4F6FF", 3).Pv(0.1033f, 0.4701f).A("pipe", 0, 0));
-            p.Add(Leaf("RotKnob", "Joint", 84, 67, PlaceholderShape.Ellipse, "#FFC531", 8));
-            p.Add(Leaf("EndCapX", "Joint", 64, 47, PlaceholderShape.Ellipse, "#9AA0A6", 3).Pv(0.0759f, 0.4894f).A("pipe", 0, 0));
-            p.Add(Leaf("ValveWheel", "Valve", 61, 56, PlaceholderShape.Ellipse, "#E53935", 8));
-            p.Add(Leaf("ValveWheel_open", "Valve", 61, 56, PlaceholderShape.Ellipse, "#43A047", 8));
-            p.Add(Leaf("Arrow", "Valve", 84, 69, PlaceholderShape.Triangle, "#FFC531", 8));
-            p.Add(Leaf("TimerRing", "Valve", 80, 80, PlaceholderShape.Ring, "#FF9F1C", 7));
+            p.Add(Leaf("PipeStraight", "Pipes/Basic", 64, 40, PlaceholderShape.HBand, "#5B6CF0", 0).Tiled().A("west", -0.32f, 0).A("east", 0.32f, 0));
+            p.Add(Leaf("PipeElbow", "Pipes/Basic", 50, 50, PlaceholderShape.Rect, "#5B6CF0", 1).Pv(0.4f, 0.4f).A("east", 0.3f, 0).A("north", 0, 0.3f));
+            p.Add(Leaf("PipeElbowFill", "Pipes/Fill", 50, 50, PlaceholderShape.Rect, "#FFFFFF", 2).Pv(0.4f, 0.4f).Liq());
+            p.Add(Leaf("PipeElbowShort", "Pipes/Basic", 79, 77, PlaceholderShape.Rect, "#5B6CF0", 1).Pv(0.7409f, 0.7546f));
+            p.Add(Leaf("PipeElbowShortFill", "Pipes/Fill", 79, 77, PlaceholderShape.Rect, "#FFFFFF", 2).Pv(0.7409f, 0.7546f).Liq());
+            p.Add(Leaf("PipeStraightFill", "Pipes/Fill", 64, 40, PlaceholderShape.HBand, "#FFFFFF", 2).Tiled().Liq());
+            p.Add(Leaf("PipeMouth", "Pipes/Basic", 47, 55, PlaceholderShape.Ring, "#F4F6FF", 3).Pv(0.1033f, 0.4701f).A("pipe", 0, 0));
+            p.Add(Leaf("RotKnob", "Pipes/Basic", 84, 67, PlaceholderShape.Ellipse, "#FFC531", 8));
+            p.Add(Leaf("EndCapX", "Pipes/EndCap", 64, 47, PlaceholderShape.Ellipse, "#9AA0A6", 3).Pv(0.0759f, 0.4894f).A("pipe", 0, 0));
+            p.Add(Leaf("ValveWheel", "Valves/Parts", 61, 56, PlaceholderShape.Ellipse, "#E53935", 8));
+            p.Add(Leaf("ValveWheel_open", "Valves/Parts", 61, 56, PlaceholderShape.Ellipse, "#43A047", 8));
+            p.Add(Leaf("Arrow", "Valves/Parts", 84, 69, PlaceholderShape.Triangle, "#FFC531", 8));
+            p.Add(Leaf("TimerRing", "Valves/Parts", 80, 80, PlaceholderShape.Ring, "#FF9F1C", 7));
 
             foreach (var lq in Liquids)
-                p.Add(Leaf("TankBody_" + lq.id, "Tank", 122, 160, PlaceholderShape.Rect, lq.hex, 4).A("outlet", 0, -0.744f));
+                p.Add(Leaf("TankBody_" + lq.id, TankFolder(lq.id), 122, 160, PlaceholderShape.Rect, lq.hex, 4).A("outlet", 0, -0.744f));
             foreach (var lid in CornerLiquids)
             {
-                p.Add(Leaf("CornerTankBody_" + lid, "Tank", 127, 101, PlaceholderShape.Rect, HexOf(lid), 4).A("rigidPipe", 0, 0.485f));
-                p.Add(Leaf("MidTankBody_" + lid, "Tank", 133, 116, PlaceholderShape.Rect, HexOf(lid), 4));
+                p.Add(Leaf("CornerTankBody_" + lid, "Sources/TankCorner", 127, 101, PlaceholderShape.Rect, HexOf(lid), 4).A("rigidPipe", 0, 0.485f));
+                p.Add(Leaf("MidTankBody_" + lid, "Sources/TankMid", 133, 116, PlaceholderShape.Rect, HexOf(lid), 4));
             }
-            p.Add(Leaf("RoofTubBody", "Tank", 214, 168, PlaceholderShape.Rect, "#8FD3FF", 4).A("outlet", 0, -0.628f));
-            p.Add(Leaf("TubBody", "Tank", 158, 161, PlaceholderShape.Rect, "#7FD0F7", 4).A("outlet", 0.73f, -0.315f));
+            p.Add(Leaf("RoofTubBody", "Sources/Tub", 214, 168, PlaceholderShape.Rect, "#8FD3FF", 4).A("outlet", 0, -0.628f));
+            p.Add(Leaf("TubBody", "Sources/Tub", 158, 161, PlaceholderShape.Rect, "#7FD0F7", 4).A("outlet", 0.73f, -0.315f));
             for (int n = 1; n <= 3; n++) p.Add(TankOutlet(n));
 
-            p.Add(Leaf("CustomerFrame", "Customer", 200, 150, PlaceholderShape.Frame, "#C9A46A", 2).A("inlet", 0, -0.75f));
+            p.Add(Leaf("CustomerFrame", "Customers/Parts", 200, 150, PlaceholderShape.Frame, "#C9A46A", 2).A("inlet", 0, -0.75f));
             foreach (var cu in Customers)
             {
                 // Mặt riêng từng khách (art thật thay vào Customer/<id>/face_*.png).
-                p.Add(Leaf("CustomerFace_waiting_" + cu.Key, "Customer", 56, 56, PlaceholderShape.Ellipse, "#B0BEC5", 3));
-                p.Add(Leaf("CustomerFace_happy_" + cu.Key, "Customer", 56, 56, PlaceholderShape.Ellipse, "#66BB6A", 3));
+                p.Add(Leaf("CustomerFace_waiting_" + cu.Key, "Customers/Parts", 56, 56, PlaceholderShape.Ellipse, "#B0BEC5", 3));
+                p.Add(Leaf("CustomerFace_happy_" + cu.Key, "Customers/Parts", 56, 56, PlaceholderShape.Ellipse, "#66BB6A", 3));
             }
             foreach (var cu in Customers)
-                p.Add(Leaf("CustomerBody_" + cu.Key, "Customer", 200, 150, PlaceholderShape.Rect, HexOf(cu.Value), 1).A("inlet", 0, -0.75f));
+                p.Add(Leaf("CustomerBody_" + cu.Key, "Customers/Parts", 200, 150, PlaceholderShape.Rect, HexOf(cu.Value), 1).A("inlet", 0, -0.75f));
 
             foreach (var s in new[] { "empty", "one_liquid", "mixed" })
-                p.Add(Leaf("MixBulb_" + s, "Complex", 174, 206, PlaceholderShape.Ellipse, "#B39DDB", 0));
+                p.Add(Leaf("MixBulb_" + s, "Pipes/MixBulb", 174, 206, PlaceholderShape.Ellipse, "#B39DDB", 0));
             foreach (var s in new[] { "empty", "filled" })
-                p.Add(Leaf("CrossFloor_" + s, "Complex", 256, 256, PlaceholderShape.Rect, "#8D6E63", 0));
-            p.Add(Leaf("SliderRail", "Complex", 249, 89, PlaceholderShape.Rect, "#2B3550", -1));
-            p.Add(Leaf("FX_Leak", "FX", 114, 123, PlaceholderShape.Ellipse, "#FFFFFF", 10).Liq());
-            p.Add(Leaf("FX_Oops", "FX", 126, 125, PlaceholderShape.Triangle, "#FF5252", 10));
+                p.Add(Leaf("CrossFloor_" + s, "Pipes/JointCross", 256, 256, PlaceholderShape.Rect, "#8D6E63", 0));
+            p.Add(Leaf("SliderRail", "Pipes/JointI", 249, 89, PlaceholderShape.Rect, "#2B3550", -1));
+            p.Add(Leaf("FX_Leak", "FX/Parts", 114, 123, PlaceholderShape.Ellipse, "#FFFFFF", 10).Liq());
+            p.Add(Leaf("FX_Oops", "FX/Parts", 126, 125, PlaceholderShape.Triangle, "#FF5252", 10));
 
             // --- part mới cho art designer (sprite thật trỏ trong manifest, PPU 140) ---
-            p.Add(Leaf("JointTBody", "Joint", 188, 156, PlaceholderShape.Rect, "#5B6CF0", 1));
-            p.Add(Leaf("JointTShort", "Joint", 117, 78, PlaceholderShape.Rect, "#5B6CF0", 1).Pv(0.5f, 0.7523f));
-            p.Add(Leaf("JointTShortFill", "Joint", 117, 78, PlaceholderShape.Rect, "#FFFFFF", 2).Pv(0.5f, 0.7523f).Liq());
-            p.Add(Leaf("JointCrossBody", "Joint", 184, 196, PlaceholderShape.Rect, "#5B6CF0", 1));
-            p.Add(Leaf("JointCrossBodyFill", "Joint", 184, 196, PlaceholderShape.Rect, "#FFFFFF", 2).Liq());
-            p.Add(Leaf("PipeFlange", "Pipe", 32, 64, PlaceholderShape.Rect, "#E6DDF3", 3).A("pipe", 0, 0));
-            p.Add(Leaf("HoseBody_spring", "Hose", 276, 60, PlaceholderShape.HBand, "#5BC46A", 0));
-            p.Add(Leaf("HoseBody_preplugged", "Hose", 276, 60, PlaceholderShape.HBand, "#A57BE8", 0));
+            p.Add(Leaf("JointTBody", "Pipes/JointT", 188, 156, PlaceholderShape.Rect, "#5B6CF0", 1));
+            p.Add(Leaf("JointTShort", "Pipes/JointT", 117, 78, PlaceholderShape.Rect, "#5B6CF0", 1).Pv(0.5f, 0.7523f));
+            p.Add(Leaf("JointTShortFill", "Pipes/Fill", 117, 78, PlaceholderShape.Rect, "#FFFFFF", 2).Pv(0.5f, 0.7523f).Liq());
+            p.Add(Leaf("JointCrossBody", "Pipes/JointCross", 184, 196, PlaceholderShape.Rect, "#5B6CF0", 1));
+            p.Add(Leaf("JointCrossBodyFill", "Pipes/Fill", 184, 196, PlaceholderShape.Rect, "#FFFFFF", 2).Liq());
+            p.Add(Leaf("PipeFlange", "Pipes/Basic", 32, 64, PlaceholderShape.Rect, "#E6DDF3", 3).A("pipe", 0, 0));
+            p.Add(Leaf("HoseBody_spring", "Hoses/Parts", 276, 60, PlaceholderShape.HBand, "#5BC46A", 0));
+            p.Add(Leaf("HoseBody_preplugged", "Hoses/Parts", 276, 60, PlaceholderShape.HBand, "#A57BE8", 0));
             foreach (var c in new[] { "green", "purple" })
-                p.Add(Leaf("HosePlug_" + c, "Hose", 48, 80, PlaceholderShape.Rect, "#DDDDDD", 3));
-            p.Add(Leaf("SocketHighlight", "Hose", 80, 108, PlaceholderShape.Ring, "#FF5A1F", 4));
-            p.Add(Leaf("TubLid", "Tank", 216, 72, PlaceholderShape.Ellipse, "#4F9BEA", 5));
-            p.Add(Leaf("PlumberBody", "Character", 128, 272, PlaceholderShape.Rect, "#3D6FD6", 4).A("hands", 0, -10f / ArtPpu));
-            p.Add(Leaf("PlumberHands", "Character", 128, 36, PlaceholderShape.Rect, "#9C5A33", 12));
+                p.Add(Leaf("HosePlug_" + c, "Hoses/Parts", 48, 80, PlaceholderShape.Rect, "#DDDDDD", 3));
+            p.Add(Leaf("SocketHighlight", "Hoses/Parts", 80, 108, PlaceholderShape.Ring, "#FF5A1F", 4));
+            p.Add(Leaf("TubLid", "Sources/Tub", 216, 72, PlaceholderShape.Ellipse, "#4F9BEA", 5));
+            p.Add(Leaf("PlumberBody", "Decor", 128, 272, PlaceholderShape.Rect, "#3D6FD6", 4).A("hands", 0, -10f / ArtPpu));
+            p.Add(Leaf("PlumberHands", "Decor", 128, 36, PlaceholderShape.Rect, "#9C5A33", 12));
             p.Add(new PartSpec
             {
-                id = "Plumber", group = "Character",
+                id = "Plumber", group = "Decor",
                 children = new LB().Part("PlumberBody", 0, 0).Named("body").Rel("body", "hands").Part("PlumberHands", 0, 0).Named("hands").Items,
             });
-            p.Add(Leaf("Floor", "Floor", 1220, 52, PlaceholderShape.HBand, "#F1D9C4", -5).Tiled());
+            p.Add(Leaf("Floor", "Decor", 1220, 52, PlaceholderShape.HBand, "#F1D9C4", -5).Tiled());
             p.Add(Leaf("TutorialHand", "UI", 100, 100, PlaceholderShape.Ellipse, "#FFFFFF", 20));
             return p;
         }
@@ -216,7 +243,7 @@ namespace WaterFlow.EditorTools
                 b.Bend(rw, y, 180, ElbowLeg(180, 270, 180), 270, drop).Mouth(rw, y - drop, -90);
                 b.Arm(0, y - CS, -90, drop - CS).Mouth(0, y - drop, -90);
             }
-            return new PartSpec { id = "TankOutlet_" + n, group = "Tank", children = b.Items };
+            return new PartSpec { id = "TankOutlet_" + n, group = "Sources/TankOutlet", children = b.Items };
         }
 
         private static PartSpec Leaf(string id, string group, int wPx, int hPx, PlaceholderShape shape, string hex, int order)
@@ -373,7 +400,7 @@ namespace WaterFlow.EditorTools
                     .Part("CustomerBody_" + cu.Key, 0, 0).Part("CustomerFrame", 0, 0).Named("frame")
                     .G("waiting").Part("CustomerFace_waiting_" + cu.Key, 0, -0.2f).G("happy").Part("CustomerFace_happy_" + cu.Key, 0, -0.2f)
                     // Khung có viền trong suốt ~0.1 u ở đáy: ống ngắn nối khung với miệng để không hở.
-                    .G("").Rel("frame", "inlet").Arm(0, 0.12f, -90, 0.3f).Mouth(0, -0.18f, -90).Build();
+                    .G(ElementPart.Pipe).Rel("frame", "inlet").Arm(0, 0.12f, -90, 0.3f).Mouth(0, -0.18f, -90).BuildCustomer();
 
             // --- ống lò xo: thân x2 (xanh) / x1 (tím, cắm sẵn) + 2 đầu cắm o_2 / o_3. Vẫn là 1 prefab. ---
             d["hose_spring"] = Hose("HoseBody_spring", "HosePlug_green");
@@ -545,12 +572,12 @@ namespace WaterFlow.EditorTools
                 return this;
             }
 
-            /// <summary>Ống thẳng; thêm lớp nước PipeFillOverlay_Tiled (tô màu chất) ở các state fillGroups.</summary>
+            /// <summary>Ống thẳng; thêm lớp nước PipeStraightFill (tô màu chất) ở các state fillGroups.</summary>
             public LB Arm(float x, float y, float ang, float len, params string[] fillGroups)
             {
                 lastStart = Items.Count;
                 Add("PipeStraight", x, y, ang, len, group, true);
-                foreach (var fg in fillGroups) Add("PipeFillOverlay_Tiled", x, y, ang, len, fg, true).liquidTint = true;
+                foreach (var fg in fillGroups) Add("PipeStraightFill", x, y, ang, len, fg, true).liquidTint = true;
                 return this;
             }
 
@@ -558,7 +585,7 @@ namespace WaterFlow.EditorTools
             public LB Fill(float x, float y, float ang, float len)
             {
                 lastStart = Items.Count;
-                Add("PipeFillOverlay_Tiled", x, y, ang, len, group, true);
+                Add("PipeStraightFill", x, y, ang, len, group, true);
                 return this;
             }
 
@@ -572,7 +599,7 @@ namespace WaterFlow.EditorTools
 
             /// <summary>Lớp nước cho <see cref="Bend"/> cùng thông số (PipeElbowFill + dải nước).</summary>
             public LB BendFill(float cx, float cy, int dA, float lenA, int dB, float lenB) =>
-                BendImpl("PipeElbowFill", "PipeFillOverlay_Tiled", cx, cy, dA, lenA, dB, lenB);
+                BendImpl("PipeElbowFill", "PipeStraightFill", cx, cy, dA, lenA, dB, lenB);
 
             private LB BendImpl(string elbow, string straight, float cx, float cy, int dA, float lenA, int dB, float lenB)
             {
@@ -606,6 +633,7 @@ namespace WaterFlow.EditorTools
                 return this;
             }
 
+            public ElementLayout BuildCustomer() { var l = Build(); l.picture = true; return l; }
             public ElementLayout Build() => new ElementLayout { states = new List<string>(states), items = Items };
         }
     }

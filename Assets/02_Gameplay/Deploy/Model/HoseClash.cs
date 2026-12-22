@@ -52,6 +52,17 @@ namespace WaterFlow
                     Ports(l, e, rot, true);
                     Cap(l, new Vector2(e.x, e.y), new Vector2(e.x, e.y), 0.12f);
                     break;
+                case ElementKinds.Tank:
+                    Box(l, e.x - 0.35f, e.y - 0.4f, e.x + 0.35f, e.y + 0.4f);
+                    for (int p = 0; p < e.ports.Count; p++)
+                    {
+                        // thân ống: từ đáy bình sang ngang rồi xuống miệng
+                        BoardGeometry.PortPosition(e, p, 0, out float x, out float y);
+                        float bend = Mathf.Min(e.y - 0.4f, y + 0.45f);
+                        Cap(l, new Vector2(e.x, bend), new Vector2(x, bend), PipeR);
+                        Cap(l, new Vector2(x, bend), new Vector2(x, y), PipeR);
+                    }
+                    break;
                 case ElementKinds.TankMid:
                     Ports(l, e, 0, true);
                     Box(l, e.x - 0.45f, e.y - 0.2f, e.x + 0.45f, e.y + 0.4f);
@@ -59,6 +70,11 @@ namespace WaterFlow
                 case ElementKinds.CustomerMid:
                     Ports(l, e, 0, true);
                     Box(l, e.x - 0.6f, e.y - 0.42f, e.x + 0.48f, e.y + 0.21f);
+                    break;
+                case ElementKinds.Customer when ElementKinds.IsFree(e):
+                    Ports(l, e, 0, true);
+                    float hw = e.width * 0.5f, hh = hw * BoardGeometry.CustomerAspect;
+                    Box(l, e.x - hw, e.y - hh, e.x + hw, e.y + hh);
                     break;
                 case ElementKinds.Customer:
                     for (int p = 0; p < e.ports.Count; p++)

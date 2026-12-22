@@ -28,7 +28,7 @@ Transform:
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 0.55, y: 0.55, z: 0.55}
-  m_ConstrainProportionsScale: 0
+  m_ConstrainProportionsScale: 1
   m_Children:
   - {fileID: 7311534598999918754}
   m_Father: {fileID: 0}
@@ -223,7 +223,7 @@ PrefabInstance:
       objectReference: {fileID: 2100000, guid: 668f48e725017ff409d0b45298836640, type: 2}
     - target: {fileID: 4685678850950126311, guid: dc834c510112f234cb9f048efc055a49, type: 3}
       propertyPath: m_Name
-      value: PipeFillOverlay_Tiled_3
+      value: part_pipe_straight_fill
       objectReference: {fileID: 0}
     - target: {fileID: 5354419362123539287, guid: dc834c510112f234cb9f048efc055a49, type: 3}
       propertyPath: m_LocalPosition.x
@@ -290,7 +290,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 2317709579772939443, guid: 69eeb9205394f4e49ad3f67d5f65eb55, type: 3}
       propertyPath: m_Name
-      value: HoseBody_preplugged_0
+      value: part_hose_body_preplugged
       objectReference: {fileID: 0}
     - target: {fileID: 4713902444840112700, guid: 69eeb9205394f4e49ad3f67d5f65eb55, type: 3}
       propertyPath: m_LocalPosition.x
@@ -352,7 +352,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 9059339852067184590, guid: 47a0303e7fa135f4d99839afef197691, type: 3}
       propertyPath: m_Name
-      value: HosePlug_purple_1
+      value: part_hose_plug_purple
       objectReference: {fileID: 0}
     - target: {fileID: 9215833358569777933, guid: 47a0303e7fa135f4d99839afef197691, type: 3}
       propertyPath: m_LocalPosition.x
@@ -414,7 +414,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 9059339852067184590, guid: 47a0303e7fa135f4d99839afef197691, type: 3}
       propertyPath: m_Name
-      value: HosePlug_purple_2
+      value: part_hose_plug_purple (1)
       objectReference: {fileID: 0}
     - target: {fileID: 9215833358569777933, guid: 47a0303e7fa135f4d99839afef197691, type: 3}
       propertyPath: m_LocalPosition.x
