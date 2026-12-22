@@ -21,8 +21,8 @@ namespace FlowLegend.PlumberRush.EditorTools
     public static class PRSceneBuilder
     {
         const string HoseSrc = FLPaths.PrefabsFL + "/Hoses/CorrugatedHose_Small.prefab";
-        const string HoseGreen = FLPaths.PrefabsPR + "/Hoses/PR_HoseRopeGreen.prefab";
-        const string HosePurple = FLPaths.PrefabsPR + "/Hoses/PR_HoseRopePurple.prefab";
+        const string HoseGreen = FLPaths.PrefabsPR + "/Hoses/hose_rope_green.prefab";
+        const string HosePurple = FLPaths.PrefabsPR + "/Hoses/hose_rope_purple.prefab";
         const string PurpleMat = FLPaths.MaterialsPR + "/Hose2D_PR_Purple.mat";
         static readonly string[] AddedUi = { "PRTimer", "PRTitle", "PRCard", "PROops", "PRClear", "PRLose" };
 
@@ -162,14 +162,14 @@ namespace FlowLegend.PlumberRush.EditorTools
             board.liquidLibrary = AssetDatabase.LoadAssetAtPath<PRLiquidLibrary>(FLPaths.DataPR + "/PRLiquidLibrary.asset");
             board.hoseGreenPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(HoseGreen);
             board.hosePurplePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(HosePurple);
-            board.socketHighlightPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(FLPaths.PrefabsPR + "/Parts/Hose/PR_Part_SocketHighlight.prefab");
-            board.plumberPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(FLPaths.PrefabsPR + "/Parts/Character/PR_Part_Plumber.prefab");
-            board.floorPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(FLPaths.PrefabsPR + "/Parts/Floor/PR_Part_Floor.prefab");
+            board.socketHighlightPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(FLPaths.PrefabsPR + "/Parts/Hose/part_socket_highlight.prefab");
+            board.plumberPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(FLPaths.PrefabsPR + "/Parts/Character/part_plumber.prefab");
+            board.floorPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(FLPaths.PrefabsPR + "/Parts/Floor/part_floor.prefab");
             board.cam = Camera.main;
             ctrl.board = board;
             ctrl.hud = hud;
             ctrl.result = res;
-            ctrl.oopsFxPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(FLPaths.PrefabsPR + "/FX/PR_FxOops.prefab");
+            ctrl.oopsFxPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(FLPaths.PrefabsPR + "/FX/fx_oops.prefab");
             var input = root.AddComponent<PRInput>();
             input.controller = ctrl; input.cam = Camera.main;
             var auto = root.AddComponent<PRAutoplay>();

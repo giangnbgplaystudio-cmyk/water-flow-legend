@@ -92,6 +92,7 @@ namespace FlowLegend.PlumberRush
             public bool hasGoal;
             public bool reverse, filling, draining;
             public Color core, border;
+            public Material flowMat;
             public int order;
         }
 
@@ -794,7 +795,7 @@ namespace FlowLegend.PlumberRush
         /// <summary>Leak / flow VFX sprites (VFX_* under a mouth) are transient state, not element art.</summary>
         static bool IsVfx(Transform t)
         {
-            for (; t; t = t.parent) if (t.name.StartsWith("VFX_")) return true;
+            for (; t; t = t.parent) if (t.name.StartsWith("vfx_", System.StringComparison.OrdinalIgnoreCase)) return true;
             return false;
         }
 
@@ -1354,6 +1355,7 @@ namespace FlowLegend.PlumberRush
                     _hReached[h] = true;
                     string lid = PRIds.LiquidOfBit(flow.hoseLiquid[h] & -flow.hoseLiquid[h]);
                     LiquidColors(lid, out hv.core, out hv.border);
+                    var hl = Liquid(lid); hv.flowMat = hl ? hl.flowMaterial : null;
                     // FillPipe: a new input restarts the fill from that end; a fill resuming over a drain keeps its level
                     if (hv.inputElem != e) { hv.inputElem = e; hv.reverse = !fromAnchor; hv.fill = 0f; }
                     if (!hv.filling) { hv.filling = true; hv.draining = false; if (hv.fl) hv.fl.OnFillStart(hv.reverse); }
@@ -1406,7 +1408,7 @@ namespace FlowLegend.PlumberRush
                     if (m != 0)
                     {
                         var liq = Liquid(PRIds.LiquidOfBit(m & -m));
-                        if (liq) { v.liquid = liq; ApplyTint(v, liq.color); }
+                        if (liq) { v.liquid = liq; ApplyTint(v, liq); }
                         v.SetState("filled");
                     }
                     else v.SetState("empty");
@@ -1453,10 +1455,10 @@ namespace FlowLegend.PlumberRush
                 }
         }
 
-        void ApplyTint(PRElementView v, Color c)
+        void ApplyTint(PRElementView v, PRLiquidDefinition liq)
         {
             if (v.liquidTinted == null) return;
-            foreach (var sr in v.liquidTinted) if (sr) sr.color = c;
+            foreach (var sr in v.liquidTinted) PRElementView.Paint(sr, liq);
         }
 
         void LiquidColors(string id, out Color core, out Color border)
@@ -1471,11 +1473,10 @@ namespace FlowLegend.PlumberRush
         readonly Dictionary<Transform, string> _leakLiquidNow = new Dictionary<Transform, string>();
 
         /// <summary>Leak prefab of a liquid mask: the lowest liquid bit (a mix uses its first component).</summary>
-        GameObject LeakPrefab(string lid, bool hose)
+        GameObject LeakPrefab(string lid)
         {
             var liq = Liquid(lid);
-            if (!liq) return null;
-            return hose && liq.leakFxHosePrefab ? liq.leakFxHosePrefab : liq.leakFxPrefab;
+            return liq ? liq.leakFxPrefab : null;
         }
 
         void UpdateLeaks(PRFlowResult flow)
@@ -1512,7 +1513,7 @@ namespace FlowLegend.PlumberRush
                     _leakLiquid[t] = lid;
                     if (!fx) continue;
                     bool hose = t.GetComponentInParent<FLCorrugatedHose>();
-                    fx.StartLeakFx(t, LeakPrefab(lid, hose), hose);
+                    fx.StartLeakFx(t, LeakPrefab(lid), hose);
                 }
         }
 
@@ -1530,6 +1531,7 @@ namespace FlowLegend.PlumberRush
                 hv.fl.externalReverse = hv.reverse;
                 hv.fl.externalCore = hv.core;
                 hv.fl.externalBorder = hv.border;
+                hv.fl.externalFlowMaterial = hv.flowMat;
             }
         }
 

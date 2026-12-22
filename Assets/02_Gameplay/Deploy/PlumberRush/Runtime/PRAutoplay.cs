@@ -417,11 +417,11 @@ namespace FlowLegend.PlumberRush
                 var label = new GameObject("label").AddComponent<TextMesh>();
                 label.transform.SetParent(root, false);
                 label.transform.position = new Vector3(x - 0.15f * b.K, y + 0.38f * b.K, 0f);
-                label.text = liq.id + " (" + (liq.leakFxPrefab && liq.leakFxPrefab.GetComponent<FLLeakFx2D>() ? liq.leakFxPrefab.GetComponent<FLLeakFx2D>().archetype : "?") + ")";
+                label.text = liq.id;
                 label.characterSize = 0.022f * b.K; label.fontSize = 48; label.color = Color.white;
                 label.GetComponent<MeshRenderer>().sortingOrder = 400;
-                var pf = hose && liq.leakFxHosePrefab ? liq.leakFxHosePrefab : liq.leakFxPrefab;
-                if (fx) fx.StartLeakFx(anchor, pf, false);
+                var pf = liq.leakFxPrefab;
+                if (fx) fx.StartLeakFx(anchor, pf, hose);
                 ends.Add(anchor);
             }
             float t0 = Time.time; while (Time.time - t0 < settle) yield return null;

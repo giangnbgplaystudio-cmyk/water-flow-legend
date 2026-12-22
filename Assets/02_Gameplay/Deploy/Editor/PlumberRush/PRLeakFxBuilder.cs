@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEngine;
@@ -6,62 +5,308 @@ using UnityEngine;
 namespace FlowLegend.PlumberRush.EditorTools
 {
     /// <summary>
-    /// Builds one leak FX prefab per liquid (all 15 PRLiquidDefinition assets) from the FL leak modules
-    /// (VFX_Pipe_Water_PR / VFX_Hose_Water_PR: muzzle streaks, drops, puddles, impact, red glow + "!" badge), restyled
-    /// by archetype — water (cyan splashy drops + FL liquid stream), gas (no drops: translucent rising vapour puffs with a
-    /// noise shimmer), xăng (thick amber stream, heavy oily drops with a dark rim, glossy puddle), soap (pink / lavender
-    /// stream, round bubbles floating up, foam puddle) — and wires PRLiquidDefinition.leakFxPrefab / leakFxHosePrefab.
-    /// The other 11 liquids take the nearest archetype (<see cref="Archetype"/>), coloured with their own SO colours.
+    /// Tia rò của 15 chất Plumber Rush: mỗi chất một prefab vfx_leak_&lt;id&gt; (dùng chung cho đầu ống cứng và đầu vòi mềm),
+    /// ghép từ các lớp hạt mô tả đúng tính chất của chất đó. Bảng mô tả: Docs/PlumberRush_LeakFx.md.
+    /// Mọi lớp nằm dưới "spray": +Y = hướng phun ra khỏi miệng ống, 1 đơn vị = bề rộng miệng ống (FLLeakFx2D.OnSpawn đặt lúc chạy).
+    /// Nước giữ nguyên bản tia nước đã duyệt. Chạy lại menu sẽ dựng lại cả 15 prefab (ghi đè chỉnh tay).
     /// </summary>
     public static class PRLeakFxBuilder
     {
-        const string OutDir = "Assets/02_Gameplay/Res/Prefabs/PlumberRush/FX/Leak";
-        const string SrcPipe = "Assets/02_Gameplay/Res/VFX/FlowLegend/Prefabs/VFX_Pipe_Water_PR.prefab";
-        const string SrcHose = "Assets/02_Gameplay/Res/VFX/FlowLegend/Prefabs/VFX_Hose_Water_PR.prefab";
+        const string OutDir = FLPaths.PrefabsPR + "/FX/Leak";
+        const string Src = "Assets/02_Gameplay/Res/VFX/FlowLegend/Prefabs/VFX_Hose_Water_PR.prefab";
         const string LiquidDir = "Assets/02_Gameplay/Res/Data/PlumberRush/Liquids";
         const string TexDir = "Assets/02_Gameplay/Res/VFX/PlumberRush/Leak";
-        const string FLSprites = "Assets/02_Gameplay/Res/VFX/FlowLegend/Sprites";
 
-        /// <summary>liquid id → archetype (water / gas / xang / soap). Documented in Docs/PlumberRush_LeakFx.md.</summary>
-        public static readonly Dictionary<string, string> Archetype = new Dictionary<string, string>
-        {
-            { "water", "water" }, { "hotwater", "water" }, { "milk", "water" },
-            { "gas", "gas" }, { "air", "gas" }, { "fire", "gas" }, { "cold", "gas" },
-            { "xang", "xang" }, { "oil", "xang" }, { "honey", "xang" }, { "chocolate", "xang" }, { "paint", "xang" },
-            { "soap", "soap" }, { "foam", "soap" }, { "soda", "soap" },
-        };
-
-        // GD looks of the four archetype liquids (their SO colours are icon colours, not leak colours)
-        static readonly Color GasLight = new Color(0.86f, 0.91f, 0.98f), GasDark = new Color(0.66f, 0.74f, 0.86f);
-        static readonly Color XangLight = new Color(1f, 0.74f, 0.22f), XangDark = new Color(0.78f, 0.42f, 0.05f);
-        static readonly Color SoapLight = new Color(1f, 0.72f, 0.9f), SoapDark = new Color(0.76f, 0.66f, 0.98f);
-
-        static Sprite _oilDrop, _oilPuddle, _vapour, _foam, _bubble;
+        static Transform _spray;
+        static Material _mat;
 
         [MenuItem("FlowLegend/Plumber Rush/Build Leak FX (15 liquids)")]
         public static void BuildAll()
         {
             Directory.CreateDirectory(OutDir);
-            _oilDrop = SpriteAt(TexDir + "/PR_Leak_OilDrop.png");
-            _oilPuddle = SpriteAt(TexDir + "/PR_Leak_OilPuddle.png");
-            _vapour = SpriteAt(TexDir + "/PR_Leak_VapourPuff.png");
-            _foam = SpriteAt(TexDir + "/PR_Leak_FoamPuddle.png");
-            _bubble = AssetDatabase.LoadAssetAtPath<Sprite>(FLSprites + "/bubble.asset");
-            var log = new System.Text.StringBuilder();
             int n = 0;
             foreach (var guid in AssetDatabase.FindAssets("t:PRLiquidDefinition", new[] { LiquidDir }))
             {
                 var liq = AssetDatabase.LoadAssetAtPath<PRLiquidDefinition>(AssetDatabase.GUIDToAssetPath(guid));
                 if (!liq || string.IsNullOrEmpty(liq.id)) continue;
-                string arch = Archetype.TryGetValue(liq.id, out var a) ? a : "water";
-                liq.leakFxPrefab = Build(liq, arch, SrcPipe, OutDir + "/VFX_Leak_" + liq.id + ".prefab");
-                liq.leakFxHosePrefab = Build(liq, arch, SrcHose, OutDir + "/VFX_Leak_" + liq.id + "_Hose.prefab");
+                liq.leakFxPrefab = Build(liq);
                 EditorUtility.SetDirty(liq);
-                log.AppendLine(liq.id + " -> " + arch);
                 n++;
             }
             AssetDatabase.SaveAssets();
-            Debug.Log("[PR LeakFx] built " + n + " liquids x 2 (pipe / hose)\n" + log);
+            Debug.Log("[PR LeakFx] built " + n + " liquids");
+        }
+
+        static GameObject Build(PRLiquidDefinition liq)
+        {
+            var srcGo = AssetDatabase.LoadAssetAtPath<GameObject>(Src);
+            if (!srcGo) { Debug.LogError("[PR LeakFx] missing " + Src); return null; }
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(srcGo);
+            PrefabUtility.UnpackPrefabInstance(go, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            var lf = go.GetComponent<FLLeakFx2D>();
+            lf.archetype = liq.id;
+            var old = go.transform.Find("VFX_water_additional_particles");
+            _mat = lf.spray.GetComponent<ParticleSystemRenderer>().sharedMaterial;
+            if (liq.id == "water") { lf.liquidStream = true; lf.sprayRoot = old; }
+            else
+            {
+                lf.liquidStream = false;
+                Object.DestroyImmediate(old.gameObject);
+                var stream = go.transform.Find("VFX_Liquid");
+                if (stream) Object.DestroyImmediate(stream.gameObject);
+                _spray = new GameObject("spray").transform;
+                _spray.SetParent(go.transform, false);
+                lf.aim = _spray;
+                Layers(liq);
+                lf.spray = _spray.GetChild(0).GetComponent<ParticleSystem>();
+            }
+            string path = OutDir + "/vfx_leak_" + liq.id + ".prefab";
+            go.name = Path.GetFileNameWithoutExtension(path);
+            var prefab = PrefabUtility.SaveAsPrefabAsset(go, path);
+            Object.DestroyImmediate(go);
+            return prefab;
+        }
+
+        // ------------------------------------------------------------------ 15 looks
+
+        static void Layers(PRLiquidDefinition liq)
+        {
+            Color c = liq.color, light = Color.Lerp(c, Color.white, 0.4f), dark = Color.Lerp(c, Color.black, 0.3f);
+            switch (liq.id)
+            {
+                case "gas":     // khí cháy: gốc lửa xanh, ngọn vàng cam, khói đen cuộn lên
+                    Smoke(new Color(0.05f, 0.04f, 0.05f, 0.95f), new Color(0.2f, 0.17f, 0.17f, 0.9f), 17f, 0.7f, 1.15f);
+                    Flame("leak_flame", 26f, 1.05f, 1.65f, 0.52f);
+                    Flame("leak_flame_blue", 16f, 0.6f, 0.85f, 0.28f);
+                    Embers(9f);
+                    break;
+                case "fire":    // lửa: ngọn lớn, nhiều tàn, khói xám nâu mỏng
+                    Smoke(new Color(0.25f, 0.13f, 0.1f, 0.6f), new Color(0.4f, 0.26f, 0.2f, 0.45f), 6f, 0.5f, 0.85f);
+                    Flame("leak_flame", 32f, 1.4f, 2.1f, 0.56f);
+                    Embers(22f);
+                    break;
+                case "soap":    // xà bông: phun bọt, bong bóng bay lên rồi vỡ
+                    Goo("leak_foam", 26f, 0.45f, 0.8f, 4.2f, 9f, 0.9f, 22f, Color.white, light);
+                    Bubbles(16f, 0.35f, 0.95f, Color.white, new Color(0.86f, 0.8f, 1f), 1.6f, 38f, 2.4f);
+                    Bubbles(18f, 0.15f, 0.3f, Color.white, light, 2.6f, 50f, 1.2f);
+                    break;
+                case "foam":    // bọt đặc: từng cụm lớn trắng hồng rơi chậm
+                    Goo("leak_foam", 24f, 0.9f, 1.45f, 2.4f, 7f, 1.25f, 14f, Color.white, Color.Lerp(c, Color.white, 0.6f));
+                    Goo("leak_foam", 12f, 0.35f, 0.6f, 3.4f, 7f, 1.1f, 45f, Color.white, light);
+                    break;
+                case "xang":    // xăng: tia vàng nâu loãng, váng óng nhiều màu ở miệng, hơi xăng
+                    Smoke(new Color(1f, 0.93f, 0.75f, 0.28f), new Color(0.95f, 0.85f, 0.95f, 0.22f), 6f, 0.6f, 1.0f);
+                    Goo("leak_drop", 75f, 0.4f, 0.65f, 5.2f, 13f, 1.0f, 9f, new Color(1f, 0.8f, 0.36f), new Color(0.8f, 0.5f, 0.16f));
+                    Sheen(26f);
+                    Bubbles(7f, 0.15f, 0.32f, new Color(1f, 0.95f, 0.7f), new Color(0.75f, 1f, 0.9f), 2.4f, 45f, 1.1f);
+                    break;
+                case "oil":     // dầu ăn: dòng sánh bóng, giọt to đều
+                    Goo("leak_drop", 38f, 0.55f, 0.85f, 2.6f, 9f, 1.15f, 4f, light, c);
+                    Goo("leak_drop", 6f, 0.25f, 0.4f, 3.4f, 10f, 1.1f, 28f, light, dark);
+                    Glints(5f, new Color(1f, 1f, 0.85f));
+                    break;
+                case "honey":   // mật ong: rất đặc, kéo sợi chậm, lấp lánh
+                    Goo("leak_drop", 34f, 0.7f, 1.0f, 0.9f, 3.4f, 1.7f, 3f, c, light);
+                    Bubbles(3f, 0.16f, 0.28f, new Color(1f, 0.93f, 0.7f), Color.white, 0.8f, 20f, 1.2f);
+                    Glints(7f, new Color(1f, 0.96f, 0.7f));
+                    break;
+                case "chocolate": // sô-cô-la: dòng dày, vón cục, giọt sẫm
+                    Goo("leak_drop", 34f, 0.75f, 1.1f, 1.7f, 5.5f, 1.4f, 5f, c, light);
+                    Goo("leak_drop", 9f, 0.3f, 0.5f, 2.8f, 7f, 1.2f, 30f, dark, Color.Lerp(c, Color.black, 0.5f));
+                    break;
+                case "paint":   // sơn: bắn tung toé nhiều sắc độ
+                    Goo("leak_drop", 28f, 0.55f, 0.95f, 3.6f, 10f, 1.0f, 12f, c, light);
+                    Goo("leak_drop", 26f, 0.18f, 0.42f, 5.4f, 11f, 0.95f, 55f, light, dark);
+                    break;
+                case "milk":    // sữa: dòng trắng kem mịn, giọt văng
+                    Goo("leak_drop", 46f, 0.5f, 0.8f, 4.2f, 12f, 1.0f, 6f, Color.white, c);
+                    Goo("leak_drop", 14f, 0.18f, 0.34f, 5f, 12f, 0.9f, 40f, Color.white, c);
+                    break;
+                case "hotwater": // nước nóng: tia nước bốc hơi trắng
+                    Goo("leak_drop", 75f, 0.4f, 0.68f, 5f, 13f, 0.95f, 12f, light, c);
+                    Smoke(new Color(1f, 1f, 1f, 0.75f), new Color(1f, 0.93f, 0.95f, 0.55f), 12f, 0.6f, 1.2f);
+                    Bubbles(8f, 0.14f, 0.28f, Color.white, light, 3f, 40f, 0.7f);
+                    break;
+                case "soda":    // nước ngọt có ga: phun mạnh, sủi li ti
+                    Goo("leak_drop", 80f, 0.35f, 0.62f, 6.4f, 13f, 0.95f, 16f, light, c);
+                    Bubbles(38f, 0.12f, 0.3f, Color.white, light, 4f, 50f, 0.8f);
+                    break;
+                case "air":     // khí nén: vệt gió nhanh, cụm hơi trong
+                    Wind(20f);
+                    Puffs(12f, new Color(1f, 1f, 1f, 0.55f), new Color(0.8f, 0.9f, 1f, 0.4f), 4.2f, 0.4f);
+                    break;
+                case "cold":    // hơi lạnh: sương trắng xanh chìm xuống, bông tuyết
+                    Puffs(15f, new Color(0.93f, 0.97f, 1f, 0.75f), new Color(0.68f, 0.8f, 1f, 0.6f), 2.2f, -1.2f);
+                    Snow(16f);
+                    Glints(6f, Color.white);
+                    break;
+                default:
+                    Goo("leak_drop", 40f, 0.4f, 0.7f, 4.5f, 12f, 1f, 10f, light, c);
+                    break;
+            }
+        }
+
+        // ------------------------------------------------------------------ layers
+
+        /// <summary>Chất lỏng / bọt rơi: gravity = gia tốc rơi; blob dày thì liền dòng.</summary>
+        static void Goo(string tex, float rate, float s0, float s1, float speed, float gravity, float life, float angle, Color a, Color b)
+        {
+            life *= 0.78f;
+            var ps = Layer("goo", tex, rate * 1.25f, life * 0.8f, life, speed * 0.85f, speed * 1.1f, s0 * 0.85f, s1 * 0.85f, a, b, angle, 0.18f, -gravity * 0.8f);
+            Fade(ps, 0f, 0.8f, 1f);
+            Size(ps, 0.55f, 1f, 0.7f);
+            Spin(ps, 90f);
+        }
+
+        static void Flame(string tex, float rate, float s0, float s1, float life)
+        {
+            var ps = Layer(tex == "leak_flame" ? "flame" : "flame_blue", tex, rate, life * 0.75f, life * 1.2f, 1.6f, 2.6f, s0, s1, Color.white, new Color(1f, 0.88f, 0.75f), 10f, 0.16f, 9f);
+            var m = ps.main;
+            m.startRotation = new ParticleSystem.MinMaxCurve(-0.25f, 0.25f);   // ngọn lửa luôn hướng lên
+            Fade(ps, 0.4f, 0.75f, 1f);
+            Size(ps, 0.7f, 1f, 0.25f);
+        }
+
+        static void Smoke(Color a, Color b, float rate, float s0, float s1)
+        {
+            var ps = Layer("smoke", "leak_smoke", rate, 1.0f, 1.6f, 1.2f, 2.2f, s0, s1, a, b, 16f, 0.2f, 3.2f);
+            Fade(ps, 0f, 0.55f, 1f);
+            Size(ps, 0.45f, 1f, 1.7f);
+            Spin(ps, 60f);
+            Wobble(ps, 0.6f);
+        }
+
+        static void Puffs(float rate, Color a, Color b, float speed, float lift)
+        {
+            var ps = Layer("puffs", "leak_smoke", rate, 0.8f, 1.4f, speed * 0.7f, speed, 0.55f, 0.95f, a, b, 20f, 0.2f, lift);
+            Drag(ps, 1.6f);
+            Fade(ps, 0f, 0.5f, 1f);
+            Size(ps, 0.4f, 1f, 1.7f);
+            Spin(ps, 50f);
+        }
+
+        static void Embers(float rate)
+        {
+            var ps = Layer("embers", "leak_blob", rate, 0.5f, 1.1f, 2.5f, 4.5f, 0.07f, 0.17f, new Color(1f, 0.9f, 0.35f), new Color(1f, 0.45f, 0.1f), 35f, 0.2f, 4f);
+            Wobble(ps, 1.4f);
+            Fade(ps, 0f, 0.6f, 1f);
+        }
+
+        static void Bubbles(float rate, float s0, float s1, Color a, Color b, float speed, float angle, float life)
+        {
+            var ps = Layer("bubbles", "leak_bubble", rate, life * 0.6f, life, speed * 0.6f, speed, s0, s1, a, b, angle, 0.25f, 1.5f);
+            Drag(ps, 1.8f);
+            Wobble(ps, 0.7f);
+            Fade(ps, 0f, 0.95f, 1f);
+            Size(ps, 0.4f, 1f, 1.15f);
+        }
+
+        /// <summary>Váng xăng óng ánh nhiều màu ngay miệng ống.</summary>
+        static void Sheen(float rate)
+        {
+            var ps = Layer("sheen", "leak_blob", rate, 0.18f, 0.34f, 2.5f, 4.5f, 0.3f, 0.55f, Color.white, Color.white, 30f, 0.25f, -2f);
+            var g = new Gradient();
+            g.SetKeys(new[] { new GradientColorKey(new Color(1f, 0.55f, 0.9f), 0f), new GradientColorKey(new Color(0.55f, 0.75f, 1f), 0.35f),
+                    new GradientColorKey(new Color(0.55f, 1f, 0.85f), 0.65f), new GradientColorKey(new Color(1f, 0.95f, 0.5f), 1f) },
+                new[] { new GradientAlphaKey(0.9f, 0f), new GradientAlphaKey(0.9f, 1f) });
+            var m = ps.main;
+            m.startColor = new ParticleSystem.MinMaxGradient(g) { mode = ParticleSystemGradientMode.RandomColor };
+            Size(ps, 1f, 0.7f, 0.1f);
+        }
+
+        static void Glints(float rate, Color c)
+        {
+            var ps = Layer("glints", "leak_sparkle", rate, 0.3f, 0.5f, 0.6f, 2f, 0.5f, 0.9f, c, Color.white, 25f, 0.35f, -2f);
+            Size(ps, 0f, 1f, 0f);
+        }
+
+        static void Snow(float rate)
+        {
+            var ps = Layer("snow", "leak_snow", rate, 1.0f, 1.7f, 1.8f, 3.4f, 0.24f, 0.5f, Color.white, new Color(0.82f, 0.91f, 1f), 38f, 0.25f, -2.2f);
+            Drag(ps, 1.2f);
+            Wobble(ps, 0.7f);
+            Spin(ps, 120f);
+            Fade(ps, 0f, 0.7f, 1f);
+        }
+
+        static void Wind(float rate)
+        {
+            var ps = Layer("wind", "leak_wind", rate, 0.25f, 0.42f, 7f, 11f, 0.28f, 0.42f, new Color(1f, 1f, 1f, 0.95f), new Color(0.8f, 0.92f, 1f, 0.8f), 11f, 0.4f, 0f);
+            var r = ps.GetComponent<ParticleSystemRenderer>();
+            r.renderMode = ParticleSystemRenderMode.Stretch; r.lengthScale = 5f; r.velocityScale = 0f;
+            Fade(ps, 0f, 0.5f, 1f);
+        }
+
+        // ------------------------------------------------------------------ module helpers
+
+        /// <summary>Lớp sau vẽ đè lên lớp trước. lift = gia tốc theo trục đứng của màn hình (âm = rơi).</summary>
+        static ParticleSystem Layer(string name, string tex, float rate, float l0, float l1, float v0, float v1, float s0, float s1,
+            Color a, Color b, float angle, float radius, float lift)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(_spray, false);
+            go.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);   // cone phun theo +Z của hệ -> +Y của spray
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var m = ps.main;
+            m.loop = true; m.playOnAwake = false; m.duration = 2f;
+            m.scalingMode = ParticleSystemScalingMode.Hierarchy;
+            m.simulationSpace = ParticleSystemSimulationSpace.World;
+            m.startLifetime = new ParticleSystem.MinMaxCurve(l0, l1);
+            m.startSpeed = new ParticleSystem.MinMaxCurve(v0, v1);
+            m.startSize = new ParticleSystem.MinMaxCurve(s0, s1);
+            m.startColor = new ParticleSystem.MinMaxGradient(a, b);
+            m.maxParticles = Mathf.CeilToInt(rate * l1 * 1.3f) + 4;
+            var em = ps.emission; em.rateOverTime = rate;
+            var sh = ps.shape;
+            sh.shapeType = ParticleSystemShapeType.Cone; sh.angle = angle; sh.radius = radius; sh.radiusThickness = 1f;
+            if (Mathf.Abs(lift) > 0.001f)
+            {
+                var f = ps.forceOverLifetime; f.enabled = true;
+                f.space = ParticleSystemSimulationSpace.World; f.y = lift;
+            }
+            var ts = ps.textureSheetAnimation;
+            ts.enabled = true; ts.mode = ParticleSystemAnimationMode.Sprites;
+            ts.AddSprite(SpriteAt(TexDir + "/" + tex + ".png"));
+            var r = go.GetComponent<ParticleSystemRenderer>();
+            r.sharedMaterial = _mat;
+            r.renderMode = ParticleSystemRenderMode.Billboard;
+            r.sortingOrder = _spray.childCount;
+            r.minParticleSize = 0f; r.maxParticleSize = 1f;
+            return ps;
+        }
+
+        static void Fade(ParticleSystem ps, float startAlpha, float holdUntil, float end)
+        {
+            var g = new Gradient();
+            g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(startAlpha, 0f), new GradientAlphaKey(1f, 0.08f), new GradientAlphaKey(1f, holdUntil), new GradientAlphaKey(0f, end) });
+            var c = ps.colorOverLifetime; c.enabled = true; c.color = new ParticleSystem.MinMaxGradient(g);
+        }
+
+        static void Size(ParticleSystem ps, float s, float mid, float e)
+        {
+            var z = ps.sizeOverLifetime; z.enabled = true;
+            z.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, s), new Keyframe(0.35f, mid), new Keyframe(1f, e)));
+        }
+
+        static void Spin(ParticleSystem ps, float deg)
+        {
+            var m = ps.main; m.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            var r = ps.rotationOverLifetime; r.enabled = true;
+            r.z = new ParticleSystem.MinMaxCurve(-deg * Mathf.Deg2Rad, deg * Mathf.Deg2Rad);
+        }
+
+        static void Wobble(ParticleSystem ps, float k)
+        {
+            var n = ps.noise; n.enabled = true;
+            n.strength = new ParticleSystem.MinMaxCurve(k); n.frequency = 0.8f; n.scrollSpeed = new ParticleSystem.MinMaxCurve(0.6f);
+        }
+
+        static void Drag(ParticleSystem ps, float d)
+        {
+            var v = ps.limitVelocityOverLifetime; v.enabled = true;
+            v.limit = 1000f; v.dampen = 0f; v.drag = d; v.multiplyDragByParticleSize = false; v.multiplyDragByParticleVelocity = false;
         }
 
         static Sprite SpriteAt(string path)
@@ -72,206 +317,12 @@ namespace FlowLegend.PlumberRush.EditorTools
                 ti.textureType = TextureImporterType.Sprite;
                 ti.spriteImportMode = SpriteImportMode.Single;
                 ti.alphaIsTransparency = true;
-                ti.mipmapEnabled = false;
                 ti.spritePixelsPerUnit = 100;
+                var s = new TextureImporterSettings();
+                ti.ReadTextureSettings(s); s.spriteMeshType = SpriteMeshType.FullRect; ti.SetTextureSettings(s);
                 ti.SaveAndReimport();
             }
             return AssetDatabase.LoadAssetAtPath<Sprite>(path);
-        }
-
-        static GameObject Build(PRLiquidDefinition liq, string arch, string src, string outPath)
-        {
-            var srcGo = AssetDatabase.LoadAssetAtPath<GameObject>(src);
-            if (!srcGo) { Debug.LogError("[PR LeakFx] missing " + src); return null; }
-            var go = (GameObject)PrefabUtility.InstantiatePrefab(srcGo);
-            PrefabUtility.UnpackPrefabInstance(go, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
-            go.name = Path.GetFileNameWithoutExtension(outPath);
-            bool isArch = liq.id == arch;
-            Color light, dark;
-            switch (arch)
-            {
-                case "gas": light = isArch ? GasLight : Color.Lerp(GasLight, liq.color, 0.65f); dark = isArch ? GasDark : Color.Lerp(GasDark, liq.colorDark, 0.65f); break;
-                case "xang": light = isArch ? XangLight : Lighten(liq.color, 0.15f); dark = isArch ? XangDark : Darken(liq.color, 0.35f); break;
-                case "soap": light = isArch ? SoapLight : Lighten(liq.color, 0.25f); dark = isArch ? SoapDark : liq.color; break;
-                default: light = Lighten(liq.color, 0.3f); dark = liq.color; break;
-            }
-            var lf = go.GetComponent<FLLeakFx2D>();
-            if (lf) { lf.archetype = arch; lf.liquidStream = liq.id == "water"; }
-            foreach (var ps in go.GetComponentsInChildren<ParticleSystem>(true))
-            {
-                string nm = ps.name;
-                switch (arch)
-                {
-                    case "water": if (liq.id != "water") WaterLike(ps, nm, light, dark); break;
-                    case "gas": Gas(ps, nm, light, dark); break;
-                    case "xang": Xang(ps, nm, light, dark); break;
-                    case "soap": Soap(ps, nm, light, dark); break;
-                }
-            }
-            var prefab = PrefabUtility.SaveAsPrefabAsset(go, outPath);
-            Object.DestroyImmediate(go);
-            return prefab;
-        }
-
-        static Color Lighten(Color c, float t) => Color.Lerp(c, Color.white, t);
-        static Color Darken(Color c, float t) => Color.Lerp(c, Color.black, t);
-
-        static float MaxAlpha(ParticleSystem.MinMaxGradient g)
-        {
-            switch (g.mode)
-            {
-                case ParticleSystemGradientMode.Color: return g.color.a;
-                case ParticleSystemGradientMode.TwoColors: return Mathf.Max(g.colorMin.a, g.colorMax.a);
-                default: return 1f;
-            }
-        }
-
-        static void Tint(ParticleSystem ps, Color a, Color b, float alphaMul = 1f)
-        {
-            var m = ps.main;
-            float al = MaxAlpha(m.startColor) * alphaMul;
-            a.a = al; b.a = al;
-            m.startColor = new ParticleSystem.MinMaxGradient(a, b);
-        }
-
-        static void SetSprite(ParticleSystem ps, Sprite s)
-        {
-            if (!s) return;
-            var ts = ps.textureSheetAnimation;
-            ts.enabled = true;
-            ts.mode = ParticleSystemAnimationMode.Sprites;
-            while (ts.spriteCount > 0) ts.RemoveSprite(0);
-            ts.AddSprite(s);
-            ts.frameOverTime = new ParticleSystem.MinMaxCurve(0f);
-            ts.startFrame = new ParticleSystem.MinMaxCurve(0f);
-        }
-
-        static void Billboard(ParticleSystem ps)
-        {
-            var r = ps.GetComponent<ParticleSystemRenderer>();
-            if (r) r.renderMode = ParticleSystemRenderMode.Billboard;
-        }
-
-        // NB: the PR copies of the FL leak keep water_drops / water_drops (1) / impact switched off (the FL metaball liquid
-        // stream draws the water); every non-water look switches the modules it needs back on. A module is muted by its
-        // emission only: deactivating VFX_water_additional_particles would also switch off root/muzzle (the spray that
-        // keeps the glow + badge alive).
-        static void Mute(ParticleSystem ps) { var em = ps.emission; em.enabled = false; }
-
-        static void On(ParticleSystem ps)
-        {
-            ps.gameObject.SetActive(true);
-            var em = ps.emission; em.enabled = true;
-        }
-
-        static ParticleSystem Child(ParticleSystem ps, string name)
-        {
-            foreach (var c in ps.GetComponentsInChildren<ParticleSystem>(true)) if (c != ps && c.name == name) return c;
-            return null;
-        }
-
-        static void Rate(ParticleSystem ps, float r) { var em = ps.emission; em.rateOverTime = new ParticleSystem.MinMaxCurve(r); }
-
-        // ---------------------------------------------------------------- water family (milk, hot water): no metaball
-        // stream (its colour is global), so the FL drops + puddles come back, tinted
-        static void WaterLike(ParticleSystem ps, string nm, Color light, Color dark)
-        {
-            var m = ps.main;
-            if (nm == "muzzle") { m.startSizeMultiplier *= 1.8f; Tint(ps, light, dark); }
-            else if (nm == "water_drops (1)") { On(ps); Rate(ps, 14f); Tint(ps, light, dark); }
-            else if (nm == "puddles" && ps.transform.parent && ps.transform.parent.name == "water_drops (1)") { On(ps); Tint(ps, light, dark); }
-            else Tint(ps, light, dark);
-        }
-
-        // ---------------------------------------------------------------- gas: vapour, no drops
-        static void Gas(ParticleSystem ps, string nm, Color light, Color dark)
-        {
-            if (nm != "muzzle") { Mute(ps); return; }
-            var m = ps.main;
-            m.startLifetime = new ParticleSystem.MinMaxCurve(1.3f, 1.9f);
-            m.startSpeed = new ParticleSystem.MinMaxCurve(0.7f, 1.3f);
-            m.startSize = new ParticleSystem.MinMaxCurve(1.0f, 1.6f);
-            m.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
-            m.gravityModifier = new ParticleSystem.MinMaxCurve(-0.08f);
-            m.maxParticles = Mathf.Max(m.maxParticles, 60);
-            Rate(ps, 16f);
-            var c1 = light; var c2 = dark; c1.a = 0.8f; c2.a = 0.65f;
-            m.startColor = new ParticleSystem.MinMaxGradient(c1, c2);
-            Billboard(ps);
-            SetSprite(ps, _vapour);
-            var col = ps.colorOverLifetime; col.enabled = true;
-            var g = new Gradient();
-            g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
-                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.15f), new GradientAlphaKey(0.55f, 0.6f), new GradientAlphaKey(0f, 1f) });
-            col.color = new ParticleSystem.MinMaxGradient(g);
-            var sol = ps.sizeOverLifetime; sol.enabled = true;
-            sol.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.45f), new Keyframe(1f, 1.7f)));
-            var rol = ps.rotationOverLifetime; rol.enabled = true;
-            rol.z = new ParticleSystem.MinMaxCurve(-0.6f, 0.6f);
-            var nz = ps.noise; nz.enabled = true;   // heat shimmer
-            nz.strength = new ParticleSystem.MinMaxCurve(0.3f); nz.frequency = 1.4f; nz.scrollSpeed = new ParticleSystem.MinMaxCurve(0.8f);
-            nz.damping = true;
-        }
-
-        // ---------------------------------------------------------------- xăng: thick amber stream, oily drops, glossy puddle
-        static void Xang(ParticleSystem ps, string nm, Color light, Color dark)
-        {
-            var m = ps.main;
-            if (nm == "muzzle")
-            {
-                m.startSizeMultiplier *= 3f;          // thick stream
-                m.startSpeedMultiplier *= 0.7f;
-                Tint(ps, light, dark);
-            }
-            else if (nm == "water_drops")
-            {
-                On(ps); Rate(ps, 16f);
-                m.startSizeMultiplier *= 1.6f;
-                m.startSpeedMultiplier *= 0.6f;
-                m.gravityModifierMultiplier *= 1.6f;   // heavier than water
-                Tint(ps, light, Color.Lerp(light, dark, 0.5f));
-                SetSprite(ps, _oilDrop);
-                Billboard(ps);                         // round drop: the dark rim + gloss stay visible
-            }
-            else if (nm == "puddles" && ps.transform.parent && ps.transform.parent.name == "water_drops")
-            {
-                On(ps);
-                m.startSizeMultiplier *= 1.1f;
-                Tint(ps, light, dark);
-                SetSprite(ps, _oilPuddle);
-            }
-            else Tint(ps, light, dark);
-        }
-
-        // ---------------------------------------------------------------- soap: pink stream, floating bubbles, foam
-        static void Soap(ParticleSystem ps, string nm, Color light, Color dark)
-        {
-            var m = ps.main;
-            if (nm == "muzzle") { m.startSizeMultiplier *= 2f; Tint(ps, light, dark); }
-            else if (nm == "water_drops")
-            {
-                // drops become round bubbles that float up
-                On(ps); Rate(ps, 12f);
-                m.startLifetime = new ParticleSystem.MinMaxCurve(1.6f, 2.4f);
-                m.startSpeedMultiplier *= 0.12f;
-                m.startSize = new ParticleSystem.MinMaxCurve(0.22f, 0.5f);
-                m.gravityModifier = new ParticleSystem.MinMaxCurve(-0.05f);
-                Tint(ps, Color.white, Lighten(light, 0.4f), 0.95f);
-                SetSprite(ps, _bubble);
-                Billboard(ps);
-                var nz = ps.noise; nz.enabled = true; nz.strength = new ParticleSystem.MinMaxCurve(0.25f); nz.frequency = 1.1f; nz.damping = true;
-                var sol = ps.sizeOverLifetime; sol.enabled = true;
-                sol.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.5f), new Keyframe(0.3f, 1f), new Keyframe(1f, 1.15f)));
-                var sub = Child(ps, "puddles"); if (sub) sub.gameObject.SetActive(false);   // bubbles leave no puddle
-            }
-            else if (nm == "water_drops (1)") { On(ps); Rate(ps, 8f); m.startSizeMultiplier *= 0.85f; Tint(ps, light, dark); }
-            else if (nm == "puddles" && ps.transform.parent && ps.transform.parent.name == "water_drops (1)")
-            {
-                On(ps);
-                Tint(ps, Color.white, Lighten(light, 0.5f));
-                SetSprite(ps, _foam);
-            }
-            else if (nm != "puddles") Tint(ps, light, dark);
         }
     }
 }

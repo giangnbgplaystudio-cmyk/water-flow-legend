@@ -29,11 +29,11 @@ namespace FlowLegend.PlumberRush.EditorTools
         static readonly Cut[] Cuts =
         {
             // đai ống c nằm ngang, đặt trên mối nối 2 ống thẳng
-            new Cut { src = "Pipe/pipe_clamp.png", dst = "_Generated/pipe_clamp_seam.png", rot = 1 },
+            new Cut { src = "Pipe/Basic/pipe_clamp.png", dst = "_Generated/pipe_clamp_seam.png", rot = 1 },
             // góc trên-phải của cút d_2 (phần cong), 68 x 66 px
-            new Cut { src = "Pipe/pipe_elbow.png", dst = "_Generated/pipe_elbow_corner.png", x = 84, y = 0, w = 68, h = 66 },
+            new Cut { src = "Pipe/Basic/pipe_elbow.png", dst = "_Generated/pipe_elbow_corner.png", x = 84, y = 0, w = 68, h = 66 },
             // phần giữa thanh ngang của T d_4 (chỗ chia nhánh), 91 x 71 px
-            new Cut { src = "Joint/joint_tee.png", dst = "_Generated/joint_tee_core.png", x = 47, y = 0, w = 91, h = 71 },
+            new Cut { src = "Pipe/Basic/joint_tee.png", dst = "_Generated/joint_tee_core.png", x = 47, y = 0, w = 91, h = 71 },
         };
 
         [MenuItem("FlowLegend/Plumber Rush/Refresh Art (after replacing sprites)", false, 300)]

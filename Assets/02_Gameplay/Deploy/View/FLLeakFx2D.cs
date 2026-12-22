@@ -19,8 +19,30 @@ namespace FlowLegend
         public ParticleSystem spray;
         [Tooltip("Plumber Rush per-liquid leaks: also run the FL metaball liquid stream (water only; its colour is global).")]
         public bool liquidStream = true;
-        [Tooltip("Plumber Rush: leak archetype this prefab was built from (water / gas / xang / soap).")]
+        [Tooltip("Plumber Rush: liquid id this prefab was built for.")]
         public string archetype = "water";
+
+        [Tooltip("Plumber Rush: one prefab for both open ends. Spray root and how far it moves along the axis at a rigid pipe mouth (FL: pipe -0.2, hose -0.956).")]
+        public Transform sprayRoot;
+        public float pipeShift = 0.756f;
+
+        [Tooltip("Plumber Rush: root of the authored layers. +Y = out of the open end, 1 unit = width of the mouth.")]
+        public Transform aim;
+
+        /// <summary>Called right after spawning, before the particles play.</summary>
+        public void OnSpawn(bool pipeMouth)
+        {
+            if (pipeMouth && sprayRoot) sprayRoot.localPosition += new Vector3(pipeShift, 0f, 0f);
+            var end = transform.parent;
+            if (!aim || !end) return;
+            var owner = TopSprite(end);
+            if (!owner && end.parent) owner = end.parent.GetComponent<SpriteRenderer>();
+            float width = owner && owner.sprite ? owner.sprite.bounds.size.y * Mathf.Abs(owner.transform.lossyScale.y) : 1f;
+            Vector3 up = end.up; up.z = 0f;
+            aim.SetPositionAndRotation(end.position, Quaternion.Euler(0f, 0f, Mathf.Atan2(-up.x, up.y) * Mathf.Rad2Deg));
+            SetWorldScale(aim, width);
+            aim.localScale = Vector3.one * Mathf.Abs(aim.localScale.x);   // layers are tilted onto Z: keep the scale uniform
+        }
 
         void LateUpdate()
         {

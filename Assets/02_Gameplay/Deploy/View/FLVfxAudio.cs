@@ -349,14 +349,14 @@ namespace FlowLegend
         /// <summary>Water leaking from an open pipe end.</summary>
         public void StartPipeLeak(Transform openEnd) => StartLeak(openEnd, pipeLeakWater, pipeStream);
 
-        /// <summary>Plumber Rush: leak with a per-liquid prefab (VFX_Leak_&lt;liquid&gt;); falls back to the water leak. The FL
+        /// <summary>Plumber Rush: leak with a per-liquid prefab (vfx_leak_&lt;liquid&gt;); falls back to the water leak. The FL
         /// liquid stream runs only when the prefab's FLLeakFx2D asks for it (water).</summary>
         public void StartLeakFx(Transform openEnd, GameObject prefab, bool hose)
         {
             var s = hose ? hoseStream : pipeStream;
             if (!prefab) { StartLeak(openEnd, hose ? hoseLeakWater : pipeLeakWater, s); return; }
             var lf = prefab.GetComponent<FLLeakFx2D>();
-            StartLeak(openEnd, prefab, s, !lf || lf.liquidStream);
+            StartLeak(openEnd, prefab, s, !lf || lf.liquidStream, !hose);
         }
 
         public void StopLeak(Transform openEnd)
@@ -367,7 +367,7 @@ namespace FlowLegend
             RemoveStreams(go); StopAll(go); Destroy(go, oneShotLifetime);
         }
 
-        void StartLeak(Transform openEnd, GameObject prefab, LiquidStreamSettings s, bool stream = true)
+        void StartLeak(Transform openEnd, GameObject prefab, LiquidStreamSettings s, bool stream = true, bool pipeMouth = false)
         {
             if (!openEnd || !prefab || _leaks.ContainsKey(openEnd)) return;
             var owner = TopSprite(openEnd);
@@ -375,6 +375,7 @@ namespace FlowLegend
             if (!owner && openEnd.parent) owner = openEnd.parent.GetComponent<SpriteRenderer>();
             var go = Instantiate(prefab, openEnd, false);
             _leaks[openEnd] = go;
+            if (go.TryGetComponent<FLLeakFx2D>(out var leak)) leak.OnSpawn(pipeMouth);
             // Like the shower muzzle: the burst draws just behind the open-end connector sprite, so the connector art
             // covers its base. Every sub-system keeps its prefab order relative to the others (top one = owner - 1).
             if (owner) SortBelow(go, owner);

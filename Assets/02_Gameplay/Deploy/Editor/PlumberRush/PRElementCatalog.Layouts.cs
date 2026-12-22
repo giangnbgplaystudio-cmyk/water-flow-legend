@@ -7,7 +7,7 @@ namespace FlowLegend.PlumberRush.EditorTools
     /// <summary>Hình placeholder khi part chưa có PNG.</summary>
     internal enum PRShape { Rect, HBand, Ellipse, Ring, Triangle, Frame }
 
-    /// <summary>Một part prefab dùng chung: PR_Part_&lt;id&gt;.prefab trong Prefabs/PlumberRush/Parts/&lt;group&gt;/.</summary>
+    /// <summary>Một part prefab dùng chung: part_&lt;id&gt;.prefab trong Prefabs/PlumberRush/Parts/&lt;group&gt;/.</summary>
     internal class PRPartSpec
     {
         public string id;

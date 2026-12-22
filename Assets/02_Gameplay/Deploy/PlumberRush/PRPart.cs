@@ -5,7 +5,7 @@ using UnityEngine;
 namespace FlowLegend.PlumberRush
 {
     /// <summary>
-    /// Root của một part prefab dùng chung (PR_Part_*.prefab): ống thẳng, cút, miệng ống, núm xoay, thân bình...
+    /// Root của một part prefab dùng chung (part_*.prefab): ống thẳng, cút, miệng ống, núm xoay, thân bình...
     /// Element prefab lồng (nested) các part này; thay PNG hoặc sửa part prefab thì mọi element dùng nó đổi theo.
     /// <see cref="anchors"/> là các điểm gắn (unit, toạ độ local), ví dụ "outlet" của thân bình.
     /// </summary>

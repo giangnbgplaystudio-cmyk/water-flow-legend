@@ -24,17 +24,17 @@ Nguồn: `CONTRACT.md` của task, GDD `Assets/GDD/Plumber-Rush-Master-Design.xl
 - Part có `deriveFrom` (dải nước `PipeFillOverlay_Tiled`, `PipeElbowFill`, `JointTBodyFill`, `JointCrossBodyFill`) do builder **sinh PNG**: lấy bóng alpha của art nguồn (d_1, d_2, d_4, d_3), co vào `deriveErode` px, tô trắng. Art nguồn đổi thì lần Build sau sinh lại. Không vẽ tay các file này.
 - Part nào chưa có PNG thì builder **tự sinh PNG placeholder** (khối màu đơn giản) ngay tại đúng đường dẫn đó, nên builder không bao giờ dừng vì thiếu art. PNG placeholder được đánh dấu bằng md5 trong `userData` của importer. Khi PNG thật ghi đè lên, dấu này không còn khớp, nên Validate thôi báo "placeholder".
 
-Cấu trúc một **part prefab**, đặt ở `Prefabs/PlumberRush/Parts/<Group>/PR_Part_<Id>.prefab`:
+Cấu trúc một **part prefab**, đặt ở `Prefabs/PlumberRush/Parts/<Group>/part_<id>.prefab`:
 
 ```
-PR_Part_<Id>           (PRPart: partId + anchors; SpriteRenderer Simple hoặc Tiled)
-PR_Part_TankOutlet_n   (part ghép: chỉ chứa instance lồng của PipeStraight / PipeElbow / JointHub / PipeMouth)
+part_<id>           (PRPart: partId + anchors; SpriteRenderer Simple hoặc Tiled)
+part_tank_outlet_n   (part ghép: chỉ chứa instance lồng của PipeStraight / PipeElbow / JointHub / PipeMouth)
 ```
 
-Cấu trúc một **element prefab**, đặt ở `Prefabs/PlumberRush/<Category>/PR_<Pascal>.prefab`:
+Cấu trúc một **element prefab**, đặt ở `Prefabs/PlumberRush/<Category>/<id>.prefab`:
 
 ```
-PR_<Pascal>              (PRElementView)
+<id>              (PRElementView)
 └─ RotationRoot          (xoay theo rotationStep, chiều kim đồng hồ)
    ├─ Base               (luôn bật: các instance part lồng, ví dụ ống, cút, miệng, núm xoay)
    ├─ <state 1>          (nhóm part chỉ bật ở state này, ví dụ PipeFillOverlay_Tiled khi "filled")
@@ -59,10 +59,10 @@ PR_<Pascal>              (PRElementView)
 | Loại | Đường dẫn |
 |---|---|
 | Sprite part (art dùng chung) | `Assets/02_Gameplay/Res/Sprites/PlumberRush2D/Parts/<Group>/<PartId>.png` |
-| Prefab part | `Assets/02_Gameplay/Res/Prefabs/PlumberRush/Parts/<Group>/PR_Part_<PartId>.prefab` |
+| Prefab part | `Assets/02_Gameplay/Res/Prefabs/PlumberRush/Parts/<Group>/part_<part_id>.prefab` |
 | Sprite nguyên element (icon palette, fallback 1 sprite) | `Assets/02_Gameplay/Res/Sprites/PlumberRush2D/<Category>/<id>/<id>__<state>.png` |
 | Sprite chất | `Assets/02_Gameplay/Res/Sprites/PlumberRush2D/Liquids/<liquid_id>/icon.png`, `label.png` |
-| Prefab | `Assets/02_Gameplay/Res/Prefabs/PlumberRush/<Category>/PR_<Pascal>.prefab` |
+| Prefab | `Assets/02_Gameplay/Res/Prefabs/PlumberRush/<Category>/<id>.prefab` |
 | Định nghĩa chất | `Assets/02_Gameplay/Res/Data/PlumberRush/Liquids/PRLiquid_<id>.asset` |
 | Định nghĩa phần tử | `Assets/02_Gameplay/Res/Data/PlumberRush/Elements/PRElement_<id>.asset` |
 | Thư viện | `Assets/02_Gameplay/Res/Data/PlumberRush/PRLiquidLibrary.asset`, `PRElementLibrary.asset` |
@@ -78,46 +78,46 @@ PR_<Pascal>              (PRElementView)
 
 | id | Tên | Category | Rules | Từ màn | States | Xoay | Prefab |
 |---|---|---|---|---|---|---|---|
-| joint_i_rot | Khớp thẳng xoay | Joints | gdd | 1 | empty, filled | 0/90 | Joints/PR_JointIRot.prefab |
-| joint_i_fixed | Khớp thẳng cố định | Joints | gdd | 1 | empty, filled | – | Joints/PR_JointIFixed.prefab |
-| joint_l_rot | Khớp chữ L xoay | Joints | gdd | 2 | empty, filled | 0/90/180/270 | Joints/PR_JointLRot.prefab |
-| joint_l_fixed | Khớp chữ L cố định | Joints | gdd | 1 | empty, filled | – | Joints/PR_JointLFixed.prefab |
-| joint_t_rot | Khớp chữ T xoay | Joints | gdd | 4 | empty, filled | 0/90/180/270 | Joints/PR_JointTRot.prefab |
-| joint_t_fixed | Khớp chữ T cố định | Joints | gdd | 1 | empty, filled | – | Joints/PR_JointTFixed.prefab |
-| end_cap | Đầu bịt xám | Joints | gdd | 4 | default | – | Joints/PR_EndCap.prefab |
-| tank_rigid_pipe | Ống cứng của bình | Sources | gdd | 3 | empty, filled | – | Sources/PR_TankRigidPipe.prefab |
-| hose_spring | Ống lò xo (hành vi tham chiếu: FLCorrugatedHose) | Hoses | gdd | 1 | idle, wet | – | Hoses/PR_HoseSpring.prefab |
-| hose_spring_preplugged | Ống cắm sẵn (`isWrongPreplug` = cắm nhầm sẵn, từ màn 5) | Hoses | gdd | 1 | idle, wet | – | Hoses/PR_HoseSpringPreplugged.prefab |
-| tub_1tap | Bồn bác thợ 1 vòi | Sources | gdd | 1 | default | – | Sources/PR_Tub1tap.prefab |
-| tub_2tap | Bồn 2 vòi | Sources | gdd | 4 | default | – | Sources/PR_Tub2tap.prefab |
-| tank_corner | Bình góc phải (bình có van: valve_lock / valve_open_decoy) | Sources | gdd | 3 | gas, xang, soap | – | Sources/PR_TankCorner.prefab |
-| tank_mid | Bình giữa tầng | Sources | gdd | 2 | gas, xang, soap | – | Sources/PR_TankMid.prefab |
-| valve_lock | Van khoá sẵn | Valves | gdd | 3 | locked, open | – | Valves/PR_ValveLock.prefab |
-| valve_open_decoy | Bình mồi (van mở sẵn) | Valves | gdd | 5 | open_leaking, locked | – | Valves/PR_ValveOpenDecoy.prefab |
-| customer_mid | Khách giữa tầng | Customers | gdd | 3 | waiting, happy | – | Customers/PR_CustomerMid.prefab |
-| customer_mix_badge | Huy hiệu khách pha | Customers | gdd | 6 | waiting_one, done | – | Customers/PR_CustomerMixBadge.prefab |
-| fx_leak | FX rò rỉ (tô theo chất) | FX | gdd | 1 | default | – | FX/PR_FxLeak.prefab |
-| fx_oops | FX toang | FX | gdd | 1 | default | – | FX/PR_FxOops.prefab |
+| joint_i_rot | Khớp thẳng xoay | Joints | gdd | 1 | empty, filled | 0/90 | Joints/joint_i_rot.prefab |
+| joint_i_fixed | Khớp thẳng cố định | Joints | gdd | 1 | empty, filled | – | Joints/joint_i_fixed.prefab |
+| joint_l_rot | Khớp chữ L xoay | Joints | gdd | 2 | empty, filled | 0/90/180/270 | Joints/joint_l_rot.prefab |
+| joint_l_fixed | Khớp chữ L cố định | Joints | gdd | 1 | empty, filled | – | Joints/joint_l_fixed.prefab |
+| joint_t_rot | Khớp chữ T xoay | Joints | gdd | 4 | empty, filled | 0/90/180/270 | Joints/joint_t_rot.prefab |
+| joint_t_fixed | Khớp chữ T cố định | Joints | gdd | 1 | empty, filled | – | Joints/joint_t_fixed.prefab |
+| end_cap | Đầu bịt xám | Joints | gdd | 4 | default | – | Joints/end_cap.prefab |
+| tank_rigid_pipe | Ống cứng của bình | Sources | gdd | 3 | empty, filled | – | Sources/tank_rigid_pipe.prefab |
+| hose_spring | Ống lò xo (hành vi tham chiếu: FLCorrugatedHose) | Hoses | gdd | 1 | idle, wet | – | Hoses/hose_spring.prefab |
+| hose_spring_preplugged | Ống cắm sẵn (`isWrongPreplug` = cắm nhầm sẵn, từ màn 5) | Hoses | gdd | 1 | idle, wet | – | Hoses/hose_spring_preplugged.prefab |
+| tub_1tap | Bồn bác thợ 1 vòi | Sources | gdd | 1 | default | – | Sources/tub1tap.prefab |
+| tub_2tap | Bồn 2 vòi | Sources | gdd | 4 | default | – | Sources/tub2tap.prefab |
+| tank_corner | Bình góc phải (bình có van: valve_lock / valve_open_decoy) | Sources | gdd | 3 | gas, xang, soap | – | Sources/tank_corner.prefab |
+| tank_mid | Bình giữa tầng | Sources | gdd | 2 | gas, xang, soap | – | Sources/tank_mid.prefab |
+| valve_lock | Van khoá sẵn | Valves | gdd | 3 | locked, open | – | Valves/valve_lock.prefab |
+| valve_open_decoy | Bình mồi (van mở sẵn) | Valves | gdd | 5 | open_leaking, locked | – | Valves/valve_open_decoy.prefab |
+| customer_mid | Khách giữa tầng | Customers | gdd | 3 | waiting, happy | – | Customers/customer_mid.prefab |
+| customer_mix_badge | Huy hiệu khách pha | Customers | gdd | 6 | waiting_one, done | – | Customers/customer_mix_badge.prefab |
+| fx_leak | FX rò rỉ (tô theo chất) | FX | gdd | 1 | default | – | FX/fx_leak.prefab |
+| fx_oops | FX toang | FX | gdd | 1 | default | – | FX/fx_oops.prefab |
 
 ### 2.2 Mười lăm khách (Customers_15, rules = gdd, states: waiting, happy)
 
 | id | Tên | Chất cần | Từ màn | Prefab |
 |---|---|---|---|---|
-| cust_fishtank | Bể cá | water | 1 | Customers/PR_CustFishtank.prefab |
-| cust_plant | Chậu cây | water | 0 | Customers/PR_CustPlant.prefab |
-| cust_bathtub | Bồn tắm | water | 0 | Customers/PR_CustBathtub.prefab |
-| cust_hotpot | Bếp lẩu | gas | 0 | Customers/PR_CustHotpot.prefab |
-| cust_cake | Bánh sinh nhật | gas | 0 | Customers/PR_CustCake.prefab |
-| cust_grill | Bếp nướng | gas | 0 | Customers/PR_CustGrill.prefab |
-| cust_motorbike | Xe máy | xang | 0 | Customers/PR_CustMotorbike.prefab |
-| cust_oillamp | Đèn dầu | xang | 0 | Customers/PR_CustOillamp.prefab |
-| cust_fryer | Chảo chiên | xang | 0 | Customers/PR_CustFryer.prefab |
-| cust_dog | Cún | soap | 0 | Customers/PR_CustDog.prefab |
-| cust_dishes | Chồng bát | soap | 0 | Customers/PR_CustDishes.prefab |
-| cust_washer | Máy giặt | soap | 0 | Customers/PR_CustWasher.prefab |
-| cust_bubblemachine | Máy thổi bong bóng | water + soap | 6 | Customers/PR_CustBubblemachine.prefab |
-| cust_teapot | Ấm trà | water + gas | 6 | Customers/PR_CustTeapot.prefab |
-| cust_fireworks | Pháo hoa | gas + xang | 6 | Customers/PR_CustFireworks.prefab |
+| cust_fishtank | Bể cá | water | 1 | Customers/cust_fishtank.prefab |
+| cust_plant | Chậu cây | water | 0 | Customers/cust_plant.prefab |
+| cust_bathtub | Bồn tắm | water | 0 | Customers/cust_bathtub.prefab |
+| cust_hotpot | Bếp lẩu | gas | 0 | Customers/cust_hotpot.prefab |
+| cust_cake | Bánh sinh nhật | gas | 0 | Customers/cust_cake.prefab |
+| cust_grill | Bếp nướng | gas | 0 | Customers/cust_grill.prefab |
+| cust_motorbike | Xe máy | xang | 0 | Customers/cust_motorbike.prefab |
+| cust_oillamp | Đèn dầu | xang | 0 | Customers/cust_oillamp.prefab |
+| cust_fryer | Chảo chiên | xang | 0 | Customers/cust_fryer.prefab |
+| cust_dog | Cún | soap | 0 | Customers/cust_dog.prefab |
+| cust_dishes | Chồng bát | soap | 0 | Customers/cust_dishes.prefab |
+| cust_washer | Máy giặt | soap | 0 | Customers/cust_washer.prefab |
+| cust_bubblemachine | Máy thổi bong bóng | water + soap | 6 | Customers/cust_bubblemachine.prefab |
+| cust_teapot | Ấm trà | water + gas | 6 | Customers/cust_teapot.prefab |
+| cust_fireworks | Pháo hoa | gas + xang | 6 | Customers/cust_fireworks.prefab |
 
 ### 2.3 Khớp mới (7.png) và van (8.png): rules = visual, dự kiến dùng sau màn 30
 
@@ -125,37 +125,37 @@ GD đã chốt: các khớp và van này **không dùng trong 30 màn đầu** m
 
 | id | Tên | Category | States | Xoay | Prefab |
 |---|---|---|---|---|---|
-| joint_cross | Khớp chữ thập | Joints | empty, filled | – | Joints/PR_JointCross.prefab |
-| joint_overpass | Khớp cầu vượt | Joints | empty, horizontal_only, two_liquids | – | Joints/PR_JointOverpass.prefab |
-| joint_u | Khớp chữ U | Joints | default | 0/90/180/270 | Joints/PR_JointU.prefab |
-| joint_z | Khớp chữ Z | Joints | default | 0/90 | Joints/PR_JointZ.prefab |
-| joint_i_long | Khớp thẳng dài | Joints | horizontal, vertical | – | Joints/PR_JointILong.prefab |
-| joint_l_wide | Khớp L rộng | Joints | default | 0/90/180/270 | Joints/PR_JointLWide.prefab |
-| joint_l_double | Khớp L đôi | Joints | default, two_liquids | 0/90 | Joints/PR_JointLDouble.prefab |
-| mix_bulb | Bầu pha | Joints | empty, one_liquid, mixed | – | Joints/PR_MixBulb.prefab |
-| joint_oneway | Khớp một chiều | Joints | forward, reverse | – | Joints/PR_JointOneway.prefab |
-| joint_t_valve | Khớp T có van | Joints | locked, open | – | Joints/PR_JointTValve.prefab |
-| joint_slider | Khớp trượt | Joints | left, middle, right | – | Joints/PR_JointSlider.prefab |
-| pipe_cross_floor | Ống xuyên tầng | Joints (theo manifest) | empty, filled | – | Joints/PR_PipeCrossFloor.prefab |
-| valve_inline | Van thẳng | Valves | locked, open | – | Valves/PR_ValveInline.prefab |
-| valve_corner | Van góc | Valves | locked, open | – | Valves/PR_ValveCorner.prefab |
-| valve_diverter | Van chia hướng | Valves | left, right | – | Valves/PR_ValveDiverter.prefab |
-| valve_timer | Van hẹn giờ | Valves | open, locked | – | Valves/PR_ValveTimer.prefab |
-| valve_linked | Van liên động | Valves | top_open, bottom_open | – | Valves/PR_ValveLinked.prefab |
+| joint_cross | Khớp chữ thập | Joints | empty, filled | – | Joints/joint_cross.prefab |
+| joint_overpass | Khớp cầu vượt | Joints | empty, horizontal_only, two_liquids | – | Joints/joint_overpass.prefab |
+| joint_u | Khớp chữ U | Joints | default | 0/90/180/270 | Joints/joint_u.prefab |
+| joint_z | Khớp chữ Z | Joints | default | 0/90 | Joints/joint_z.prefab |
+| joint_i_long | Khớp thẳng dài | Joints | horizontal, vertical | – | Joints/joint_i_long.prefab |
+| joint_l_wide | Khớp L rộng | Joints | default | 0/90/180/270 | Joints/joint_l_wide.prefab |
+| joint_l_double | Khớp L đôi | Joints | default, two_liquids | 0/90 | Joints/joint_l_double.prefab |
+| mix_bulb | Bầu pha | Joints | empty, one_liquid, mixed | – | Joints/mix_bulb.prefab |
+| joint_oneway | Khớp một chiều | Joints | forward, reverse | – | Joints/joint_oneway.prefab |
+| joint_t_valve | Khớp T có van | Joints | locked, open | – | Joints/joint_t_valve.prefab |
+| joint_slider | Khớp trượt | Joints | left, middle, right | – | Joints/joint_slider.prefab |
+| pipe_cross_floor | Ống xuyên tầng | Joints (theo manifest) | empty, filled | – | Joints/pipe_cross_floor.prefab |
+| valve_inline | Van thẳng | Valves | locked, open | – | Valves/valve_inline.prefab |
+| valve_corner | Van góc | Valves | locked, open | – | Valves/valve_corner.prefab |
+| valve_diverter | Van chia hướng | Valves | left, right | – | Valves/valve_diverter.prefab |
+| valve_timer | Van hẹn giờ | Valves | open, locked | – | Valves/valve_timer.prefab |
+| valve_linked | Van liên động | Valves | top_open, bottom_open | – | Valves/valve_linked.prefab |
 
 ### 2.4 Bình theo chất (9.png, rules = visual)
 
 | id | Tên | Category | States | Prefab |
 |---|---|---|---|---|
-| tank_liquid_<chất>_1out / _2out / _3out | Bình <chất> 1, 2 hoặc 3 cửa ra | Sources | default | Sources/PR_TankLiquid<Chất>1out.prefab ... |
-| tub_roof_1tap | Bồn mái 1 vòi | Sources | default | Sources/PR_TubRoof1tap.prefab |
-| tub_roof_2tap | Bồn mái 2 vòi | Sources | default | Sources/PR_TubRoof2tap.prefab |
+| tank_liquid_<chất>_1out / _2out / _3out | Bình <chất> 1, 2 hoặc 3 cửa ra | Sources | default | Sources/tank_liquid<Chất>1out.prefab ... |
+| tub_roof_1tap | Bồn mái 1 vòi | Sources | default | Sources/tub_roof1tap.prefab |
+| tub_roof_2tap | Bồn mái 2 vòi | Sources | default | Sources/tub_roof2tap.prefab |
 
 - `<chất>` là một trong **15 chất** (mục 3): 12 chất art của 9.png, cộng gas, xang và soap.
-- Tổng cộng có **45 bình**. Ví dụ: `tank_liquid_hotwater_2out` có prefab `Sources/PR_TankLiquidHotwater2out.prefab`.
+- Tổng cộng có **45 bình**. Ví dụ: `tank_liquid_hotwater_2out` có prefab `Sources/tank_liquid_hotwater2out.prefab`.
 - Mỗi bình = `TankBody_<chất>` (ở gốc) + `TankOutlet_<n>` (gắn ở anchor `outlet` của thân).
   - Thay `TankBody_water.png` thì 3 bình nước đổi theo.
-  - Sửa `PR_Part_TankOutlet_2` thì 15 bình 2 cửa và `tub_roof_2tap` đổi theo.
+  - Sửa `part_tank_outlet_2` thì 15 bình 2 cửa và `tub_roof_2tap` đổi theo.
 
 ## 3. Bảng chất lỏng (15 chất riêng biệt)
 
@@ -209,7 +209,7 @@ Nguồn: export PSD của designer, gồm mỗi layer một PNG, file `.cor` ghi
 | hand.png | UI/TutorialHand | Pivot ở đầu ngón tay |
 | bình nước_2.png + bình nước_1.png | Tank/TubBody + Tank/TubLid | Nắp gắn ở anchor `lid` (lệch +117 px theo file .cor) |
 | gas.png / xăng.png / xà bông.png | Tank/CornerTankBody_* và MidTankBody_* | Anchor `rigidPipe` ở nắp trên. Không dùng cho TankBody_* (bình 9.png có ống ra phía dưới) |
-| man_1.png + man_2.png | Character/PlumberBody + PlumberHands → part ghép Character/PR_Part_Plumber | Tay ở order 12, trên đồ đang cầm |
+| man_1.png + man_2.png | Character/PlumberBody + PlumberHands → part ghép Character/part_plumber | Tay ở order 12, trên đồ đang cầm |
 | bệ.png | Floor/Floor | Lát theo X |
 | UI/btn_level, UI/btn_reset, UI/TIME | (art HUD, chỉ import) | Sprite Single, PPU 140 |
 
@@ -241,7 +241,7 @@ Element được ghép từ **part dùng chung**. **Thay PNG của một part th
    - `PipeMouth` / `EndCapX` mở về phía +X, pivot ở mép phía ống;
    - `PipeElbow` nối +X và +Y, pivot ở chỗ 2 đường tâm ống gặp nhau.
 3. Dải nước (`PipeFillOverlay_Tiled`, `PipeElbowFill`) và `FX_Leak` nên vẽ **trắng hoặc xám**, vì code nhân màu chất vào. Thân bình, khách và các art khác đã có màu sẵn thì không bị tô.
-4. **Sửa part prefab** (`Prefabs/PlumberRush/Parts/<Group>/PR_Part_<Id>.prefab`) bằng tay cũng được, ví dụ thêm hiệu ứng hay chỉnh sorting order: mọi element lồng part đó đổi theo.
+4. **Sửa part prefab** (`Prefabs/PlumberRush/Parts/<Group>/part_<id>.prefab`) bằng tay cũng được, ví dụ thêm hiệu ứng hay chỉnh sorting order: mọi element lồng part đó đổi theo.
    - Builder chỉ ghi đè trên part prefab các thứ sau: `PRPart`, sprite, draw mode, size, màu và sorting order của SpriteRenderer gốc.
    - Part lá (có sprite) bị builder xoá hết GameObject con. Muốn thêm con thì tạo part ghép mới trong `PRElementCatalog.Layouts.cs`.
 5. **Không unpack** instance part trong element prefab. Nếu unpack thì element không còn nhận thay đổi của part nữa. `Validate Elements` báo những chỗ bị unpack hoặc link gãy; chạy lại `Build Elements` sẽ thay chúng bằng instance lồng đúng.
@@ -268,7 +268,7 @@ Bảng đầy đủ, tính theo bố cục hiện tại, in ra bằng menu `Flow
 | Pipe/PipeFlange (c_1) | tank_rigid_pipe, tank_corner, valve_lock, valve_open_decoy. |
 | Tank/TubLid | tub_1tap, tub_2tap. |
 | Hose/HoseBody_*, HosePlug_green/purple | hose_spring, hose_spring_preplugged. |
-| Hose/HosePlug_white, SocketHighlight; Floor/Floor; UI/TutorialHand; Character/PR_Part_Plumber | Chưa element nào dùng (sẵn sàng). |
+| Hose/HosePlug_white, SocketHighlight; Floor/Floor; UI/TutorialHand; Character/part_plumber | Chưa element nào dùng (sẵn sàng). |
 | Joint/RotKnob | joint_i_rot, joint_l_rot, joint_t_rot, joint_u, joint_z, joint_i_long, joint_l_wide, joint_l_double, joint_slider. |
 | Joint/EndCapX | end_cap. |
 | Valve/ValveWheel, ValveWheel_open, TagLock, TagOpen | valve_inline, valve_corner, valve_timer, valve_linked, joint_t_valve, valve_lock, valve_open_decoy. |

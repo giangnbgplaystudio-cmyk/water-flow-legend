@@ -11,7 +11,7 @@ namespace FlowLegend.PlumberRush.EditorTools
 {
     /// <summary>
     /// Dựng dữ liệu + prefab 2D cho các phần tử Plumber Rush theo kiểu LẮP GHÉP:
-    /// 1) part prefab dùng chung (Prefabs/PlumberRush/Parts/&lt;Group&gt;/PR_Part_&lt;Id&gt;.prefab, sprite trỏ trong Sprites/PlumberRush2D/manifest.json, xem README.md ở đó);
+    /// 1) part prefab dùng chung (Prefabs/PlumberRush/Parts/&lt;Group&gt;/part_&lt;id&gt;.prefab, sprite trỏ trong Sprites/PlumberRush2D/manifest.json, xem README.md ở đó);
     /// 2) element prefab = các instance part LỒNG (nested prefab, không unpack), đặt theo bảng bố cục PRElementCatalog.
     /// Thay PNG của part, hoặc sửa part prefab, thì mọi element dùng part đó đổi theo.
     /// Chạy lại bao nhiêu lần cũng được: sửa tại chỗ, giữ GUID của part, element, definition (kể cả prefab 1-sprite cũ).
@@ -314,8 +314,9 @@ namespace FlowLegend.PlumberRush.EditorTools
                 def.colorDark.a = 1f;
                 def.legacyLiquidType = ls.legacy;
                 icons.TryGetValue(ls.id, out var mi);
-                def.icon = LoadSprite(ResolvePath(PRMiniJson.GetString(mi, "icon")) ?? (SpriteRoot + "/Liquid/" + ls.id + "/icon.png"));
-                def.label = LoadSprite(ResolvePath(PRMiniJson.GetString(mi, "label")) ?? (SpriteRoot + "/Liquid/" + ls.id + "/label.png"));
+                def.icon = LoadSprite(ResolvePath(PRMiniJson.GetString(mi, "icon")) ?? (SpriteRoot + "/UI/Liquid/" + ls.id + "_icon.png"));
+                def.label = LoadSprite(ResolvePath(PRMiniJson.GetString(mi, "label")) ?? (SpriteRoot + "/UI/Liquid/" + ls.id + "_label.png"));
+                def.flowMaterial = AssetDatabase.LoadAssetAtPath<Material>(SpriteRoot + "/Liquid/" + ls.id + "/" + ls.id + ".mat");
                 if (def.icon != null) liquidIconCount++;
                 EditorUtility.SetDirty(def);
                 liquidList.Add(def);
@@ -328,7 +329,7 @@ namespace FlowLegend.PlumberRush.EditorTools
         }
 
         // ---------- parts ----------
-        internal static string PartPrefabPath(PRPartSpec p) => PartPrefabRoot + "/" + p.group + "/PR_Part_" + p.id + ".prefab";
+        internal static string PartPrefabPath(PRPartSpec p) => PartPrefabRoot + "/" + p.group + "/part_" + Snake(p.id) + ".prefab";
 
         private static void BuildLeafPart(Ctx ctx, PRPartSpec spec, ref int created, ref int updated, ref int placeholders)
         {
@@ -768,7 +769,7 @@ namespace FlowLegend.PlumberRush.EditorTools
                         var src = PrefabUtility.GetCorrespondingObjectFromSource(go);
                         ctx.partPrefabs.TryGetValue(p.part, out var expected);
                         if (src == null || expected == null || AssetDatabase.GetAssetPath(src) != AssetDatabase.GetAssetPath(expected))
-                            badLinks.Add(where + ": linked to " + (src != null ? AssetDatabase.GetAssetPath(src) : "nothing") + ", expected PR_Part_" + p.part);
+                            badLinks.Add(where + ": linked to " + (src != null ? AssetDatabase.GetAssetPath(src) : "nothing") + ", expected part_" + Snake(p.part));
                     }
                     foreach (var sr in rr.GetComponentsInChildren<SpriteRenderer>(true))
                         if (!PrefabUtility.IsPartOfPrefabInstance(sr.gameObject))
@@ -784,7 +785,7 @@ namespace FlowLegend.PlumberRush.EditorTools
                 {
                     var l = liquidLib.Find(ls.id);
                     if (l == null) noStates.Add("liquid " + ls.id + " (no asset)");
-                    else if (l.icon == null) missingPartSprites.Add("liquid " + ls.id + " icon (" + SpriteRoot + "/Liquid/" + ls.id + "/icon.png)");
+                    else if (l.icon == null) missingPartSprites.Add("liquid " + ls.id + " icon (" + SpriteRoot + "/UI/Liquid/" + ls.id + "_icon.png)");
                 }
 
             problems += noPrefab.Count + noStates.Count + badLinks.Count + missingPartSprites.Count + noPartPrefab.Count + placeholderParts.Count;
@@ -934,7 +935,7 @@ namespace FlowLegend.PlumberRush.EditorTools
         internal static string ConventionSpritePath(PRElementSpec spec, string state) =>
             SpriteRoot + "/" + PRElementCatalog.PartSpriteRoot + "/" + spec.id + "__" + state + ".png";
 
-        internal static string PrefabPath(PRElementSpec spec) => PrefabRoot + "/" + spec.category + "/PR_" + Pascal(spec.id) + ".prefab";
+        internal static string PrefabPath(PRElementSpec spec) => PrefabRoot + "/" + spec.category + "/" + Snake(spec.id) + ".prefab";
 
         // ---------- helpers ----------
         /// <summary>Đường dẫn trong manifest: "Assets/..." giữ nguyên, còn lại tính từ thư mục PlumberRush2D.</summary>
@@ -1021,6 +1022,14 @@ namespace FlowLegend.PlumberRush.EditorTools
             Path.Combine(Path.GetDirectoryName(Application.dataPath) ?? "", assetPath);
 
         /// <summary>joint_i_rot -> JointIRot, tank_liquid_water_1out -> TankLiquidWater1out.</summary>
+        /// <summary>Tên file prefab: "JointTBody" / "CustomerFace_happy" / "joint_l_rot" -> snake_case.</summary>
+        public static string Snake(string id)
+        {
+            var s = System.Text.RegularExpressions.Regex.Replace(id ?? "", "([A-Z])([A-Z][a-z])", "$1_$2");
+            s = System.Text.RegularExpressions.Regex.Replace(s, "([a-z0-9])([A-Z])", "$1_$2");
+            return s.Replace('-', '_').Replace(' ', '_').ToLowerInvariant();
+        }
+
         public static string Pascal(string id)
         {
             var sb = new StringBuilder();

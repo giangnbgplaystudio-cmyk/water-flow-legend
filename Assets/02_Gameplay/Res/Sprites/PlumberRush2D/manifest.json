@@ -1442,85 +1442,85 @@
   "liquids": [
     {
       "id": "water",
-      "icon": "Liquid/water/icon.png",
-      "label": "Liquid/water/label.png"
+      "icon": "UI/Liquid/water_icon.png",
+      "label": "UI/Liquid/water_label.png"
     },
     {
       "id": "fire",
-      "icon": "Liquid/fire/icon.png",
-      "label": "Liquid/fire/label.png"
+      "icon": "UI/Liquid/fire_icon.png",
+      "label": "UI/Liquid/fire_label.png"
     },
     {
       "id": "air",
-      "icon": "Liquid/air/icon.png",
-      "label": "Liquid/air/label.png"
+      "icon": "UI/Liquid/air_icon.png",
+      "label": "UI/Liquid/air_label.png"
     },
     {
       "id": "oil",
-      "icon": "Liquid/oil/icon.png",
-      "label": "Liquid/oil/label.png"
+      "icon": "UI/Liquid/oil_icon.png",
+      "label": "UI/Liquid/oil_label.png"
     },
     {
       "id": "honey",
-      "icon": "Liquid/honey/icon.png",
-      "label": "Liquid/honey/label.png"
+      "icon": "UI/Liquid/honey_icon.png",
+      "label": "UI/Liquid/honey_label.png"
     },
     {
       "id": "cold",
-      "icon": "Liquid/cold/icon.png",
-      "label": "Liquid/cold/label.png"
+      "icon": "UI/Liquid/cold_icon.png",
+      "label": "UI/Liquid/cold_label.png"
     },
     {
       "id": "foam",
-      "icon": "Liquid/foam/icon.png",
-      "label": "Liquid/foam/label.png"
+      "icon": "UI/Liquid/foam_icon.png",
+      "label": "UI/Liquid/foam_label.png"
     },
     {
       "id": "hotwater",
-      "icon": "Liquid/hotwater/icon.png",
-      "label": "Liquid/hotwater/label.png"
+      "icon": "UI/Liquid/hotwater_icon.png",
+      "label": "UI/Liquid/hotwater_label.png"
     },
     {
       "id": "milk",
-      "icon": "Liquid/milk/icon.png",
-      "label": "Liquid/milk/label.png"
+      "icon": "UI/Liquid/milk_icon.png",
+      "label": "UI/Liquid/milk_label.png"
     },
     {
       "id": "paint",
-      "icon": "Liquid/paint/icon.png",
-      "label": "Liquid/paint/label.png"
+      "icon": "UI/Liquid/paint_icon.png",
+      "label": "UI/Liquid/paint_label.png"
     },
     {
       "id": "soda",
-      "icon": "Liquid/soda/icon.png",
-      "label": "Liquid/soda/label.png"
+      "icon": "UI/Liquid/soda_icon.png",
+      "label": "UI/Liquid/soda_label.png"
     },
     {
       "id": "chocolate",
-      "icon": "Liquid/chocolate/icon.png",
-      "label": "Liquid/chocolate/label.png"
+      "icon": "UI/Liquid/chocolate_icon.png",
+      "label": "UI/Liquid/chocolate_label.png"
     },
     {
       "id": "gas",
-      "icon": "Liquid/gas/icon.png",
-      "label": "Liquid/gas/label.png"
+      "icon": "UI/Liquid/gas_icon.png",
+      "label": "UI/Liquid/gas_label.png"
     },
     {
       "id": "xang",
-      "icon": "Liquid/xang/icon.png",
-      "label": "Liquid/xang/label.png"
+      "icon": "UI/Liquid/xang_icon.png",
+      "label": "UI/Liquid/xang_label.png"
     },
     {
       "id": "soap",
-      "icon": "Liquid/soap/icon.png",
-      "label": "Liquid/soap/label.png"
+      "icon": "UI/Liquid/soap_icon.png",
+      "label": "UI/Liquid/soap_label.png"
     }
   ],
   "parts": [
     {
       "id": "PipeStraight",
       "group": "Pipe",
-      "sprite": "Pipe/pipe_straight.png",
+      "sprite": "Pipe/Basic/pipe_straight.png",
       "drawMode": "tiled",
       "pivot": [
         0.5,
@@ -1553,7 +1553,7 @@
     {
       "id": "PipeElbow",
       "group": "Pipe",
-      "sprite": "Pipe/pipe_elbow.png",
+      "sprite": "Pipe/Basic/pipe_elbow.png",
       "drawMode": "simple",
       "pivot": [
         0.8125,
@@ -1603,7 +1603,7 @@
       },
       "note": "GENERATED from Art/d_2.png.",
       "ppu": 140.0,
-      "deriveFrom": "Pipe/pipe_elbow.png",
+      "deriveFrom": "Pipe/Basic/pipe_elbow.png",
       "deriveErode": 5
     },
     {
@@ -1638,13 +1638,13 @@
         9,
         0
       ],
-      "deriveFrom": "Pipe/pipe_straight.png",
+      "deriveFrom": "Pipe/Basic/pipe_straight.png",
       "deriveErode": 5
     },
     {
       "id": "PipeMouth",
       "group": "Pipe",
-      "sprite": "Pipe/pipe_mouth.png",
+      "sprite": "Pipe/Basic/pipe_mouth.png",
       "drawMode": "simple",
       "pivot": [
         0.12,
@@ -1667,7 +1667,7 @@
     {
       "id": "RotKnob",
       "group": "Joint",
-      "sprite": "Joint/rotate_knob.png",
+      "sprite": "Pipe/Mechanic/rotate_knob.png",
       "drawMode": "simple",
       "pivot": [
         0.5,
@@ -1684,7 +1684,7 @@
     {
       "id": "EndCapX",
       "group": "Joint",
-      "sprite": "Joint/end_cap.png",
+      "sprite": "Pipe/Basic/end_cap.png",
       "drawMode": "simple",
       "pivot": [
         0.4844,
@@ -1707,7 +1707,7 @@
     {
       "id": "ValveWheel",
       "group": "Valve",
-      "sprite": "Valve/valve_closed.png",
+      "sprite": "Pipe/Mechanic/valve_closed.png",
       "drawMode": "simple",
       "pivot": [
         0.5,
@@ -1724,7 +1724,7 @@
     {
       "id": "ValveWheel_open",
       "group": "Valve",
-      "sprite": "Valve/valve_open.png",
+      "sprite": "Pipe/Mechanic/valve_open.png",
       "drawMode": "simple",
       "pivot": [
         0.5,
@@ -1741,7 +1741,7 @@
     {
       "id": "Arrow",
       "group": "Valve",
-      "sprite": "Joint/arrow.png",
+      "sprite": "Pipe/Mechanic/arrow.png",
       "drawMode": "simple",
       "pivot": [
         0.5,
@@ -1757,7 +1757,7 @@
     {
       "id": "TimerRing",
       "group": "Valve",
-      "sprite": "Valve/timer_ring.png",
+      "sprite": "Pipe/Mechanic/timer_ring.png",
       "drawMode": "simple",
       "pivot": [
         0.5,
@@ -3164,7 +3164,7 @@
     {
       "id": "MixBulb_empty",
       "group": "Complex",
-      "sprite": "Joint/mix_bulb_empty.png",
+      "sprite": "Pipe/Mechanic/mix_bulb_empty.png",
       "drawMode": "simple",
       "pivot": [
         0.5,
@@ -3179,7 +3179,7 @@
     {
       "id": "MixBulb_one_liquid",
       "group": "Complex",
-      "sprite": "Joint/mix_bulb_one_liquid.png",
+      "sprite": "Pipe/Mechanic/mix_bulb_one_liquid.png",
       "drawMode": "simple",
       "pivot": [
         0.5,
@@ -3194,7 +3194,7 @@
     {
       "id": "MixBulb_mixed",
       "group": "Complex",
-      "sprite": "Joint/mix_bulb_mixed.png",
+      "sprite": "Pipe/Mechanic/mix_bulb_mixed.png",
       "drawMode": "simple",
       "pivot": [
         0.5,
@@ -3209,7 +3209,7 @@
     {
       "id": "CrossFloor_empty",
       "group": "Complex",
-      "sprite": "Joint/cross_floor_empty.png",
+      "sprite": "Pipe/Basic/cross_floor_empty.png",
       "drawMode": "simple",
       "pivot": [
         0.5,
@@ -3224,7 +3224,7 @@
     {
       "id": "CrossFloor_filled",
       "group": "Complex",
-      "sprite": "Joint/cross_floor_filled.png",
+      "sprite": "Pipe/Basic/cross_floor_filled.png",
       "drawMode": "simple",
       "pivot": [
         0.5,
@@ -3239,7 +3239,7 @@
     {
       "id": "SliderRail",
       "group": "Complex",
-      "sprite": "Joint/slider_rail.png",
+      "sprite": "Pipe/Mechanic/slider_rail.png",
       "drawMode": "simple",
       "pivot": [
         0.5,
@@ -3287,7 +3287,7 @@
     {
       "id": "PipeFlange",
       "group": "Pipe",
-      "sprite": "Pipe/pipe_flange.png",
+      "sprite": "Pipe/Basic/pipe_flange.png",
       "drawMode": "simple",
       "pivot": [
         0.4844,
@@ -3311,7 +3311,7 @@
     {
       "id": "JointTBody",
       "group": "Joint",
-      "sprite": "Joint/joint_tee.png",
+      "sprite": "Pipe/Basic/joint_tee.png",
       "drawMode": "simple",
       "pivot": [
         0.4947,
@@ -3356,14 +3356,14 @@
       ],
       "ppu": 140.0,
       "order": 2,
-      "deriveFrom": "Joint/joint_tee.png",
+      "deriveFrom": "Pipe/Basic/joint_tee.png",
       "deriveErode": 5,
       "note": "GENERATED from Art/d_4.png."
     },
     {
       "id": "JointCrossBody",
       "group": "Joint",
-      "sprite": "Joint/joint_cross.png",
+      "sprite": "Pipe/Basic/joint_cross.png",
       "drawMode": "simple",
       "pivot": [
         0.5,
@@ -3412,7 +3412,7 @@
       ],
       "ppu": 140.0,
       "order": 2,
-      "deriveFrom": "Joint/joint_cross.png",
+      "deriveFrom": "Pipe/Basic/joint_cross.png",
       "deriveErode": 5,
       "note": "GENERATED from Art/d_3.png."
     },

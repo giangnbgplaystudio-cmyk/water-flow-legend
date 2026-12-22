@@ -90,6 +90,10 @@ namespace FlowLegend
         /// <summary>External fill enters at the free end (mirror of the forward fill, as for FLPipe reverse input).</summary>
         [System.NonSerialized] public bool externalReverse;
         [System.NonSerialized] public Color externalCore, externalBorder;
+        /// <summary>Plumber Rush: material of the liquid (flow texture, tile, speed); null = flat FL colours.</summary>
+        [System.NonSerialized] public Material externalFlowMaterial;
+        static readonly int FlowTexId = Shader.PropertyToID("_FlowTex"), FlowOnId = Shader.PropertyToID("_FlowOn"),
+            FlowTileId = Shader.PropertyToID("_TileSize"), FlowSpeedId = Shader.PropertyToID("_FlowSpeed");
         // ESTIMATED: the tip (following the trailing node) may not face more than this away from the start->tip chord,
         // otherwise the tube folds back into its own cap when the drag reverses
         const float MaxTipFacingFromChord = 90f;
@@ -1131,6 +1135,15 @@ namespace FlowLegend
                 _mpb.SetColor(WaterColorId, externalCore);
                 _mpb.SetColor(WaterBorderId, externalBorder);
                 _mpb.SetInt(FillingId, f > 0f && f < 1f ? 1 : 0);
+                var flowTex = externalFlowMaterial ? externalFlowMaterial.GetTexture(FlowTexId) : null;
+                _mpb.SetFloat(FlowOnId, flowTex ? 1f : 0f);
+                if (flowTex)
+                {
+                    _mpb.SetTexture(FlowTexId, flowTex);
+                    _mpb.SetFloat(FlowTileId, externalFlowMaterial.GetFloat(FlowTileId));
+                    float v = externalFlowMaterial.GetFloat(FlowSpeedId);
+                    _mpb.SetFloat(FlowSpeedId, externalReverse ? -v : v);
+                }
             }
             else if (pipe == null)
             {

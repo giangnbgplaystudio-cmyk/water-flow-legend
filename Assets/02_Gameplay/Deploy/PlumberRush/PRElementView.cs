@@ -85,10 +85,18 @@ namespace FlowLegend.PlumberRush
         public void ApplyLiquid()
         {
             if (liquid != null && !string.IsNullOrEmpty(liquid.id) && HasState(liquid.id)) SetState(liquid.id);
-            var c = liquid != null ? liquid.color : Color.white;
             if (liquidTinted == null) return;
-            foreach (var sr in liquidTinted)
-                if (sr != null && sr.color != c) sr.color = c;
+            foreach (var sr in liquidTinted) Paint(sr, liquid);
+        }
+
+        /// <summary>Vẽ chất lỏng lên một sprite "fill": material riêng của chất (flow.png) nếu có, không thì tô màu phẳng.</summary>
+        public static void Paint(SpriteRenderer sr, PRLiquidDefinition liquid)
+        {
+            if (sr == null) return;
+            var mat = liquid != null ? liquid.flowMaterial : null;
+            if (mat != null && sr.sharedMaterial != mat) sr.sharedMaterial = mat;
+            var c = liquid != null && mat == null ? liquid.color : Color.white;
+            if (sr.color != c) sr.color = c;
         }
 
         /// <summary>Xoay thêm 1 bước theo chiều kim đồng hồ.</summary>

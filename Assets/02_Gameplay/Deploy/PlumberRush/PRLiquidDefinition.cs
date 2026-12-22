@@ -18,6 +18,9 @@ namespace FlowLegend.PlumberRush
         public Color color = Color.white;
         public Color colorDark = Color.gray;
 
+        [Tooltip("Hình chất lỏng chảy trong ống / vòi: Sprites/PlumberRush2D/Liquid/<id>/<id>.mat (shader Liquid/liquid.shader + flow.png). Trống = tô màu phẳng.")]
+        public Material flowMaterial;
+
         public Sprite icon;
         public Sprite label;
 
@@ -25,10 +28,8 @@ namespace FlowLegend.PlumberRush
         public int legacyLiquidType = -1;
 
         [Header("Leak FX (Res/Prefabs/PlumberRush/FX/Leak, built by FlowLegend/Plumber Rush/Build Leak FX)")]
-        [Tooltip("Rò từ đầu ống cứng / miệng phần tử (bản FL: VFX_Pipe_<liquid>).")]
+        [Tooltip("Tia rò của chất này: vfx_leak_<id>, dùng chung cho đầu ống cứng và đầu vòi mềm.")]
         public GameObject leakFxPrefab;
-        [Tooltip("Rò từ đầu vòi mềm đang hở (bản FL: VFX_Hose_<liquid>). Trống = dùng leakFxPrefab.")]
-        public GameObject leakFxHosePrefab;
 
         public bool HasLegacyType => legacyLiquidType >= 0;
     }
