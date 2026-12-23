@@ -36,7 +36,7 @@ Assets/
 ├─ GDD/                    Plumber-Rush-Master-Design.xlsx (nguồn sinh màn)
 ├─ 03_ThirdParty/          thư viện bên thứ 3 (DevoidFramework, TigerForge, Joystick Pack, Spine, …)
 ├─ 04_Environment/         file môi trường (keystore, config SDK)
-├─ Resources/              gộp mọi Resources (luật Base); file màn ở Levels/Level_{n}.txt (n = 1–30)
+├─ Resources/              gộp mọi Resources (luật Base); file màn ở Levels/Level_{n}.txt (n = 1, 2...; game tự đếm)
 ├─ StreamingAssets/
 └─ Plugins/, Settings/ (URP), SDK (MaxSdk, Firebase, PlayFab, …)
 ```

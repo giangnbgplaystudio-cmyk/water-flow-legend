@@ -8,7 +8,7 @@ Tham khảo hành vi rò từ video gameplay Flow Legends (lửa: ngọn vàng +
 
 | Chất | Tia rò |
 |---|---|
-| water | Tia nước xanh trắng + dòng nước (bản đã duyệt) |
+| water | Nước sủi ngắn sát miệng, văng vài giọt to |
 | hotwater | Tia nước hồng, hơi nước trắng bốc lên |
 | gas | Gốc lửa xanh, ngọn vàng cam, **khói đen** cuộn lên, tàn lửa |
 | fire | Ngọn lửa lớn, nhiều tàn lửa, khói nâu mỏng |
@@ -27,3 +27,5 @@ Tham khảo hành vi rò từ video gameplay Flow Legends (lửa: ngọn vàng +
 Sửa: chỉnh trực tiếp prefab, hoặc sửa `Layers()` trong `Deploy/Editor/Elements/LeakFxBuilder.cs` rồi chạy menu
 **Water Flow/Build Leak FX (15 liquids)**. Menu dựng lại cả 15 prefab, **ghi đè chỉnh tay**.
 Texture hạt: `Res/VFX/Leak/leak_*.png`.
+
+Dấu "!" ở chỗ rò: tắt mặc định, bật lại bằng `Show Badge` trên component LeakFx của prefab.

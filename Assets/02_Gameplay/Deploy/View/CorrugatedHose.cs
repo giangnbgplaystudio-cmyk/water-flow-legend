@@ -77,6 +77,8 @@ namespace WaterFlow
         /// <summary>Liquid in the hose: visible part 0..1 from the fixed start, or from the free end when reversed.</summary>
         [System.NonSerialized] public bool showLiquid;
         [System.NonSerialized] public float liquidFill;
+        /// <summary>Draining: the first part of the way (0..1 from the inlet) that is empty again.</summary>
+        [System.NonSerialized] public float liquidTail;
         [System.NonSerialized] public bool liquidReverse;
         [System.NonSerialized] public Color liquidCore, liquidBorder;
         // the tip follows the trailing node, but only this far (degrees) off the way one round bend from the fixed end would
@@ -679,7 +681,7 @@ namespace WaterFlow
                 float start = SwayStart * Mathf.Abs(Outward().x);
                 _sway = start * Mathf.Cos(_swayPhase); _swayVel = start * omega * Mathf.Sin(_swayPhase);
             }
-            bool pouring = showLiquid && liquidFill >= 1f && !liquidReverse;
+            bool pouring = showLiquid && liquidFill >= 1f && liquidTail <= 0f && !liquidReverse;
             if (pouring && !_wasPouring)
             {
                 if (ToStraight() != 0f) { _push = PushTime; _pushFrom = _sway; }
@@ -1000,12 +1002,12 @@ namespace WaterFlow
             _mpb.SetFloat(VisiblePartId, Mathf.Clamp01(len / VisiblePartLength));
             if (showLiquid)
             {
-                float f = Mathf.Clamp01(liquidFill);
-                _mpb.SetFloat(WaterStartId, liquidReverse ? Mathf.Lerp(LiquidEnd, LiquidStart, f) : LiquidStart);
-                _mpb.SetFloat(WaterEndId, liquidReverse ? LiquidEnd : Mathf.Lerp(LiquidStart, LiquidEnd, f));
+                float f = Mathf.Clamp01(liquidFill), g = Mathf.Clamp01(liquidTail);
+                _mpb.SetFloat(WaterStartId, liquidReverse ? Mathf.Lerp(LiquidEnd, LiquidStart, f) : Mathf.Lerp(LiquidStart, LiquidEnd, g));
+                _mpb.SetFloat(WaterEndId, liquidReverse ? Mathf.Lerp(LiquidEnd, LiquidStart, g) : Mathf.Lerp(LiquidStart, LiquidEnd, f));
                 _mpb.SetColor(WaterColorId, liquidCore);
                 _mpb.SetColor(WaterBorderId, liquidBorder);
-                _mpb.SetInt(FillingId, f > 0f && f < 1f ? 1 : 0);
+                _mpb.SetInt(FillingId, (f > 0f && f < 1f) || g > 0f ? 1 : 0);
             }
             else
             {

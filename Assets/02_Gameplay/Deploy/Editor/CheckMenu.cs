@@ -7,13 +7,13 @@ namespace WaterFlow.EditorTools
     /// <summary>Menus that run the automatic checks: autoplay, clearance, overlap, input probe (in Play) and the EditMode tests.</summary>
     public static class CheckMenu
     {
-        [MenuItem("Water Flow/Autoplay All (levels 1-30)")]
+        [MenuItem("Water Flow/Autoplay All (every level)")]
         public static void AutoplayAll() => RunRequest("all");
 
-        [MenuItem("Water Flow/Clearance Check (levels 1-30)")]
+        [MenuItem("Water Flow/Clearance Check (every level)")]
         public static void ClearanceCheck() => RunRequest("clearance");
 
-        [MenuItem("Water Flow/Overlap Check - all states (levels 1-30)")]
+        [MenuItem("Water Flow/Overlap Check - all states (every level)")]
         public static void OverlapCheck() => RunRequest("overlap");
 
         [MenuItem("Water Flow/Input Probe (levels 1, 5)")]

@@ -10,7 +10,7 @@ namespace WaterFlow
     /// <summary>
     /// Debug driver for the GamePlay scene. Requested through PlayerPrefs <see cref="RequestKey"/> (set by the editor menus
     /// Water Flow/Autoplay All and /Input Probe before entering Play):
-    ///  - "all": every level 1..30, every puzzle: the stored solution is played through LevelController (TryApply, the same
+    ///  - "all": every level file, every puzzle: the stored solution is played through LevelController (TryApply, the same
     ///    calls the input uses); counts solved puzzles, won levels, oops and console errors; writes Temp/Autoplay.txt.
     ///  - "input:1,5": for each level, the first puzzle's solution is played through real pointer events (a virtual Mouse
     ///    device fed with InputSystem state events → BoardInput): taps on knobs / valve wheels, drags of hose eyes.
@@ -63,8 +63,9 @@ namespace WaterFlow
 
         // ------------------------------------------------------------------ all levels
 
-        public IEnumerator RunAll(bool stopPlayWhenDone, int from = 1, int to = LevelController.LevelCount)
+        public IEnumerator RunAll(bool stopPlayWhenDone, int from = 1, int to = 0)
         {
+            if (to <= 0) to = LevelController.LevelCount;
             Running = true;
             _errors = 0; _errorLines.Clear();
             Application.logMessageReceived += OnLog;
@@ -126,7 +127,7 @@ namespace WaterFlow
         public const string OverlapPath = "Temp/Overlap.txt";
 
         /// <summary>
-        /// Every puzzle of levels 1..30: <see cref="BoardView.MeasureOverlaps"/> at the start, after every solution step and
+        /// Every puzzle of all level files: <see cref="BoardView.MeasureOverlaps"/> at the start, after every solution step and
         /// in the solved state (the last step). Writes Temp/Overlap.txt (totals per state kind + every offence).
         /// </summary>
         public IEnumerator RunOverlap(bool stopPlayWhenDone)
@@ -188,7 +189,7 @@ namespace WaterFlow
 
         public const string ClearancePath = "Temp/Clearance.txt";
 
-        /// <summary>Every puzzle of levels 1..30 at its start state: element sprite gaps (all rotations) and resting hoses.</summary>
+        /// <summary>Every puzzle of all level files at its start state: element sprite gaps (all rotations) and resting hoses.</summary>
         public IEnumerator RunClearance(bool stopPlayWhenDone)
         {
             Running = true;

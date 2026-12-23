@@ -8,7 +8,7 @@ namespace WaterFlow.EditorTools
     /// Tia rò của 15 chất lỏng: mỗi chất một prefab vfx_leak_&lt;id&gt; (dùng chung cho đầu ống cứng và đầu vòi mềm),
     /// ghép từ các lớp hạt mô tả đúng tính chất của chất đó. Bảng mô tả: Docs/LeakFx.md.
     /// Mọi lớp nằm dưới "spray": +Y = hướng phun ra khỏi miệng ống, 1 đơn vị = bề rộng miệng ống (LeakFx.OnSpawn đặt lúc chạy).
-    /// Nước giữ nguyên bản tia nước đã duyệt. Chạy lại menu sẽ dựng lại cả 15 prefab (ghi đè chỉnh tay).
+    /// Chạy lại menu sẽ dựng lại cả 15 prefab (ghi đè chỉnh tay).
     /// </summary>
     public static class LeakFxBuilder
     {
@@ -36,6 +36,27 @@ namespace WaterFlow.EditorTools
             Debug.Log("[LeakFx] built " + n + " liquids");
         }
 
+        static ParticleSystem Drops(float rate, float s0, float s1, float speed, float angle)
+        {
+            var ps = Layer("drops", "leak_water_drop", rate, 0.9f, 1.2f, speed * 0.75f, speed * 1.15f, s0, s1,
+                new Color(0.2f, 0.85f, 1f), new Color(0.45f, 0.93f, 1f), angle, 0.3f, -13f);
+            Size(ps, 0.7f, 1f, 0.6f);
+            return ps;
+        }
+
+        /// <summary>Flat overlapping blobs that read as one mass: the same blobs twice (same seed), larger ones behind as the light rim.</summary>
+        static void Mass(float rate, float s0, float s1, float speed, float gravity, float life, float angle, Color body, Color rim)
+        {
+            for (int k = 0; k < (rim == body ? 1 : 2); k++)
+            {
+                float grow = k == 0 && rim != body ? 1.22f : 1f;
+                var ps = Layer(grow > 1f ? "mass_rim" : "mass", "leak_water_blob", rate, life * 0.75f, life, speed * 0.75f, speed * 1.1f,
+                    s0 * grow, s1 * grow, grow > 1f ? rim : body, grow > 1f ? rim : body, angle, 0.24f, -gravity);
+                ps.useAutoRandomSeed = false; ps.randomSeed = 7;
+                Size(ps, 0.75f, 1f, 0f);
+            }
+        }
+
         static GameObject Build(LiquidDefinition liq)
         {
             var srcGo = AssetDatabase.LoadAssetAtPath<GameObject>(Src);
@@ -45,19 +66,15 @@ namespace WaterFlow.EditorTools
             var lf = go.GetComponent<LeakFx>();
             var old = go.transform.Find("VFX_water_additional_particles");
             _mat = lf.spray.GetComponent<ParticleSystemRenderer>().sharedMaterial;
-            if (liq.id == "water") { lf.liquidStream = true; lf.sprayRoot = old; }
-            else
-            {
-                lf.liquidStream = false;
-                Object.DestroyImmediate(old.gameObject);
-                var stream = go.transform.Find("VFX_Liquid");
-                if (stream) Object.DestroyImmediate(stream.gameObject);
-                _spray = new GameObject("spray").transform;
-                _spray.SetParent(go.transform, false);
-                lf.aim = _spray;
-                Layers(liq);
-                lf.spray = _spray.GetChild(0).GetComponent<ParticleSystem>();
-            }
+            lf.liquidStream = false;
+            Object.DestroyImmediate(old.gameObject);
+            var stream = go.transform.Find("VFX_Liquid");
+            if (stream) Object.DestroyImmediate(stream.gameObject);
+            _spray = new GameObject("spray").transform;
+            _spray.SetParent(go.transform, false);
+            lf.aim = _spray;
+            Layers(liq);
+            lf.spray = _spray.GetChild(0).GetComponent<ParticleSystem>();
             string path = OutDir + "/vfx_leak_" + liq.id + ".prefab";
             go.name = Path.GetFileNameWithoutExtension(path);
             var prefab = PrefabUtility.SaveAsPrefabAsset(go, path);
@@ -72,6 +89,14 @@ namespace WaterFlow.EditorTools
             Color c = liq.color, light = Color.Lerp(c, Color.white, 0.4f), dark = Color.Lerp(c, Color.black, 0.3f);
             switch (liq.id)
             {
+                case "water":   // nước: sủi ngắn sát miệng, văng vài giọt to
+                {
+                    Color body = new Color(0.12f, 0.8f, 1f), rim = new Color(0.62f, 0.95f, 1f);
+                    Drops(8f, 0.24f, 0.42f, 4.8f, 30f);
+                    Mass(48f, 0.45f, 0.7f, 3.7f, 6f, 0.42f, 20f, body, rim);
+                    Mass(20f, 0.2f, 0.32f, 4f, 6f, 0.38f, 18f, Color.white, Color.white);
+                    break;
+                }
                 case "gas":     // khí cháy: gốc lửa xanh, ngọn vàng cam, khói đen cuộn lên
                     Smoke(new Color(0.05f, 0.04f, 0.05f, 0.95f), new Color(0.2f, 0.17f, 0.17f, 0.9f), 17f, 0.7f, 1.15f);
                     Flame("leak_flame", 26f, 1.05f, 1.65f, 0.52f);

@@ -11,7 +11,7 @@ namespace WaterFlow
     /// <summary>
     /// Level loop, run by the main GamePlay scene. The level is the game's progress level
     /// (<c>UseProfile.CurrentLevel</c>, PlayerPrefs StringHelper.CURRENT_LEVEL, shared with the Base flow); a win saves
-    /// level + 1 there. Progress levels above <see cref="LevelCount"/> replay the files <see cref="LoopFrom"/>..30 in a loop
+    /// level + 1 there. Progress levels above <see cref="LevelCount"/> replay the files LoopFrom..LevelCount in a loop
     /// (<see cref="FileForLevel"/>) and say so on a card ("coming soon"). Plays buildings → floors →
     /// puzzles in file order with one LevelTimer. Puzzle clear: +10 s / +10 coins, then the PERFECT card until CONTINUE.
     /// Oops: −5 s, Oops feedback for LevelRules.OopsAnimSec, then engine.Undo(). FTUE card pauses the timer.
@@ -21,16 +21,26 @@ namespace WaterFlow
     /// </summary>
     public class LevelController : MonoBehaviour
     {
-        public const int LevelCount = 30;
-        /// <summary>First level file of the loop played after the last designed level.</summary>
-        public const int LoopFrom = 21;
+        /// <summary>Level files there are: Level_1, Level_2 ... up to the first missing number. A new file counts at once.</summary>
+        public static int LevelCount
+        {
+            get
+            {
+                int n = 0;
+                while (Resources.Load<TextAsset>(GamePaths.LevelsResources + "/" + string.Format(GamePaths.LevelFileFormat, n + 1))) n++;
+                return n;
+            }
+        }
+        /// <summary>First level file of the loop played after the last designed level: the last ten levels.</summary>
+        static int LoopFrom(int count) => Mathf.Max(1, count - 9);
 
-        /// <summary>Progress level → level file: 1..30 as is, then 21..30 again and again (31→21, 40→30, 41→21 ...).</summary>
+        /// <summary>Progress level → level file: 1..LevelCount as is, then the last ten again and again.</summary>
         public static int FileForLevel(int n)
         {
-            if (n <= LevelCount) return Mathf.Max(1, n);
-            int span = LevelCount - LoopFrom + 1;
-            return LoopFrom + (n - LevelCount - 1) % span;
+            int count = LevelCount;
+            if (n <= count || count == 0) return Mathf.Max(1, n);
+            int from = LoopFrom(count);
+            return from + (n - count - 1) % (count - from + 1);
         }
 
         public BoardView board;
@@ -45,7 +55,7 @@ namespace WaterFlow
 
         public LevelData Level { get; private set; }
         public int LevelNumber { get; private set; }
-        /// <summary>Level file actually played (differs from LevelNumber above 30).</summary>
+        /// <summary>Level file actually played (differs from LevelNumber above LevelCount).</summary>
         public int LevelFile { get; private set; }
         public LevelTimer Timer { get; private set; }
         public PuzzleEngine Engine { get; private set; }

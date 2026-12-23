@@ -18,6 +18,9 @@ namespace WaterFlow
         public ElementLibrary elementLibrary;
         public LiquidLibrary liquidLibrary;
         public BackgroundLibrary backgroundLibrary;
+        [Tooltip("Snap range of the plug, blinking ports, drain speed.")]
+        public HoseConfig hoseConfig;
+        HoseConfig Feel => hoseConfig ? hoseConfig : hoseConfig = ScriptableObject.CreateInstance<HoseConfig>();
         [Tooltip("The three background tiles beside each other behind the board: they show the puzzle's background.")]
         public SpriteRenderer[] backgroundTiles = new SpriteRenderer[0];
         [Header("Prefabs")]
@@ -96,6 +99,11 @@ namespace WaterFlow
             /// <summary>Per lane (ports joined inside the element, FlowResult.lane): liquid front (0..1), the port it came in by
             /// (-1: a source), whether the front entered it this step and whether it has run all the way through.</summary>
             public float[] fill;
+            /// <summary>Per lane: the water left behind a drain starts here (0..1 from the inlet, 0 = not draining); its liquid.</summary>
+            public float[] tail;
+            public int[] liquid;
+            /// <summary>Lane of each port as drawn: FlowResult.lane, except that a one-way pipe stays one lane until it is dry.</summary>
+            public int[] lanes;
             public int[] inPort;
             public bool[] wet, reached;
             public PipeWater WaterOf(int port) => water[shape != null ? shape.PipeOf(port) : 0];
@@ -116,12 +124,13 @@ namespace WaterFlow
             /// <summary>What was leaking there: colours the splash.</summary>
             public string pourLiquid;
             public float plugAlong, plugSide, plugHalf;
-            public float fill;
+            /// <summary>The water stands between tail and fill (0..1 from the end it came in by).</summary>
+            public float fill, tail;
             public int inputElem = -1, nearE = -1, nearP = -1;
-            /// <summary>While dragged: where the plug should go, the finger, and where the plug was picked up.</summary>
-            public Vector3 dragGoal, plugGoal, finger, grabbedAt;
+            /// <summary>While dragged: where the finger wants the plug, and where the hose lets it go.</summary>
+            public Vector3 dragGoal, plugGoal;
             public bool hasGoal;
-            public bool reverse, filling, draining;
+            public bool reverse, filling;
             public Color core, border;
             public int order;
         }
@@ -421,7 +430,7 @@ namespace WaterFlow
             e.offset0 = MatchMouths(go, d, K, e.mouth) * size;
             go.transform.localScale = Vector3.one * e.scale;
             int lanes = Mathf.Max(1, np);
-            e.fill = new float[lanes]; e.inPort = new int[lanes]; e.wet = new bool[lanes]; e.reached = new bool[lanes];
+            e.fill = new float[lanes]; e.tail = new float[lanes]; e.liquid = new int[lanes]; e.inPort = new int[lanes]; e.wet = new bool[lanes]; e.reached = new bool[lanes];
             for (int p = 0; p < np; p++)
             {
                 if (!e.mouth[p]) e.mouth[p] = BareMouth(e, p);
@@ -908,7 +917,7 @@ namespace WaterFlow
             var anchor = elems[d.anchorElement];
             Vector2 outward = PortOutward(anchor, d.anchorPort);
             Vector3 anchorC = MouthCenter(anchor, d.anchorPort);
-            float baseLen = (d.minLength > 0f ? d.minLength : Mathf.Max(d.RestLength, 0.42f)) * K, restLen = baseLen;
+            float baseLen = StubLength(d), restLen = baseLen;
             // a length set by hand stays; otherwise a shorter stub is fine where there is little room
             var lens = d.minLength > 0f ? new[] { baseLen } : new[] { baseLen, baseLen * 0.8f, baseLen * 0.62f, baseLen * 0.48f };
             // as in the original: straight out of the port; one lying on its side hangs down a little, in one round arc
@@ -945,6 +954,17 @@ namespace WaterFlow
             return bestOk;
         }
 
+        /// <summary>Length of a free hose with room enough.</summary>
+        float StubLength(HoseData d) => (d.minLength > 0f ? d.minLength : Mathf.Max(d.RestLength, 0.42f)) * K;
+
+        /// <summary>The hose rests at full length straight out of its port, not bent or shortened to make room for something.</summary>
+        bool RestsStraight(Hose hv)
+        {
+            var anchor = elems[hv.d.anchorElement];
+            Vector2 arm = hv.rope.RestWorld - MouthCenter(anchor, hv.d.anchorPort);
+            return Vector2.Angle(PortOutward(anchor, hv.d.anchorPort), arm) < 6f && arm.magnitude > 0.98f * StubLength(hv.d);
+        }
+
         /// <summary>Tightest bend (pipe widths) the hose art takes without its inner side folding.</summary>
         const float SmoothBend = 0.65f;
 
@@ -975,8 +995,9 @@ namespace WaterFlow
 
         /// <summary>
         /// Re-pose the free hoses for the current board (call once rotations have settled, and when the plugged set
-        /// changes): plugged hoses' landed splines are occupied; a free hose whose rest still has room keeps it,
-        /// any other gets a fresh rest pose (same search as at build) and eases there with the return tween.
+        /// changes): plugged hoses' landed splines are occupied; a free hose that rests straight and still
+        /// has room stays, any other gets a fresh rest pose (same search as at build) and eases there with the return tween. So a
+        /// hose that had to bend out of the way straightens again once the way is free.
         /// </summary>
         public void RepickRests(bool animate)
         {
@@ -993,13 +1014,13 @@ namespace WaterFlow
                 else { free.Add(h); continue; }
                 for (int i = 1; i < tmp.Count; i += 2) _hoseRestPts.Add(tmp[i]);
             }
-            // keep every rest that is still clear (no needless jumps), then re-pick the others
+            // keep every straight rest that is still clear, then re-pick the others
             var bad = new List<int>();
             _hoseGap = HoseTouch;
             foreach (int h in free)
             {
-                if (!animate) { bad.Add(h); continue; }
                 var hv = hoses[h];
+                if (!animate || !RestsStraight(hv)) { bad.Add(h); continue; }
                 Vector3 r = hv.rope.RestWorld; Vector2 dir = hv.rope.RestRotWorld * Vector3.right;
                 hv.rope.PredictSpline(r, dir, tmp);
                 RestRoom(tmp, hv.d.anchorElement, out float body, out float end);
@@ -1013,6 +1034,8 @@ namespace WaterFlow
                 var hv = hoses[h];
                 if (!FindRest(hv.d, hv.rope, h, out Vector3 rest, out Vector2 rdir, out var pts) && !animate) RestFallbacks++;
                 if (pts != null) for (int i = 1; i < pts.Count; i += 2) _hoseRestPts.Add(pts[i]);
+                if (animate && ((Vector2)(rest - hv.rope.RestWorld)).magnitude < 0.05f * PipeWorld
+                    && Vector2.Angle(rdir, hv.rope.RestRotWorld * Vector3.right) < 2f) continue;   // nothing better: stays as it is
                 hv.rope.SetRestWorld(rest, Quaternion.Euler(0f, 0f, Mathf.Atan2(rdir.y, rdir.x) * Mathf.Rad2Deg), animate);
                 if (animate) Repicks++;
             }
@@ -1621,8 +1644,9 @@ namespace WaterFlow
 
         // ------------------------------------------------------------------ liquid front (WaterFlowController port)
         // Flow rules (RECOVERED): sources are full; a reached pipe fills over Length / WaterSpeed
-        // (linear); a full pipe passes the rest of the frame budget on to its outlets; a pipe no longer reached drains over
-        // the same duration. Here the pipes are the hoses (elements are short and count as instant): an element is reached
+        // (linear); a full pipe passes the rest of the frame budget on to its outlets. Cut off from the source, the pipes empty
+        // one after the other, away from the source (OnDrained calls DrainPipe on the next ones): a pipe starts when the pipe
+        // that fed it is dry or disconnected. Here the pipes are the hoses (elements are short and count as instant): an element is reached
         // when it is an active source or when a hose leading into it is full. Joints, customers and leaks follow the front.
 
         // The view runs on what is really connected on screen: a hose being dragged, or still on its way to the port, is open
@@ -1666,21 +1690,17 @@ namespace WaterFlow
             return Mathf.Max(0.12f, len / HoseSettings.WaterSpeed);
         }
 
-        /// <summary>The front has settled: every wet hose full, every dry one empty, every wet element shown.</summary>
+        /// <summary>The front has arrived everywhere it can reach. Water still running out of pipes that were cut off does not count.</summary>
         public bool FlowSettled
         {
             get
             {
                 if (Engine == null) return true;
                 if (PlugInFlight) return false;
-                foreach (var el in elems) foreach (float f in el.fill) if (f > 0f && f < 1f) return false;
+                for (int h = 0; h < hoses.Count; h++) if (h < _hReached.Length && _hReached[h] && hoses[h].fill < 1f) return false;
+                foreach (var e in elems)
+                    for (int l = 0; l < e.fill.Length; l++) if (e.wet[l] && e.fill[l] < 1f) return false;
                 var flow = _viewFlow;
-                for (int h = 0; h < hoses.Count; h++)
-                {
-                    bool wet = flow.hoseLiquid != null && h < flow.hoseLiquid.Length && flow.hoseLiquid[h] != 0;
-                    if (wet && _hReached.Length > h && _hReached[h] && hoses[h].fill < 1f) return false;
-                    if (!wet && hoses[h].fill > 0f) return false;
-                }
                 for (int e = 0; e < elems.Count; e++)
                     if (flow.elementLiquid != null && flow.elementLiquid[e] != 0 && !elems[e].reached[0]
                         && Engine.Board.SourceActive(e, _viewState)) return false;
@@ -1688,20 +1708,27 @@ namespace WaterFlow
             }
         }
 
+        float LaneDuration(Elem e, int port)
+        {
+            // same speed as in the hoses (their length is counted in hose units x dynamicLengthMultiplier)
+            var water = e.WaterOf(port);
+            float len = water.Any ? water.Length / (e.scale / HoseArtScale) * 0.45f : 0f;
+            return Mathf.Max(0.05f, len / HoseSettings.WaterSpeed);
+        }
+
         /// <summary>The front arrives at a port: it runs through the element's pipes, then on into the hoses behind it.</summary>
         void Enter(int i, int port, float budget)
         {
             var e = elems[i];
-            int lane = _viewFlow.lane[i][port];
+            int lane = e.lanes[port];
             if (e.wet[lane]) return;
             e.wet[lane] = true;
-            if (e.fill[lane] <= 0f) e.inPort[lane] = port;
+            if (e.tail[lane] > 0f) e.fill[lane] = e.tail[lane] = 0f;   // already running dry: fills anew from the inlet
+            if (e.fill[lane] <= 0f || e.fill[lane] >= 1f) e.inPort[lane] = port;
+            e.liquid[lane] = _viewFlow.portLiquid[i][port];
             if (e.fill[lane] < 1f)
             {
-                // same speed as in the hoses (their length is counted in hose units x dynamicLengthMultiplier)
-                var water = e.WaterOf(port);
-                float len = water.Any ? water.Length / (e.scale / HoseArtScale) * 0.45f : 0f;
-                float time = Mathf.Max(0.05f, len / HoseSettings.WaterSpeed);
+                float time = LaneDuration(e, port);
                 e.fill[lane] += budget / time;
                 if (e.fill[lane] < 1f) { e.fill[lane] = Mathf.Max(e.fill[lane], 1e-3f); return; }
                 budget = (e.fill[lane] - 1f) * time;
@@ -1711,22 +1738,23 @@ namespace WaterFlow
             _flowQ.Enqueue((i, lane, budget));
         }
 
-        void ShowWater(Elem e, FlowResult flow)
+        void ShowWater(Elem e)
         {
-            var lanes = flow.lane[e.d.id];
+            var lanes = e.lanes;
             for (int w = 0; w < e.water.Length; w++)
             {
-                // the fullest wet lane of this pipe; arms of the other lanes stay empty behind the valve
+                // the fullest lane of this pipe, a supplied one first; arms of the other lanes stay empty behind the valve
                 int lane = -1;
                 for (int p = 0; p < lanes.Length; p++)
-                    if (e.WaterOf(p) == e.water[w] && flow.portLiquid[e.d.id][p] != 0 && e.fill[lanes[p]] > 0f && (lane < 0 || e.fill[lanes[p]] > e.fill[lane])) lane = lanes[p];
+                    if (e.WaterOf(p) == e.water[w] && e.fill[lanes[p]] > 0f && (lane < 0 || Shown(lanes[p]) > Shown(lane))) lane = lanes[p];
                 if (lane < 0) { e.water[w].Hide(); continue; }
-                int m = flow.portLiquid[e.d.id][lane];
+                int m = e.liquid[lane];
                 _shut.Clear();
                 for (int p = 0; p < lanes.Length; p++) if (lanes[p] != lane && e.WaterOf(p) == e.water[w]) _shut.Add(PortOutward(e, p));
                 Vector2 inlet = e.inPort[lane] >= 0 ? (Vector2)MouthCenter(e, e.inPort[lane]) : (Vector2)e.go.transform.position;
-                e.water[w].Show(Liquid(ElementIds.LiquidOfBit(m & -m)), inlet, e.fill[lane], _shut);
+                e.water[w].Show(Liquid(ElementIds.LiquidOfBit(m & -m)), inlet, e.fill[lane], _shut, e.tail[lane]);
             }
+            float Shown(int l) => e.fill[l] + (e.wet[l] ? 1f : 0f);
         }
 
         readonly List<Vector2> _shut = new List<Vector2>();
@@ -1738,10 +1766,11 @@ namespace WaterFlow
             int n = elems.Count, H = hoses.Count;
             if (_hReached.Length != H) _hReached = new bool[H];
             System.Array.Clear(_hReached, 0, H);
+            for (int e = 0; e < n; e++) UpdateLanes(elems[e], flow, b);
             foreach (var el in elems) { System.Array.Clear(el.wet, 0, el.wet.Length); System.Array.Clear(el.reached, 0, el.reached.Length); }
             _flowQ.Clear();
             for (int e = 0; e < n; e++)
-                if (b.SourceActive(e, st) && flow.elementLiquid[e] != 0) { var el = elems[e]; el.reached[0] = el.wet[0] = true; el.fill[0] = 1f; el.inPort[0] = -1; _flowQ.Enqueue((e, 0, dt)); }
+                if (b.SourceActive(e, st) && flow.elementLiquid[e] != 0) { var el = elems[e]; el.reached[0] = el.wet[0] = true; el.fill[0] = 1f; el.tail[0] = 0f; el.liquid[0] = flow.elementLiquid[e]; el.inPort[0] = -1; _flowQ.Enqueue((e, 0, dt)); }
             var fx = VfxAudio.Instance;
             while (_flowQ.Count > 0)
             {
@@ -1751,15 +1780,22 @@ namespace WaterFlow
                     if (_hReached[h] || flow.hoseLiquid[h] == 0) continue;
                     var hv = hoses[h];
                     int a = hv.d.anchorElement, eye = st.eyeElement[h];
-                    bool fromAnchor = a == e && flow.lane[a][hv.d.anchorPort] == lane;
-                    if (!fromAnchor && (eye != e || flow.lane[e][st.eyePort[h]] != lane)) continue;
+                    bool fromAnchor = a == e && elems[a].lanes[hv.d.anchorPort] == lane;
+                    if (!fromAnchor && (eye != e || elems[e].lanes[st.eyePort[h]] != lane)) continue;
                     int other = fromAnchor ? eye : a, port = fromAnchor ? st.eyePort[h] : hv.d.anchorPort;
                     _hReached[h] = true;
                     string lid = ElementIds.LiquidOfBit(flow.hoseLiquid[h] & -flow.hoseLiquid[h]);
-                    LiquidColors(lid, out hv.core, out hv.border);
-                    // FillPipe: a new input restarts the fill from that end; a fill resuming over a drain keeps its level
-                    if (hv.inputElem != e) { hv.inputElem = e; hv.reverse = !fromAnchor; hv.fill = 0f; }
-                    if (!hv.filling) { hv.filling = true; hv.draining = false; if (hv.rope) hv.rope.OnFillStart(hv.reverse); }
+                    LiquidColors(lid, out var core, out hv.border);
+                    // FillPipe: a new input, or a hose already running dry, fills anew from that end; a full hose just goes on
+                    bool turned = hv.inputElem != e || hv.reverse == fromAnchor;
+                    if (hv.tail > 0f || (turned && (hv.fill < 1f || hv.core != core))) hv.fill = 0f;
+                    hv.tail = 0f; hv.core = core;
+                    if (turned)
+                    {
+                        if (hv.filling && hv.rope) hv.rope.OnDrainStart();   // the bubbles turn round
+                        hv.inputElem = e; hv.reverse = !fromAnchor; hv.filling = false;
+                    }
+                    if (!hv.filling) { hv.filling = true; if (hv.rope) hv.rope.OnFillStart(hv.reverse); }
                     if (hv.fill < 1f)
                     {
                         hv.fill += budget / FlowDuration(hv);
@@ -1772,20 +1808,99 @@ namespace WaterFlow
                     else if (other >= 0) Enter(other, port, budget);
                 }
             }
-            foreach (var el in elems) for (int l = 0; l < el.fill.Length; l++) if (!el.wet[l]) { el.fill[l] = 0f; el.inPort[l] = -1; }
-            bool anyFlow = false;
-            for (int h = 0; h < H; h++)
-            {
-                var hv = hoses[h];
-                if (_hReached[h]) { anyFlow = true; continue; }
-                hv.filling = false;
-                if (hv.fill <= 0f) { hv.inputElem = -1; continue; }
-                if (!hv.draining) { hv.draining = true; if (hv.rope) hv.rope.OnDrainStart(); }
-                hv.fill = Mathf.Max(0f, hv.fill - dt / FlowDuration(hv));
-                if (hv.fill <= 0f) { hv.inputElem = -1; hv.draining = false; }
-            }
+            Drain(dt);
+            bool anyFlow = System.Array.IndexOf(_hReached, true) >= 0;
             if (fx && dt < 1f) { if (anyFlow) fx.StartWaterLoop(); else fx.StopWaterLoop(); }
             ApplyFlowView(flow, dt < 1f);
+        }
+
+        /// <summary>Lanes of the element's ports. A valve that splits or joins them leaves the water in the arms that still hang
+        /// on the inlet; the arm behind a shut valve is empty.</summary>
+        void UpdateLanes(Elem e, FlowResult flow, PuzzleBoard b)
+        {
+            int i = e.d.id;
+            var now = flow.lane[i];
+            if (e.lanes == null) { e.lanes = (int[])now.Clone(); return; }
+            // a one-way pipe counts as open only while its inlet is wet: let it run dry first
+            if (b.OneWay(i) && now[1] != 0 && e.lanes[1] == 0 && e.fill[0] > 0f && flow.portLiquid[i][1] == 0) return;
+            bool same = true;
+            for (int p = 0; p < now.Length; p++) same &= now[p] == e.lanes[p];
+            if (same) return;
+            var was = e.lanes; var fill = (float[])e.fill.Clone(); var tail = (float[])e.tail.Clone();
+            var liquid = (int[])e.liquid.Clone(); var inPort = (int[])e.inPort.Clone();
+            e.lanes = (int[])now.Clone();
+            for (int l = 0; l < fill.Length; l++) { e.fill[l] = e.tail[l] = 0f; e.liquid[l] = 0; e.inPort[l] = -1; }
+            for (int p = 0; p < now.Length; p++)
+            {
+                int o = was[p], l = now[p];
+                if (fill[o] <= e.fill[l] || (inPort[o] >= 0 && now[inPort[o]] != l)) continue;
+                e.fill[l] = fill[o]; e.tail[l] = tail[o]; e.liquid[l] = liquid[o]; e.inPort[l] = inPort[o];
+            }
+        }
+
+        /// <summary>The pipe that fed this hose is still joined to it and still holds water.</summary>
+        bool HoseSupplied(int h)
+        {
+            var hv = hoses[h];
+            if (hv.inputElem < 0 || (hv.reverse && _viewState.eyeElement[h] != hv.inputElem)) return false;
+            var e = elems[hv.inputElem];
+            return e.fill[e.lanes[hv.reverse ? _viewState.eyePort[h] : hv.d.anchorPort]] > 0f;
+        }
+
+        bool LaneSupplied(Elem e, int lane)
+        {
+            int p = e.inPort[lane];
+            if (p < 0 || e.lanes[p] != lane) return false;
+            for (int h = 0; h < hoses.Count; h++)
+            {
+                var hv = hoses[h];
+                bool feeds = hv.reverse ? hv.d.anchorElement == e.d.id && hv.d.anchorPort == p : _viewState.eyeElement[h] == e.d.id && _viewState.eyePort[h] == p;
+                if (feeds) return hv.fill > 0f;
+            }
+            return false;
+        }
+
+        readonly List<Hose> _dryHoses = new List<Hose>();
+        readonly List<(Elem e, int lane)> _dryLanes = new List<(Elem, int)>();
+
+        /// <summary>WaterFlowController.DrainPipe / OnDrained: water cut off from its source runs out pipe by pipe, from the end
+        /// nearest to the source; the pipes behind stay full until it is their turn.</summary>
+        void Drain(float dt)
+        {
+            _dryHoses.Clear(); _dryLanes.Clear();
+            bool waiting = false, filling = false, instant = dt >= 1f;
+            for (int h = 0; h < hoses.Count; h++)
+            {
+                var hv = hoses[h];
+                if (_hReached[h]) { filling |= hv.fill < 1f; continue; }
+                if (hv.fill <= 0f) { hv.inputElem = -1; hv.filling = false; continue; }
+                if (instant || hv.tail > 0f || !HoseSupplied(h)) _dryHoses.Add(hv); else waiting = true;
+            }
+            foreach (var e in elems)
+                for (int l = 0; l < e.fill.Length; l++)
+                {
+                    if (e.wet[l]) { filling |= e.fill[l] < 1f; continue; }
+                    if (e.fill[l] <= 0f) { e.inPort[l] = -1; continue; }
+                    if (instant || e.tail[l] > 0f || !LaneSupplied(e, l)) _dryLanes.Add((e, l)); else waiting = true;
+                }
+            if (waiting && !filling && _dryHoses.Count == 0 && _dryLanes.Count == 0)
+            {
+                // nothing moves and nothing feeds them: never leave water standing in a cut off pipe
+                for (int h = 0; h < hoses.Count; h++) if (!_hReached[h] && hoses[h].fill > 0f) _dryHoses.Add(hoses[h]);
+                foreach (var e in elems) for (int l = 0; l < e.fill.Length; l++) if (!e.wet[l] && e.fill[l] > 0f) _dryLanes.Add((e, l));
+            }
+            float step = dt * Feel.drainSpeed;
+            foreach (var hv in _dryHoses)
+            {
+                if (hv.filling) { hv.filling = false; if (hv.rope) hv.rope.OnDrainStart(); }
+                hv.tail += step / FlowDuration(hv);
+                if (instant || hv.tail >= hv.fill) { hv.fill = hv.tail = 0f; hv.inputElem = -1; }
+            }
+            foreach (var (e, l) in _dryLanes)
+            {
+                e.tail[l] += step / LaneDuration(e, e.inPort[l] >= 0 ? e.inPort[l] : l);
+                if (instant || e.tail[l] >= e.fill[l]) { e.fill[l] = e.tail[l] = 0f; e.liquid[l] = 0; e.inPort[l] = -1; }
+            }
         }
 
         /// <summary>Joints fill, customers turn happy, leaks start only where the front has arrived.</summary>
@@ -1796,18 +1911,21 @@ namespace WaterFlow
             {
                 var e = elems[i]; var d = e.d; var v = e.view;
                 bool reached = System.Array.IndexOf(e.reached, true) >= 0;
-                ShowWater(e, flow);
+                ShowWater(e);
+                bool holds = System.Array.Exists(e.fill, f => f > 0f);
                 if (ElementKinds.IsCustomer(d.kind))
                 {
-                    bool fed = reached && flow.fedCustomers.Contains(d.id);
                     bool was = v && v.CurrentState == "happy";
+                    // cut off from the source, the customer stays happy until the water in its pipe is gone
+                    bool fed = (reached && flow.fedCustomers.Contains(d.id)) || (was && holds && flow.elementLiquid[d.id] == 0);
                     if (v) v.SetState(fed ? "happy" : "waiting");
                     if (e.badge) e.badge.SetState(fed ? "done" : "waiting_one");
                     if (fed && !was && live) PlayCustomerHappy(e);
                 }
                 else if (d.kind == ElementKinds.Joint && v)
                 {
-                    int m = (reached || System.Array.Exists(e.fill, f => f > 0f)) && flow.elementLiquid != null && d.id < flow.elementLiquid.Length ? flow.elementLiquid[d.id] : 0;
+                    int m = 0;
+                    for (int l = 0; l < e.fill.Length; l++) if (e.fill[l] > 0f) m |= e.liquid[l];
                     if (e.shape?.wetStates != null) v.SetState(e.shape.wetStates[Mathf.Min(2, LiquidFlow.BitCount(m))]);
                     else if (!v.HasState("filled")) { }
                     else if (m != 0)
@@ -1904,7 +2022,7 @@ namespace WaterFlow
                     // the open eye pours once the front has run the whole hose (full pipe with an open outlet)
                     if (hv.rope && hv.rope.movableConnector && hv.fill >= 1f && !hv.reverse && !Plugging(hv)) t = hv.rope.movableConnector;
                 }
-                else if (lk.element >= 0 && lk.element < elems.Count && elems[lk.element].reached[flow.lane[lk.element][lk.port]])
+                else if (lk.element >= 0 && lk.element < elems.Count && elems[lk.element].reached[elems[lk.element].lanes[lk.port]])
                 {
                     var e = elems[lk.element];
                     if (lk.port >= 0 && lk.port < e.leakAnchor.Length && e.leakAnchor[lk.port] && !PluggingInto(lk.element, lk.port)) t = e.leakAnchor[lk.port];
@@ -1939,6 +2057,7 @@ namespace WaterFlow
                 if (!hv.rope) continue;
                 hv.rope.showLiquid = hv.fill > 0f;
                 hv.rope.liquidFill = hv.fill;
+                hv.rope.liquidTail = hv.tail;
                 hv.rope.liquidReverse = hv.reverse;
                 hv.rope.liquidCore = hv.core;
                 hv.rope.liquidBorder = hv.border;
@@ -2015,7 +2134,6 @@ namespace WaterFlow
             hv.plugE = -2; hv.plugP = -2;   // unknown: the next Refresh re-snaps / returns
             hv.rope.dragging = true;
             hv.hasGoal = false; hv.nearE = -1; hv.nearP = -1;
-            hv.grabbedAt = EyeWorld(h);
             SetOrder(hv.rope, DragOrder);
             ShowHighlights(h);
             UpdateViewFlow();   // grabbing a plugged hose opens both ends at once
@@ -2035,7 +2153,6 @@ namespace WaterFlow
             float max = (hv.d.Reach + 0.15f) * K;
             if (v.magnitude > max) v = v.normalized * max;
             hv.dragGoal = a + v;     // where the finger wants the plug centre
-            hv.finger = world;
             hv.hasGoal = true;
             UpdateNearestBlink(h);
             // the hose itself gives less, unless there is a port to stretch to
@@ -2100,11 +2217,10 @@ namespace WaterFlow
         }
 
         /// <summary>
-        /// Port the dragged plug connects to when released: any free port within the hose length, also behind the fixed end where
-        /// the hose itself does not go while dragged. A plug within HoseSettings.SnapDistance of its connected position goes there.
-        /// Otherwise the port nearest to the plug or to the finger (the plug floats above it), up to SnapDistanceNearing and only
-        /// if the player has brought the plug nearer to it, so a plug that was just pulled out does not jump back. Of several ports
-        /// the one whose mouth is nearest: two mouths facing each other across one cell share almost the same plug position.
+        /// Port the dragged plug connects to when released: a free port within the hose length whose connected position is at most
+        /// HoseConfig.snapRange from the plug (only the plug counts, not the finger below it, like the trigger boxes of the
+        /// original). Of several ports the one whose mouth is nearest: two mouths facing each other across one cell share
+        /// almost the same plug position.
         /// </summary>
         public bool FindSnap(int h, out int e, out int p)
         {
@@ -2113,8 +2229,7 @@ namespace WaterFlow
             var hv = hoses[h];
             Vector2 eye = EyeWorld(h);
             Vector2 goal = hv.hasGoal ? (Vector2)hv.dragGoal : eye;   // the plug may still be catching up with a quick release
-            Vector2 finger = hv.hasGoal ? (Vector2)hv.finger : eye;
-            float close = HoseSettings.SnapDistance * HoseUnit, nearing = HoseSettings.SnapDistanceNearing * HoseUnit;
+            float range = Feel.snapRange * PipeWorld;
             float best = float.MaxValue;
             foreach (var t in Engine.GetPlugTargets(h)) Try(t.element, t.port, ref e, ref p);
             // its current port (the engine lists only free ports)
@@ -2123,15 +2238,9 @@ namespace WaterFlow
 
             void Try(int te, int tp, ref int be, ref int bp)
             {
-                Vector2 plug = PlugPoint(h, te, tp), mouth = MouthCenter(elems[te], tp);
-                float d = (mouth - goal).magnitude;
-                if (Mathf.Min((plug - eye).magnitude, (plug - goal).magnitude) > close)
-                {
-                    d = Mathf.Min(d, (plug - goal).magnitude, (mouth - finger).magnitude);
-                    float before = Mathf.Min((plug - (Vector2)hv.grabbedAt).magnitude, (mouth - (Vector2)hv.grabbedAt).magnitude);
-                    if (d > nearing || d > before - close) return;
-                    d += 1000f;   // after every port the plug is already at
-                }
+                Vector2 plug = PlugPoint(h, te, tp);
+                if (Mathf.Min((plug - eye).magnitude, (plug - goal).magnitude) > range) return;
+                float d = ((Vector2)MouthCenter(elems[te], tp) - goal).magnitude;
                 if (d < best) { best = d; be = te; bp = tp; }
             }
         }
@@ -2150,7 +2259,7 @@ namespace WaterFlow
         void ShowHighlights(int h)
         {
             ClearHighlights();
-            if (!socketHighlightPrefab || Engine == null) return;
+            if (!Feel.blinkFarPorts || !socketHighlightPrefab || Engine == null) return;
             foreach (var t in Engine.GetPlugTargets(h))
             {
                 var e = elems[t.element];

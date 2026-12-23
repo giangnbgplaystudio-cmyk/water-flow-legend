@@ -19,6 +19,7 @@ Shader "WaterFlow/Liquid2D"
         [HideInInspector] _PathCorner ("Corner / tank centre", Vector) = (0, 0, 0, 0)
         [HideInInspector] _PathDir ("Inlet arm, outlet arm / tank size", Vector) = (-1, 0, 1, 0)
         [HideInInspector] _PathCut ("Closed arm: direction, from this far, on", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _PathTail ("Draining: empty up to this distance", Float) = 0
         [HideInInspector] _PathParams ("Distance at corner, radius, front, half width / level", Vector) = (0, 0, 1000000, 0.1)
     }
     SubShader
@@ -38,7 +39,7 @@ Shader "WaterFlow/Liquid2D"
             sampler2D _MainTex;
             float4 _CoreColor, _BorderColor, _WaveColor;
             float _WaveSpeed, _BubbleAlpha, _Gap, _TankGap;
-            float _PathMode; float4 _PathCorner, _PathDir, _PathParams, _PathCut;
+            float _PathMode, _PathTail; float4 _PathCorner, _PathDir, _PathParams, _PathCut;
             struct appdata { float4 vertex : POSITION; float4 color : COLOR; float2 uv : TEXCOORD0; };
             struct v2f { float4 pos : SV_POSITION; float4 color : COLOR; float2 uv : TEXCOORD0; float2 world : TEXCOORD1; };
             v2f vert (appdata v)
@@ -148,6 +149,14 @@ Shader "WaterFlow/Liquid2D"
                     float edge = clamp(fwidth(st.y), 1e-3, w);
                     c = lerp(c, _WaveColor.rgb, smoothstep(w * 0.9 + edge, w * 0.9, front));
                     shape *= smoothstep(0, edge, front);
+                }
+                if (_PathTail > 0)
+                {
+                    // the end of the water running out: same wave and white band as the front
+                    float back = st.x - _PathTail + w * 0.4 * (sin(_Time.y * _WaveSpeed + st.y / w * 3.5) - 1.0);
+                    float edge = clamp(fwidth(st.y), 1e-3, w);
+                    c = lerp(c, _WaveColor.rgb, smoothstep(w * 0.9 + edge, w * 0.9, back));
+                    shape *= smoothstep(0, edge, back);
                 }
                 return float4(c * i.color.rgb, shape);
             }

@@ -62,7 +62,7 @@ namespace WaterFlow.EditorTools.Tests
         [Test]
         public void Load_Renumber_Write_KeepsAllLevelFiles()
         {
-            for (int n = 1; n <= 30; n++)
+            for (int n = 1; n <= LevelController.LevelCount; n++)
             {
                 var l = Load(n);
                 string before = LevelJsonWriter.Write(l);
@@ -74,7 +74,7 @@ namespace WaterFlow.EditorTools.Tests
         [Test]
         public void Scene_BuildThenCollect_KeepsEveryPuzzle()
         {
-            for (int n = 1; n <= 30; n++)
+            for (int n = 1; n <= LevelController.LevelCount; n++)
                 foreach (var p in Puzzles(Load(n)))
                 {
                     var problems = new List<string>();
@@ -109,7 +109,7 @@ namespace WaterFlow.EditorTools.Tests
         [Test]
         public void Check_AcceptsAllShippedPuzzles()
         {
-            for (int n = 1; n <= 30; n++)
+            for (int n = 1; n <= LevelController.LevelCount; n++)
                 foreach (var p in Puzzles(Load(n)))
                 {
                     var c = LevelEdit.Check(p, Budget);
@@ -254,10 +254,7 @@ namespace WaterFlow.EditorTools.Tests
         public void Scene_OldCustomers_KeepFileUntilMoved()
         {
             // level cũ: khách khung trên + giữa tầng. Chưa dời thì lưu y nguyên, đổi chất vẫn giữ khung, dời một khách thì cả khung thành tự do
-            PuzzleData p0 = null;
-            for (int n = 5; n <= 30 && p0 == null; n++)
-                foreach (var q in Puzzles(Load(n)))
-                    if (q.elements.FindAll(ElementKinds.InFrame).Count >= 2 && q.elements.Exists(e => e.kind == ElementKinds.CustomerMid)) { p0 = q; break; }
+            var p0 = JsonUtility.FromJson<PuzzleData>(File.ReadAllText("Assets/02_Gameplay/Deploy/Editor/Tests/OldCustomersPuzzle.txt"));
             SceneBoard.Build(_root, p0);
             Assert.AreEqual(LevelJsonWriter.Write(p0), LevelJsonWriter.Write(Read(p0)));
             var cust = System.Array.FindAll(SceneBoard.Pieces(_root), o => ElementKinds.IsCustomer(o.data.kind));

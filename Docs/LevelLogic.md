@@ -12,14 +12,14 @@ Nguồn số liệu: `Assets/GDD/Plumber-Rush-Master-Design.xlsx`, các sheet Le
 - Muốn chơi màn n: đặt `PlayerPrefs CURRENT_LEVEL = n` rồi Play (hoặc trong lúc Play gọi `LevelController.StartLevel(n)`).
 - Thao tác: chạm núm vàng để xoay khớp, chạm vô-lăng để đóng/mở van, kéo đầu ống mềm để cắm vào miệng ống, kéo ra chỗ trống để rút. Nút ↶ (góc phải) là Undo, nút nhà là Home. Thẻ hướng dẫn (chạm để tiếp tục, đồng hồ dừng khi thẻ hiện) chỉ hiện khi bật `LevelController.showTutorialCards`; mặc định đang tắt.
 - Thắng màn: màn hình "LEVEL COMPLETED!" (sao + xu), tiến trình đã lưu màn + 1; bấm "No, thanks" / nút thưởng thì vào màn kế. Hết giờ: bảng "Hết giờ!" + nút chơi lại.
-- Màn trên 30: chơi lặp file 21–30 (`LevelController.FileForLevel`), câu đố đầu báo "Màn mới sắp ra mắt!" nếu bật thẻ hướng dẫn.
+- Số màn = số file `Level_1`, `Level_2`... liền nhau (`LevelController.LevelCount`, tự đếm; từ 23/12/2026 chỉ còn màn 1 và 2). Quá màn cuối: chơi lặp 10 màn cuối (`FileForLevel`), câu đố đầu báo "Màn mới sắp ra mắt!" nếu bật thẻ hướng dẫn.
 - Kiểm thử trong Play (menu `Water Flow/`, chạy ở autoMode, không đổi tiến trình):
 
 | Menu | Báo cáo |
 |---|---|
-| `Autoplay All (levels 1-30)` | `Temp/Autoplay.txt` |
-| `Clearance Check (levels 1-30)` | `Temp/Clearance.txt` |
-| `Overlap Check - all states (levels 1-30)` | `Temp/Overlap.txt` |
+| `Autoplay All (every level)` | `Temp/Autoplay.txt` |
+| `Clearance Check (every level)` | `Temp/Clearance.txt` |
+| `Overlap Check - all states (every level)` | `Temp/Overlap.txt` |
 | `Input Probe (levels 1, 5)` | `Temp/InputProbe.txt` |
 
 - Test EditMode: `Water Flow/Run Rules Tests (EditMode)`, báo cáo `Temp/RulesTests.txt`.
@@ -30,7 +30,7 @@ Nguồn số liệu: `Assets/GDD/Plumber-Rush-Master-Design.xlsx`, các sheet Le
 |---|---|---|
 | Mô hình + engine (runtime) | `Assets/02_Gameplay/Deploy/Model/` | namespace `WaterFlow`. Các file trong bảng dưới là C# thuần, không dùng UnityEngine |
 | Bộ giải + bộ sinh (editor) | `Assets/02_Gameplay/Deploy/Editor/LevelGen/` | namespace `WaterFlow.EditorTools`: `PuzzleSolver`, `PuzzleGenerator`, `LevelGenerator`, `GddTable` (đọc xlsx) |
-| Menu Unity | `Editor/LevelGen/LevelGenMenu.cs` | `Water Flow/Generate Levels 1-30 (from LevelPlan)`. Bọc trong `#if UNITY_EDITOR` |
+| Menu Unity | `Editor/LevelGen/LevelGenMenu.cs` | `Water Flow/Regenerate Existing Levels (from LevelPlan)`. Bọc trong `#if UNITY_EDITOR` |
 | Test EditMode | `Editor/Tests/RulesTests.cs`, `LevelEditTests.cs` | NUnit, chạy trong Test Runner > EditMode |
 | File màn | `Assets/Resources/Levels/Level_{n}.txt` (n = 1..30) | JSON của `LevelData`. Hằng số: `GamePaths.LevelsDir`, `GamePaths.LevelsResources`, `GamePaths.LevelFileFormat`, `GamePaths.Gdd` |
 
@@ -125,7 +125,7 @@ Mỗi thao tác hợp lệ được đẩy vào stack undo và trả về `Actio
   - Hai ngưỡng lấy từ cột "Còn ≥ giây để 3 / 2 sao" của Level_Curve, tức ceil(time × 0,5) và ceil(time × 0,2).
   - Nếu hai ngưỡng ≤ 0 thì dùng tỉ lệ của Rules_Params: > 50% và > 20%.
 - Xu khi thắng = ceil(thời gian còn lại).
-- Vòi hút vào miệng ống khi **đầu vòi** cách vị trí cắm không quá `HoseSettings.SnapDistance` (≈ 1.45 bề ngang ống), giống Flow Legends; ngón tay không tính.
+- Vòi hút vào miệng ống khi **đầu vòi** cách vị trí cắm không quá `HoseConfig.snapRange` (mặc định 1.5 bề ngang ống, chỉnh ở `Res/Data/HoseConfig.asset`), giống Flow Legends; ngón tay không tính.
 - Bán kính chạm (khớp, van) tính theo đơn vị màn rộng 400. `BoardInput` đổi sang đơn vị thế giới bằng `ScreenUnit`.
 
 ## 4. Lựa chọn diễn giải (chỗ GDD không nói rõ)
@@ -331,7 +331,7 @@ Ghi chú cho người làm view:
 
 ## 10. Sinh lại màn
 
-- Menu `Water Flow/Generate Levels 1-30 (from LevelPlan)`. Menu hỏi xác nhận, đọc bảng `Editor/LevelGen/LevelPlan.cs`, ghi 30 file, ghi tóm tắt vào `Temp/LevelGen.txt` rồi gọi `AssetDatabase.Refresh`. **Mọi chỉnh sửa trong Level Editor bị ghi đè.**
+- Menu `Water Flow/Regenerate Existing Levels (from LevelPlan)`. Menu hỏi xác nhận, đọc bảng `Editor/LevelGen/LevelPlan.cs`, ghi đè các màn đang có file, ghi tóm tắt vào `Temp/LevelGen.txt` rồi gọi `AssetDatabase.Refresh`. **Mọi chỉnh sửa trong Level Editor bị ghi đè.**
 - **Đổi GDD:** sửa xlsx rồi sinh lại. Bộ sinh đọc giá trị đã tính sẵn trong file, nên xlsx phải được lưu bởi Excel hoặc LibreOffice để có giá trị cache.
 - **Đổi luật:** sửa `LiquidFlow` / `PuzzleEngine`. Bộ giải dùng chính engine này để kiểm, nên sửa luật xong chỉ cần sinh lại.
 - **Tham số bộ sinh** (`PuzzleGenerator`):

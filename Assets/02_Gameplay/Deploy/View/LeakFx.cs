@@ -5,13 +5,14 @@ namespace WaterFlow
 {
     /// <summary>
     /// Leak extras, authored in VFX_Hose_Water / VFX_Pipe_Water and the vfx_leak_&lt;liquid&gt; prefabs: a red o_line glow
-    /// around the open coupler (follows its sprite, blinks by alpha) and a "!" badge. The prefab is spawned under the open end (VfxAudio.StartLeak); on Start
+    /// around the open coupler (follows its sprite, blinks by alpha) and an optional "!" badge (showBadge, off). The prefab is spawned under the open end (VfxAudio.StartLeak); on Start
     /// this places glow and badge in world units around that end and starts their pulse; once <see cref="spray"/> stops
     /// emitting (leak stopped) both hide while the live particles finish.
     /// </summary>
     public class LeakFx : MonoBehaviour
     {
         public SpriteRenderer glow, badge;
+        [Tooltip("Show the pulsing \"!\" badge beside the leaking end.")] public bool showBadge;
         [Tooltip("World scale of the glow / badge art (art PPU 140 -> demo scale).")] public float artScale = 140f / 50.73f;
         public Vector2 badgeOffset = new Vector2(0.55f, 0.45f);   // (side, out)
         [Tooltip("Main spray: when it stops emitting (leak stopped) glow and badge go at once; live particles finish.")]
@@ -25,6 +26,8 @@ namespace WaterFlow
 
         [Tooltip("Root of the authored layers. +Y = out of the open end, 1 unit = width of the mouth.")]
         public Transform aim;
+
+        void Awake() { if (badge) badge.enabled = showBadge; }
 
         /// <summary>Called right after spawning, before the particles play.</summary>
         public void OnSpawn(bool pipeMouth)
@@ -83,7 +86,7 @@ namespace WaterFlow
                 glow.sortingLayerID = layer; glow.sortingOrder = order + 1;
                 glow.DOFade(0.35f, 0.35f).SetLoops(-1, LoopType.Yoyo).SetEase(Ease.InOutSine).SetLink(gameObject);
             }
-            if (badge && badge.sprite)
+            if (showBadge && badge && badge.sprite)
             {
                 badge.transform.SetPositionAndRotation(end.position + up * badgeOffset.y + side * badgeOffset.x + Vector3.back * 0.01f, Quaternion.identity);
                 SetWorldScale(badge.transform, artScale * 1.1f);

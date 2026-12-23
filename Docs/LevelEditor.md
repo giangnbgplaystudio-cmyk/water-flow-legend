@@ -1,7 +1,7 @@
 # Level Editor: hướng dẫn cho GD
 
 Mở: menu **Water Flow > Level Editor** hoặc **Ctrl+Alt+L**.
-Mỗi màn là một file `Assets/Resources/Levels/Level_{số}.txt` (màn 1–30).
+Mỗi màn là một file `Assets/Resources/Levels/Level_{số}.txt` (đánh số liền nhau từ 1).
 
 ## Cửa sổ có ba phần
 
@@ -55,5 +55,5 @@ Sửa xong bấm **Lưu**, hoặc **▶ Chơi thử** để xem trong game (tự
 - Luật của các ống và van mới là tạm đặt, chờ GD chốt (`Docs/GhiChu_VanDe.md`, mục 6.29).
 - `pipe_cross_floor` (ống xuyên tầng) không có trong khay vì chưa có luật nối hai tầng. 11 chất mới đã có bình nhưng chưa có khách riêng: chọn một khách rồi đổi chất cần.
 - Thêm / sửa / xoá loại ống, bình, chất, khách: `Docs/ThemElement.md`.
-- Game chỉ có màn 1–30; sau màn 30 chơi lặp lại 21–30. Editor chưa tạo màn mới ngoài 30 màn này.
-- Menu **Water Flow > Generate Levels 1-30 (from LevelPlan)** sinh lại cả 30 file, **mất hết chỉnh sửa tay** (có hỏi trước khi chạy).
+- Game tự đếm số màn theo file có trong thư mục (hiện có màn 1 và 2); quá màn cuối thì chơi lặp 10 màn cuối. Muốn thêm màn: nhân bản một file thành `Level_3.txt` rồi sửa trong editor.
+- Menu **Water Flow > Regenerate Existing Levels (from LevelPlan)** sinh lại các màn đang có file, **mất hết chỉnh sửa tay** (có hỏi trước khi chạy).

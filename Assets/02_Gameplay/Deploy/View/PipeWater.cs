@@ -24,7 +24,8 @@ namespace WaterFlow
         /// <summary>Centre-line radius of the elbow art (sprite units).</summary>
         const float ElbowRadius = 0.2f;
         static readonly int ModeId = Shader.PropertyToID("_PathMode"), CornerId = Shader.PropertyToID("_PathCorner"),
-            DirId = Shader.PropertyToID("_PathDir"), ParamsId = Shader.PropertyToID("_PathParams"), CutId = Shader.PropertyToID("_PathCut");
+            DirId = Shader.PropertyToID("_PathDir"), ParamsId = Shader.PropertyToID("_PathParams"), CutId = Shader.PropertyToID("_PathCut"),
+            TailId = Shader.PropertyToID("_PathTail");
 
         readonly List<Piece> _pieces = new List<Piece>();
         readonly MaterialPropertyBlock _mpb = new MaterialPropertyBlock();
@@ -80,7 +81,8 @@ namespace WaterFlow
 
         /// <summary>Draw the liquid entering at world point <paramref name="inlet"/>, filled up to <paramref name="fill"/> (0..1).</summary>
         /// <param name="shut">World directions of the arms behind a closed valve: the liquid stops at the valve.</param>
-        public void Show(LiquidDefinition liquid, Vector2 inlet, float fill, List<Vector2> shut = null)
+        /// <param name="tail">Draining: empty again from the inlet up to here (0..1).</param>
+        public void Show(LiquidDefinition liquid, Vector2 inlet, float fill, List<Vector2> shut = null, float tail = 0f)
         {
             if (!Any) return;
             Route(inlet);
@@ -108,6 +110,7 @@ namespace WaterFlow
                 // distance at the corner, elbow radius, visible up to, half width
                 float toCorner = p.start + Vector2.Distance(t.TransformPoint(p.ends[p.inlet]), corner);
                 _mpb.SetVector(ParamsId, new Vector4(toCorner, radius, fill >= 1f ? 1e6f : fill * Length, HalfWidth * Mathf.Abs(t.lossyScale.y)));
+                _mpb.SetFloat(TailId, tail * Length);
                 p.sr.SetPropertyBlock(_mpb);
             }
         }

@@ -4,14 +4,14 @@ using UnityEngine;
 
 namespace WaterFlow.EditorTools
 {
-    /// <summary>Menu chạy lại bộ sinh màn từ LevelPlan (màn 1–30) ngay trong Unity.</summary>
+    /// <summary>Menu chạy lại bộ sinh màn từ LevelPlan (chỉ các màn đang có file) ngay trong Unity.</summary>
     public static class LevelGenMenu
     {
-        [MenuItem("Water Flow/Generate Levels 1-30 (from LevelPlan)")]
+        [MenuItem("Water Flow/Regenerate Existing Levels (from LevelPlan)")]
         public static void Generate()
         {
-            if (!Application.isBatchMode && !EditorUtility.DisplayDialog("Generate Levels 1-30",
-                    "Sinh lại cả 30 màn từ bảng LevelPlan.\nMọi chỉnh sửa trong Level Editor sẽ bị ghi đè.", "Sinh lại", "Huỷ")) return;
+            if (!Application.isBatchMode && !EditorUtility.DisplayDialog("Regenerate Existing Levels",
+                    "Sinh lại các màn đang có file từ bảng LevelPlan.\nMọi chỉnh sửa trong Level Editor sẽ bị ghi đè.", "Sinh lại", "Huỷ")) return;
             try
             {
                 var rep = LevelGenerator.GenerateAll(GamePaths.LevelsDir, 1, LevelController.LevelCount,
