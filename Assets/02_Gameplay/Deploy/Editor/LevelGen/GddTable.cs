@@ -129,6 +129,13 @@ namespace WaterFlow.EditorTools
         /// <summary>Thứ tự dòng trong sheet (0 = dòng dữ liệu đầu tiên).</summary>
         public int order;
 
+        // ---- dòng của LevelPlan (GDD để trống)
+        /// <summary>Ống của câu đố: "L* T valve_corner I~" (* = bấm được, ~ = mồi). Rỗng = đếm theo các cột ở trên.</summary>
+        public string pipes = "";
+        public bool Plan => pipes.Length > 0;
+        /// <summary>Cạnh lưới, 0 = theo LevelRules.</summary>
+        public int grid;
+
         public int Need(int liquidIdx) => liquidIdx == 0 ? needWater : liquidIdx == 1 ? needGas : liquidIdx == 2 ? needXang : needSoap;
         public int Src(int liquidIdx) => liquidIdx == 0 ? srcWater : liquidIdx == 1 ? srcGas : liquidIdx == 2 ? srcXang : srcSoap;
         public string Key => "L" + level + "_B" + building + "_F" + floor + "_T" + turn;

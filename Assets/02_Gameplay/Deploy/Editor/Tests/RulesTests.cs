@@ -103,7 +103,7 @@ namespace WaterFlow.EditorTools.Tests
         }
 
         [Test]
-        public void Valve_OpenWhileLeaking_IsOops_ThenUndo()
+        public void Valve_OpenBeforeConnecting_OnlyLeaks()
         {
             var b = new B();
             int tank = b.Tank(ElementIds.Soap, ElementIds.ValveLocked);
@@ -112,13 +112,11 @@ namespace WaterFlow.EditorTools.Tests
             var eng = b.Engine();
             Assert.IsFalse(eng.Flow.HasLeak, "van đóng: không rò");
             var r = eng.ToggleValve(tank);
-            Assert.IsTrue(r.oops);
-            Assert.AreEqual(OopsReason.ValveLeak, r.oopsReason);
-            eng.Undo();
-            Assert.IsFalse(eng.State.valveOpen[tank]);
-            Assert.IsFalse(eng.Plug(h, c, 0).oops);
-            Assert.IsFalse(eng.IsSolved, "chưa mở van thì khách chưa có chất");
-            var r2 = eng.ToggleValve(tank);
+            Assert.IsFalse(r.oops, "mở van sớm không bị phạt");
+            Assert.IsFalse(r.solved);
+            Assert.IsTrue(eng.State.valveOpen[tank], "van vẫn mở");
+            Assert.IsTrue(eng.Flow.HasLeak);
+            var r2 = eng.Plug(h, c, 0);
             Assert.IsFalse(r2.oops);
             Assert.IsTrue(r2.solved);
             Assert.IsTrue(r2.newlyFedCustomers.Contains(c));
@@ -225,12 +223,12 @@ namespace WaterFlow.EditorTools.Tests
             b.Hose(t, 0, c, 0);
             int hc = b.Hose(t, 1);
             var eng = b.Engine();
-            Assert.IsTrue(eng.Flow.allCustomersFed);
+            Assert.IsFalse(eng.Flow.allCustomersFed, "còn rò thì khách chưa vui");
             Assert.IsTrue(eng.Flow.HasLeak, "nhánh thừa ướt");
             var r = eng.Plug(hc, cap, 0);
             Assert.IsFalse(r.oops);
             Assert.IsFalse(eng.Flow.HasLeak, "đầu bịt hứng nhánh thừa, không rò");
-            Assert.IsTrue(r.solved);
+            Assert.IsTrue(eng.Flow.allCustomersFed); Assert.IsTrue(r.solved);
         }
 
         [Test]
@@ -498,9 +496,34 @@ namespace WaterFlow.EditorTools.Tests
             var eng = b.Engine();
             Assert.IsFalse(eng.Flow.HasLeak); Assert.AreEqual(0, eng.Flow.hoseLiquid[h]);
             var r = eng.ToggleValve(j);
-            Assert.IsTrue(r.oops); Assert.AreEqual(OopsReason.ValveLeak, r.oopsReason);
-            eng.Undo(); eng.Plug(h, c, 0);
-            Assert.IsTrue(eng.ToggleValve(j).solved);
+            Assert.IsFalse(r.oops); Assert.IsTrue(eng.Flow.HasLeak);
+            Assert.IsTrue(eng.Plug(h, c, 0).solved);
+        }
+
+        [Test]
+        public void OpenValve_CustomerWaitsWhileItsPipesLeak()
+        {
+            var b = new B();
+            int tub = b.Tub(), j = Pipe(b, "t_valve", 1.5f, 1.5f), c = b.Cust(2.5f, ElementIds.Water), cap = b.Cap(0.5f, 2.5f);
+            b.Hose(tub, 0, j, 2, 3.5f); b.Hose(j, 1, c, 0, 3.5f); int h = b.Hose(j, 0, reach: 3.5f);
+            var eng = b.Engine();
+            var r = eng.ToggleValve(j);
+            Assert.IsFalse(r.oops); Assert.IsFalse(r.solved, "khách có nước nhưng nhánh kia còn rò");
+            Assert.IsFalse(eng.Flow.fedCustomers.Contains(c), "còn rò thì khách chưa vui");
+            var r2 = eng.Plug(h, cap, 0);
+            Assert.IsTrue(r2.solved); Assert.IsTrue(r2.newlyFedCustomers.Contains(c));
+        }
+
+        [Test]
+        public void Leak_OnlyHoldsBackCustomersOnTheSamePipes()
+        {
+            var b = new B();
+            int tub = b.Tub(), gas = b.Tank(ElementIds.Gas), w = b.Cust(1f, ElementIds.Water), g = b.Cust(2f, ElementIds.Gas);
+            b.Hose(tub, 0, w, 0); b.Hose(gas, 0);
+            var f = b.Engine().Flow;
+            Assert.IsTrue(f.HasLeak); Assert.IsFalse(f.solved);
+            Assert.IsTrue(f.fedCustomers.Contains(w), "gas rò không ảnh hưởng khách nước");
+            Assert.IsFalse(f.fedCustomers.Contains(g));
         }
 
         [Test]

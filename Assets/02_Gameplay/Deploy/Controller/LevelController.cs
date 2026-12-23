@@ -163,6 +163,8 @@ namespace WaterFlow
                 if (Timer.IsOut && !autoMode) { Lose(); return; }
             }
             if (hud) hud.SetTime(Timer.TimeLeft, Timer.TimeLeft <= 10f);
+            // cells, pipes and hose lengths all follow the screen: lay the board out again, the moves made so far stay
+            if ((Phase == GamePhase.Playing || Phase == GamePhase.Card) && board.ScreenChanged && !board.IsAnimating && !board.Dragging) board.Build(Engine);
             if (Phase == GamePhase.Playing) TickTimerValves(Time.deltaTime);
         }
 
@@ -269,7 +271,6 @@ namespace WaterFlow
             {
                 case OopsReason.WrongLiquid: return "Sai chất!";
                 case OopsReason.MixedLiquids: return "Hai chất trộn nhau!";
-                case OopsReason.ValveLeak: return "Mở van khi còn rò!";
                 default: return r.ToString();
             }
         }
@@ -302,7 +303,7 @@ namespace WaterFlow
 
         void DropCard()
         {
-            if (_card) Destroy(_card.gameObject);
+            if (_card) { _card.EndZoom(); Destroy(_card.gameObject); }   // the camera is back before the next board is laid out
             _card = null;
         }
 

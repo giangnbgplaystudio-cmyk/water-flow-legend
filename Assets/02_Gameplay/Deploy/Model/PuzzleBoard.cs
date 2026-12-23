@@ -55,7 +55,7 @@ namespace WaterFlow
             return s;
         }
 
-        /// <summary>Trạng thái lời giải của bộ sinh màn (solvedRot, solvedPlug*, bình mồi khoá, van khoá mở).</summary>
+        /// <summary>Trạng thái lời giải của bộ sinh màn (solvedRot, solvedPlug*, bình mồi khoá, van khoá mở, van trên ống ngược với lúc vào tầng).</summary>
         public static BoardState GeneratorSolution(PuzzleData d)
         {
             var s = new BoardState(d.elements.Count, d.hoses.Count);
@@ -63,7 +63,7 @@ namespace WaterFlow
             {
                 var e = d.elements[i];
                 s.rot[i] = Dir.Mod4(e.solvedRot);
-                s.valveOpen[i] = e.valve == ElementIds.ValveLocked;
+                s.valveOpen[i] = e.valve == ElementIds.ValveLocked || (e.valve == ElementIds.ValvePipe && !e.valveOpen);
             }
             for (int h = 0; h < d.hoses.Count; h++) { s.eyeElement[h] = d.hoses[h].solvedPlugElement; s.eyePort[h] = d.hoses[h].solvedPlugPort; }
             return s;
@@ -136,7 +136,7 @@ namespace WaterFlow
         /// <summary>Nhánh (miệng nhỏ nhất thông với nó) của miệng p khi van của phần tử đang mở / đóng. Phần tử không phải ống: một nhánh.</summary>
         public int Lane(int e, int p, bool valveOpen) => Shape[e] != null ? Shape[e].Lanes(valveOpen)[p] : 0;
         public bool OneWay(int e) => Shape[e] != null && Shape[e].oneWay;
-        /// <summary>Van hai ngả: vặn bên nào cũng có một ngả thông, nên vặn khi còn rò không tính là toang.</summary>
+        /// <summary>Van hai ngả: vặn bên nào cũng có một ngả thông, nên bộ giải thử vặn trước khi nối.</summary>
         public bool TwoWay(int e) => Shape[e] != null && Shape[e].twoWay;
 
         /// <summary>Nguồn đang chảy: bồn, bình giữa tầng luôn chảy; bình góc chảy khi không có van hoặc van mở.</summary>

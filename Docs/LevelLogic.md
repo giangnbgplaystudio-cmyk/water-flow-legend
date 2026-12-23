@@ -2,6 +2,8 @@
 
 Tài liệu này mô tả phần **logic** của game: mô hình dữ liệu, engine luật, bộ giải, bộ sinh màn từ GDD, và 30 file màn đã sinh.
 
+> **Từ 23/12/2026** 30 level không còn theo Stage_Data mà theo bảng `Assets/02_Gameplay/Deploy/Editor/LevelGen/LevelPlan.cs` (mỗi dòng một câu đố: khách, ống, tuỳ chọn). Các bảng so số đếm với GDD bên dưới là của bộ level cũ; `GddTable` chỉ còn dùng trong test.
+
 Nguồn số liệu: `Assets/GDD/Plumber-Rush-Master-Design.xlsx`, các sheet Level_Curve_1_50, Stage_Data, Pipes_Joints_Spec, Situations, Rules_Params, Unlock_Matrix.
 
 ## 0. Cách chơi trong game
@@ -28,7 +30,7 @@ Nguồn số liệu: `Assets/GDD/Plumber-Rush-Master-Design.xlsx`, các sheet Le
 |---|---|---|
 | Mô hình + engine (runtime) | `Assets/02_Gameplay/Deploy/Model/` | namespace `WaterFlow`. Các file trong bảng dưới là C# thuần, không dùng UnityEngine |
 | Bộ giải + bộ sinh (editor) | `Assets/02_Gameplay/Deploy/Editor/LevelGen/` | namespace `WaterFlow.EditorTools`: `PuzzleSolver`, `PuzzleGenerator`, `LevelGenerator`, `GddTable` (đọc xlsx) |
-| Menu Unity | `Editor/LevelGen/LevelGenMenu.cs` | `Water Flow/Generate Levels 1-30 (from GDD)`. Bọc trong `#if UNITY_EDITOR` |
+| Menu Unity | `Editor/LevelGen/LevelGenMenu.cs` | `Water Flow/Generate Levels 1-30 (from LevelPlan)`. Bọc trong `#if UNITY_EDITOR` |
 | Test EditMode | `Editor/Tests/RulesTests.cs`, `LevelEditTests.cs` | NUnit, chạy trong Test Runner > EditMode |
 | File màn | `Assets/Resources/Levels/Level_{n}.txt` (n = 1..30) | JSON của `LevelData`. Hằng số: `GamePaths.LevelsDir`, `GamePaths.LevelsResources`, `GamePaths.LevelFileFormat`, `GamePaths.Gdd` |
 
@@ -67,7 +69,7 @@ Sửa màn bằng tay: Level Editor (Ctrl+Alt+L), xem `LevelEditor.md`.
 | Ống cắm sẵn | `preplugged = true` | `hose_spring_preplugged` | Lúc vào tầng đầu mắt đã cắm. `wrongPreplug = true` nghĩa là cắm nhầm (bẫy) |
 | Bồn bác thợ | `tub` | `tub_1tap` / `tub_2tap` | Nguồn nước, luôn chảy. Có 1 hoặc 2 vòi, vòi nào cũng phải có ống, không thì rò |
 | Bình góc phải | `tank_corner` | `tank_corner` (state = chất) | Nguồn gas / xăng / xà bông qua ống cứng. Có thể có van (`valve`) |
-| Van khoá sẵn | `valve = "locked"` | `valve_lock` | Lúc vào tầng van đóng. Mở van mà nhánh của bình còn rò thì **toang** (ValveLeak) |
+| Van khoá sẵn | `valve = "locked"` | `valve_lock` | Lúc vào tầng van đóng. Mở van khi nhánh còn hở thì rò như thường, không phạt |
 | Bình mồi | `valve = "decoy"` | `valve_open_decoy` | Lúc vào tầng van mở, chất không ai cần, đang phun. Muốn xong tầng phải khoá van |
 | Bình giữa tầng | `tank_mid` | `tank_mid` | Nguồn trong lưới, không van, luôn chảy, 1 cổng hướng Nam |
 | Khách khung trên | `customer` | `cust_*` | 1 cổng (miệng hướng Nam ở đáy khung). Cổng khách không tính rò |
@@ -87,8 +89,8 @@ Sửa màn bằng tay: Level Editor (Ctrl+Alt+L), xem `LevelEditor.md`.
 5. **Toang** (`oops`):
    - nhóm 1 chất có khách không nhận chất đó → `WrongLiquid`;
    - nhóm ≥ 2 chất → `MixedLiquids`, trừ **mẫu pha hợp lệ** (xem 3.3);
-   - mở van khi nhánh của bình còn rò → `ValveLeak`. Luật này chỉ kiểm khi thao tác là mở van.
-6. **Khách được phục vụ:** nhóm 1 chất trùng công thức 1 chất, hoặc mẫu pha hợp lệ trùng công thức 2 chất.
+   - mở van khi nhánh còn hở **không** phải toang (chốt 23/12/2026): chỉ rò, chưa xong tầng.
+6. **Khách được phục vụ:** nhóm 1 chất trùng công thức 1 chất, hoặc mẫu pha hợp lệ trùng công thức 2 chất. Nhóm còn chỗ rò thì khách trong nhóm chưa được phục vụ (vẫn buồn), hết rò mới vui (chốt 23/12/2026).
 7. **Xong tầng:** không toang, mọi khách được phục vụ, không rò, mọi bình mồi đã khoá.
 
 ### 3.3 Mẫu pha hợp lệ
@@ -132,7 +134,7 @@ Mỗi thao tác hợp lệ được đẩy vào stack undo và trả về `Actio
 2. **Tầm với chỉ là khoảng cách.** Đầu mắt cắm được vào cổng trống bất kỳ cách cổng neo ≤ `Reach`, không xét hướng, kể cả cổng ở phía sau đầu neo. `Reach` = `reach` trong file, nhưng không ngắn hơn `LevelRules.MinHoseReach` (1 ô). Ống có `maxLength` (đặt tay trong Level Editor) thì `Reach` = `maxLength`. Hướng chỉ để hiển thị.
    - Xoay khớp có ý nghĩa vì nó dời vị trí cổng.
    - Mỗi ống có `reach` riêng: bằng độ dài ở lời giải + 0,2, tối thiểu 0,7. Sau đó có thể bị siết (mục 6).
-3. **Rò không phải toang.** Rò chỉ là trạng thái (dấu "!"), không phạt. Chỉ thao tác **mở van** mà nhánh còn rò mới là toang. Đây là cách hiểu câu "chạm van có thể gây toang và được hoàn tác" và "nối xong rồi mới mở".
+3. **Rò không phải toang.** Rò chỉ là trạng thái (dấu "!"), không phạt. Mở van sớm cũng chỉ rò (chốt 23/12/2026, trước đó là toang −5 giây). Mở van chỉ toang khi chất chảy vào sai khách hoặc gặp chất khác.
 4. **Hai chất gặp nhau** ở bất kỳ đâu ngoài mẫu pha hợp lệ thì toang ngay khi nối, kể cả khi chưa tới khách nào.
 5. **Bình mồi** phải được khoá thì mới xong tầng. Cắm bình mồi vào đầu bịt cũng hết rò nhưng không tính là xong.
 6. **Khớp cố định** không có loại trong GDD. Bộ sinh tự chọn I, L hoặc T: thêm T khi cây lời giải cần, còn lại để bộ ủ chọn I hay L.
@@ -329,7 +331,7 @@ Ghi chú cho người làm view:
 
 ## 10. Sinh lại màn
 
-- Menu `Water Flow/Generate Levels 1-30 (from GDD)`. Menu hỏi xác nhận, đọc xlsx, ghi 30 file, ghi tóm tắt vào `Temp/LevelGen.txt` rồi gọi `AssetDatabase.Refresh`. **Mọi chỉnh sửa trong Level Editor bị ghi đè.**
+- Menu `Water Flow/Generate Levels 1-30 (from LevelPlan)`. Menu hỏi xác nhận, đọc bảng `Editor/LevelGen/LevelPlan.cs`, ghi 30 file, ghi tóm tắt vào `Temp/LevelGen.txt` rồi gọi `AssetDatabase.Refresh`. **Mọi chỉnh sửa trong Level Editor bị ghi đè.**
 - **Đổi GDD:** sửa xlsx rồi sinh lại. Bộ sinh đọc giá trị đã tính sẵn trong file, nên xlsx phải được lưu bởi Excel hoặc LibreOffice để có giá trị cache.
 - **Đổi luật:** sửa `LiquidFlow` / `PuzzleEngine`. Bộ giải dùng chính engine này để kiểm, nên sửa luật xong chỉ cần sinh lại.
 - **Tham số bộ sinh** (`PuzzleGenerator`):
@@ -353,7 +355,7 @@ Menu `Water Flow/Run Rules Tests (EditMode)`, hoặc Window > General > Test Run
 
 | Nhóm | Test |
 |---|---|
-| Luật | xoay bật ống neo + ống cắm vào; khớp cố định không xoay; rò ở cổng ướt + ở đầu mắt; mở van sớm = toang + undo; bình mồi phải khoá; sai chất = toang; 2 chất gặp nhau = toang; khách pha chờ rồi xong; pha sai công thức = toang; đầu bịt chặn dòng; tầm với / cổng bận; đồng hồ / sao / xu |
+| Luật | xoay bật ống neo + ống cắm vào; khớp cố định không xoay; rò ở cổng ướt + ở đầu mắt; mở van sớm = chỉ rò; bình mồi phải khoá; sai chất = toang; 2 chất gặp nhau = toang; khách pha chờ rồi xong; pha sai công thức = toang; đầu bịt chặn dòng; tầm với / cổng bận; đồng hồ / sao / xu |
 | Bộ giải | khách pha dựng tay: 2 bước |
 | JSON | ghi rồi đọc lại bằng JsonUtility |
 | 9 tình huống | T1–T8: sinh từ dòng GDD tương ứng, giải được, không xong sẵn, chạy lại lời giải không toang. T9: tìm được thao tác gây toang trên tầng pha, undo trả đúng trạng thái |

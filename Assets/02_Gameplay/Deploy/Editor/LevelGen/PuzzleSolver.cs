@@ -25,7 +25,7 @@ namespace WaterFlow.EditorTools
     ///   rút   = số ống F không cắm mà S đang cắm và không bị bật do xoay;
     ///   van   = số van đổi trạng thái (bình mồi khoá, van khoá mở).
     /// Thứ tự an toàn: khoá bình mồi → xoay → rút → cắm (mỗi lần cắm chỉ thêm kết nối của F nên không toang) → mở van khoá.
-    /// Xoay và rút chỉ bớt kết nối nên không gây toang; mở van cuối cùng khi không còn rò nên không toang.
+    /// Xoay và rút chỉ bớt kết nối nên không gây toang; mở van cuối cùng, khi mọi ống đã nối đúng, nên không toang.
     ///
     /// Tìm F: DFS "ghép cổng". Tập phần tử ướt bắt đầu từ các nguồn đang chảy. Mỗi cổng ướt phải được nối: cổng có ống neo
     /// thì chọn chỗ cắm đầu mắt (cổng trống trong tầm, chọn luôn góc xoay của khớp đích nếu chưa chọn); cổng không có ống neo thì

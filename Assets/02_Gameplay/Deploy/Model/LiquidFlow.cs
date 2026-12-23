@@ -9,8 +9,6 @@ namespace WaterFlow
         WrongLiquid = 1,
         /// <summary>Hai chất khác nhau gặp nhau ngoài mẫu pha hợp lệ.</summary>
         MixedLiquids = 2,
-        /// <summary>Mở van khi nhánh của bình đó còn rò.</summary>
-        ValveLeak = 3,
     }
 
     /// <summary>Một chỗ rò. hose ≥ 0: đầu mắt của ống ướt chưa cắm (element/port = -1). hose = -1: cổng ướt bỏ trống.</summary>
@@ -66,7 +64,7 @@ namespace WaterFlow
     /// 4. Toang: nhóm 1 chất có khách không cần chất đó → WrongLiquid. Nhóm ≥ 2 chất → MixedLiquids, trừ mẫu pha hợp lệ:
     ///    đúng 2 chất, trong nhóm có đúng 1 khách và đó là khách pha cần đúng 2 chất này, và có một khớp T (T có van đang mở, bầu pha) mà bỏ nó đi thì
     ///    nguồn chất A, nguồn chất B và khách pha nằm ở 3 phần khác nhau (2 chất gặp nhau tại T, nhánh thứ 3 ra khách pha).
-    /// 5. Khách được phục vụ: nhóm 1 chất đúng công thức 1 chất, hoặc mẫu pha hợp lệ. Khách pha có 1 chất của công thức: chờ (không toang).
+    /// 5. Khách được phục vụ: nhóm 1 chất đúng công thức 1 chất, hoặc mẫu pha hợp lệ, và nhóm không còn chỗ rò nào. Khách pha có 1 chất của công thức: chờ (không toang).
     /// </summary>
     public static class LiquidFlow
     {
@@ -144,23 +142,6 @@ namespace WaterFlow
                 for (int p = 0; p < b.PortCount(i); p++) r.elementLiquid[i] |= r.portLiquid[i][p] = compMask[r.component[b.PortBase[i] + p]];
             for (int h = 0; h < hn; h++) r.hoseLiquid[h] = r.portLiquid[b.Data.hoses[h].anchorElement][b.Data.hoses[h].anchorPort];
 
-            // khách
-            bool allFed = true;
-            for (int i = 0; i < n; i++)
-            {
-                if (!b.IsCustomer[i]) continue;
-                if (b.PortCount(i) == 0) { allFed = false; continue; }
-                int c = r.component[b.PortBase[i]], m = compMask[c];
-                bool fed = m != 0 && (b.IsMix[i] ? mixOk[c] && m == b.RecipeMask[i] : m == b.RecipeMask[i]);
-                if (fed) r.fedCustomers.Add(i);
-                else
-                {
-                    allFed = false;
-                    if (b.IsMix[i] && m != 0 && BitCount(m) == 1 && (m & b.RecipeMask[i]) == m) r.waitingMixCustomers.Add(i);
-                }
-            }
-            r.allCustomersFed = allFed;
-
             // rò
             for (int i = 0; i < n; i++)
             {
@@ -180,22 +161,31 @@ namespace WaterFlow
                 r.leaks.Add(new LiquidLeak { element = -1, port = -1, hose = h, liquidMask = r.hoseLiquid[h], x = x, y = y });
             }
 
+            // khách: nhóm còn chỗ rò thì chưa ai trong nhóm được phục vụ
+            var leaky = new bool[comps.Count];
+            foreach (var l in r.leaks)
+                leaky[r.component[l.hose >= 0 ? b.PortBase[b.Data.hoses[l.hose].anchorElement] + b.Data.hoses[l.hose].anchorPort : b.PortBase[l.element] + l.port]] = true;
+            bool allFed = true;
+            for (int i = 0; i < n; i++)
+            {
+                if (!b.IsCustomer[i]) continue;
+                if (b.PortCount(i) == 0) { allFed = false; continue; }
+                int c = r.component[b.PortBase[i]], m = compMask[c];
+                bool fed = m != 0 && !leaky[c] && (b.IsMix[i] ? mixOk[c] && m == b.RecipeMask[i] : m == b.RecipeMask[i]);
+                if (fed) r.fedCustomers.Add(i);
+                else
+                {
+                    allFed = false;
+                    if (b.IsMix[i] && m != 0 && BitCount(m) == 1 && (m & b.RecipeMask[i]) == m) r.waitingMixCustomers.Add(i);
+                }
+            }
+            r.allCustomersFed = allFed;
+
             bool decoysClosed = true;
             for (int i = 0; i < n; i++) if (b.IsDecoy[i] && s.valveOpen[i]) decoysClosed = false;
             r.decoysClosed = decoysClosed;
             r.solved = !r.oops && allFed && r.leaks.Count == 0 && decoysClosed;
             return r;
-        }
-
-        /// <summary>Nhóm của phần tử e có rò không, tính cả rò ở đầu mắt ống (luật "mở van khi nhánh còn rò = toang").</summary>
-        public static bool ComponentHasLeak(PuzzleBoard b, FlowResult r, int e)
-        {
-            foreach (var l in r.leaks)
-            {
-                int at = l.hose >= 0 ? b.PortBase[b.Data.hoses[l.hose].anchorElement] + b.Data.hoses[l.hose].anchorPort : b.PortBase[l.element] + l.port;
-                for (int p = 0; p < b.PortCount(e); p++) if (r.component[b.PortBase[e] + p] == r.component[at]) return true;
-            }
-            return false;
         }
 
         static void Components(List<int>[] adj, int[] comp, List<List<int>> comps)

@@ -172,8 +172,9 @@ namespace WaterFlow
         ///   go = Object.Instantiate(prefab, movableConnector.transform.parent)  -> Connector_Hose_Movable/root, local pose kept
         ///   go.GetComponentInChildren&lt;ParticleSystem&gt;().Play(true); Object.Destroy(go, 2f)
         /// Pop sound at the same moment: mapping ESTIMATED.
+        /// tint: the liquid whose colours the drops take, null = the prefab's own (water).
         /// </summary>
-        public GameObject PlayHoseConnect(Transform movableRoot, Vector3 junction, float scale, bool pouring)
+        public GameObject PlayHoseConnect(Transform movableRoot, Vector3 junction, float scale, bool pouring, LiquidDefinition tint = null)
         {
             StopHoseDrag();
             OneShot(hoseConnect);
@@ -186,6 +187,13 @@ namespace WaterFlow
             Vector3 d = junction - (burst ? burst.transform.position : go.transform.position); d.z = 0f;
             go.transform.position += d;   // the burst is centred where the two caps touch
             FollowScale(go);
+            if (tint && pouring)
+                foreach (var drops in go.GetComponentsInChildren<ParticleSystem>(true))
+                {
+                    if (!drops.name.StartsWith("water_")) continue;
+                    var main = drops.main;
+                    main.startColor = new ParticleSystem.MinMaxGradient(tint.color, Color.Lerp(tint.color, Color.white, 0.25f));
+                }
             PlayAll(go);
             Destroy(go, connectEffectLifetime);
             return go;

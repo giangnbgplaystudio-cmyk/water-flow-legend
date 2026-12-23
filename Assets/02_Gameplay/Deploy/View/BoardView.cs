@@ -113,6 +113,8 @@ namespace WaterFlow
             public bool landed;
             /// <summary>One of the two ends was leaking when the plug-in motion began (picks the connect splash).</summary>
             public bool pouring;
+            /// <summary>What was leaking there: colours the splash.</summary>
+            public string pourLiquid;
             public float plugAlong, plugSide, plugHalf;
             public float fill;
             public int inputElem = -1, nearE = -1, nearP = -1;
@@ -164,6 +166,7 @@ namespace WaterFlow
             N = n;
             float h = cam.orthographicSize * 2f, w = h * cam.aspect;
             ScreenWorldWidth = w;
+            _laidAspect = cam.aspect; _laidSize = cam.orthographicSize;
             Vector3 c = cam.transform.position;
             var screen = ScreenInCells(n, cam.aspect);
             K = h / screen.height;
@@ -172,6 +175,13 @@ namespace WaterFlow
             FrameTopW = c.y + h * 0.5f - h * frameTop;
             FrameBottomW = c.y + h * 0.5f - h * frameBottom;
         }
+
+        float _laidAspect, _laidSize;
+
+        /// <summary>The screen has another shape than the board was laid out for (rotation, foldable, split screen, Game tab).</summary>
+        public bool ScreenChanged => Engine != null && cam && !(Mathf.Approximately(cam.aspect, _laidAspect) && Mathf.Approximately(cam.orthographicSize, _laidSize));
+
+        public bool Dragging => hoses.Exists(h => h.dragging);
 
         /// <summary>World y of the shared customer frame edges.</summary>
         public float FrameTopW { get; private set; }
@@ -1477,7 +1487,10 @@ namespace WaterFlow
                             if (fx) fx.PlayHoseSnapStart();
                             var hh = hv; int te = ee, tp = ep;
                             hv.landed = false;
-                            hv.pouring = Pours(hv.rope.movableConnector) || (ep < elems[ee].leakAnchor.Length && Pours(elems[ee].leakAnchor[ep]));
+                            Transform eye = hv.rope.movableConnector, port = ep < elems[ee].leakAnchor.Length ? elems[ee].leakAnchor[ep] : null;
+                            Transform from = Pours(eye) ? eye : Pours(port) ? port : null;
+                            hv.pouring = from;
+                            hv.pourLiquid = from && _leakLiquid.TryGetValue(from, out var lid) ? lid : ElementIds.Water;
                             hv.rope.SnapTo(hv.endT, HoverRoom(hv, ee, ep), () => OnHoseLanded(hh, te, tp));
                             _busyUntil = Mathf.Max(_busyUntil, Time.time + 0.6f);
                         }
@@ -1532,7 +1545,7 @@ namespace WaterFlow
             if (!fx) return;
             var mc = hv.rope.movableConnector;
             Transform root = mc && mc.childCount > 0 ? mc.GetChild(0) : mc;
-            fx.PlayHoseConnect(root, JunctionPoint(e, p), hv.rope.feelScale, hv.pouring);
+            fx.PlayHoseConnect(root, JunctionPoint(e, p), hv.rope.feelScale, hv.pouring, hv.pourLiquid == ElementIds.Water ? null : Liquid(hv.pourLiquid));
         }
 
         bool Pours(Transform end) => end && _leaking.Contains(end);

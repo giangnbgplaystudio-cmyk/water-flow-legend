@@ -7,15 +7,16 @@ using UnityEngine.UI;
 namespace WaterFlow
 {
     /// <summary>
-    /// "PERFECT" card shown after every solved puzzle (original Gui_Screens_InGame_SegmentResult): the room zooms out into a
-    /// framed live picture of the customers on a flat blue screen, emojis burst out of it, two rockets fly up and explode
+    /// "PERFECT" card shown after every solved puzzle (original Gui_Screens_InGame_SegmentResult): the white frame closes in
+    /// from outside the screen while the camera pulls back a little (the room itself, HUD included, shows through a hole in the
+    /// card), until it holds a live picture of the customers on a blue screen, emojis burst out of it, two rockets fly up and explode
     /// into stars and confetti, and the player goes on with CONTINUE. The prefab root is saved inactive and one copy is made
     /// per puzzle (<see cref="Open"/>), so the DynamicElement intros start from the final layout. Times are unscaled.
     /// </summary>
     public class PerfectCard : MonoBehaviour
     {
         [Header("Parts")]
-        public Image background;
+        public HoleImage background;
         [Tooltip("Everything except the blue background; hidden at once on CONTINUE.")] public GameObject content;
         public RectTransform frame, drips, window;
         public RawImage view;
@@ -33,7 +34,9 @@ namespace WaterFlow
 
         const int UiLayer = 5;
         const float FrameBorder = 50f;       // white frame around the picture
-        const float EmojiAt = 0.7f, RightRocketAt = 1.1f, LeftRocketAt = 1.3f, RocketSec = 0.85f;
+        // measured in the original, seconds from the first frame of the zoom
+        const float ZoomSec = 0.6f, EmojiAt = 0.6f, RightRocketAt = 0.58f, LeftRocketAt = 0.88f, RocketSec = 1.07f;
+        const float ZoomFrom = 1.25f;        // the frame starts this many times larger than what covers the screen
         const float RocketHeight = 250f, FadeOutSec = 0.35f;
 
         /// <summary>True once the player pressed CONTINUE.</summary>
@@ -53,6 +56,14 @@ namespace WaterFlow
         RenderTexture _rt;
         float _time;
         bool _emojisOut;
+
+        // the zoom: from the camera as the game left it to the one that puts the customers inside the frame
+        bool _zooming;
+        Camera _game;
+        Vector3 _camPos, _shotCenter;
+        float _camSize, _aspect, _pxPerUnit;
+        Vector2 _shot, _screen;
+        HoleImage _ring;
 
         static readonly Color[] ConfettiColors =
         {
@@ -89,19 +100,79 @@ namespace WaterFlow
             drips.sizeDelta = new Vector2(size.x, drips.sizeDelta.y);
             drips.anchoredPosition = window.anchoredPosition - new Vector2(0f, (frame.sizeDelta.y + drips.sizeDelta.y) * 0.5f - 40f);
 
+            _shot = shot; _aspect = a; _shotCenter = b.center;
+            _screen = ((RectTransform)transform).rect.size;
+            _pxPerUnit = size.x / shot.x;
+            _game = board.cam; _camPos = _game.transform.position; _camSize = _game.orthographicSize;
+            _ring = new GameObject("Ring", typeof(RectTransform)) { layer = frame.gameObject.layer }.AddComponent<HoleImage>();
+            _ring.raycastTarget = false;
+            var ring = _ring.rectTransform;
+            ring.SetParent(frame, false);
+            ring.anchorMin = Vector2.zero; ring.anchorMax = Vector2.one;
+            ring.offsetMin = Vector2.one * 20f; ring.offsetMax = Vector2.one * -20f;   // inside the rounded corners
+            _ring.SetHole(new Rect(size * -0.5f, size));
+            frame.GetComponent<Image>().fillCenter = false;
+            window.gameObject.SetActive(false);
+            _zooming = true;
+            Zoom(0f);
+        }
+
+        /// <summary>k 0: the frame is outside the screen, the game as it was; 1: the final layout.</summary>
+        void Zoom(float k)
+        {
+            Vector2 size = window.sizeDelta, to = window.anchoredPosition;
+            float start = Mathf.Max(_screen.x / size.x, _screen.y / size.y) * ZoomFrom, s = Mathf.Lerp(start, 1f, k);
+            // the lower edge comes in first
+            float y = Mathf.Lerp((size.y * start - _screen.y) * 0.5f, to.y, k);
+            var at = new Vector2(to.x * k, y);
+            var rt = (RectTransform)content.transform;
+            rt.localScale = new Vector3(s, s, 1f);
+            rt.anchoredPosition = at - to * s;
+            background.SetHole(new Rect(at - size * (0.5f * s), size * s));
+
+            float px0 = _screen.y / (2f * _camSize), px = Mathf.Lerp(px0, _pxPerUnit, k);
+            Vector2 from = (Vector2)(_shotCenter - _camPos) * px0, q = Vector2.Lerp(from, to, k);
+            _game.orthographicSize = _screen.y / (2f * px);
+            _game.transform.position = new Vector3(_shotCenter.x - q.x / px, _shotCenter.y - q.y / px, _camPos.z);
+        }
+
+        /// <summary>Gives the game its camera back; from here on a camera of its own draws the picture.</summary>
+        public void EndZoom()
+        {
+            if (!_zooming) return;
+            Zoom(1f);
+            _zooming = false;
+            RestoreCamera();
+            background.SetHole(default);
+            if (_ring) Destroy(_ring.gameObject);
+            frame.GetComponent<Image>().fillCenter = true;
+            window.gameObject.SetActive(true);
+            OpenView();
+        }
+
+        void RestoreCamera()
+        {
+            if (!_game) return;
+            _game.orthographicSize = _camSize;
+            _game.transform.position = _camPos;
+        }
+
+        void OpenView()
+        {
+            var size = window.sizeDelta;
             // no alpha channel in the picture: the sprites' soft edges must not let the blue through
             var format = SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.RGB111110Float) ? RenderTextureFormat.RGB111110Float : RenderTextureFormat.RGB565;
             _rt = new RenderTexture(Mathf.RoundToInt(size.x * 1.25f), Mathf.RoundToInt(size.y * 1.25f), 24, format) { name = "PerfectCardView" };
             _cam = new GameObject("PerfectCardCamera").AddComponent<Camera>();
-            _cam.CopyFrom(board.cam);
+            _cam.CopyFrom(_game);
             _cam.rect = new Rect(0f, 0f, 1f, 1f);
             _cam.cullingMask &= ~(1 << UiLayer);
-            _cam.depth = board.cam.depth - 10f;
+            _cam.depth = _game.depth - 10f;
             _cam.targetTexture = _rt;
             _cam.orthographic = true;
-            _cam.orthographicSize = shot.y * 0.5f;
-            _cam.aspect = a;
-            _cam.transform.position = new Vector3(b.center.x, b.center.y, board.cam.transform.position.z);
+            _cam.orthographicSize = _shot.y * 0.5f;
+            _cam.aspect = _aspect;
+            _cam.transform.position = new Vector3(_shotCenter.x, _shotCenter.y, _camPos.z);
             view.texture = _rt;
         }
 
@@ -113,6 +184,7 @@ namespace WaterFlow
         void OnContinue()
         {
             if (Continued) return;
+            EndZoom();
             Continued = true;
             content.SetActive(false);
             ReleaseView();
@@ -132,7 +204,7 @@ namespace WaterFlow
             background.DOFade(0f, FadeOutSec).SetDelay(hold).SetUpdate(true).SetLink(gameObject).OnComplete(() => Destroy(gameObject));
         }
 
-        void OnDestroy() => ReleaseView();
+        void OnDestroy() { if (_zooming) RestoreCamera(); ReleaseView(); }
 
         void ReleaseView()
         {
@@ -149,6 +221,11 @@ namespace WaterFlow
             if (Continued) return;
             float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
             _time += dt;
+            if (_zooming)
+            {
+                if (_time < ZoomSec) Zoom(0.5f - 0.5f * Mathf.Cos(Mathf.PI * _time / ZoomSec));
+                else EndZoom();
+            }
             if (!_emojisOut && _time >= EmojiAt) { _emojisOut = true; EmojiBurst(); }
             StepRocket(0, LeftRocketAt, -1f);
             StepRocket(1, RightRocketAt, 1f);
@@ -164,8 +241,8 @@ namespace WaterFlow
             {
                 float ang = (i + UnityEngine.Random.Range(-0.3f, 0.3f)) * Mathf.PI * 2f / n;
                 var dir = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang));
-                Add(emojis[i % emojis.Length], Color.white, c + Vector2.Scale(dir, half) * 0.8f, dir * UnityEngine.Random.Range(260f, 560f),
-                    UnityEngine.Random.Range(80f, 160f), UnityEngine.Random.Range(0.9f, 1.3f), drag: 1.8f, spin: UnityEngine.Random.Range(-70f, 70f));
+                Add(emojis[i % emojis.Length], Color.white, c + Vector2.Scale(dir, half) * UnityEngine.Random.Range(0.15f, 0.4f), dir * UnityEngine.Random.Range(1000f, 1900f),
+                    UnityEngine.Random.Range(80f, 160f), UnityEngine.Random.Range(0.9f, 1.4f), drag: 3.5f, spin: UnityEngine.Random.Range(-70f, 70f));
                 Add(sparkle, Color.white, c + Vector2.Scale(dir, half), dir * UnityEngine.Random.Range(200f, 700f),
                     UnityEngine.Random.Range(35f, 70f), UnityEngine.Random.Range(0.5f, 1f), drag: 2f);
             }
@@ -178,7 +255,7 @@ namespace WaterFlow
             if (r == null)
             {
                 float bottom = -fxRoot.rect.height * 0.5f - RocketHeight;
-                r = _rockets[i] = new Rocket { start = start, from = new Vector2(side * 430f, bottom), to = new Vector2(side * 150f, side > 0f ? 480f : 450f) };
+                r = _rockets[i] = new Rocket { start = start, from = new Vector2(side * 540f, bottom), to = side > 0f ? new Vector2(50f, fxRoot.rect.height * 0.367f) : new Vector2(-124f, fxRoot.rect.height * 0.333f) };
                 r.rt = NewImage(null, Color.clear, "Rocket").rectTransform;   // holder: trail below, rocket on top
                 var dir = r.to - r.from;
                 r.rt.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg - 90f);

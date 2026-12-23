@@ -59,7 +59,16 @@ namespace WaterFlow.EditorTools
             public List<string> recipe = new List<string>();
             public string valve = "";
             public int taps = 1;
-            public bool Grid => kind == NK.Joint || kind == NK.Cap || kind == NK.MidTank || kind == NK.MidCust;
+            public float radius;
+            /// <summary>Đường thứ hai của ống hai đường (cầu vượt, L đôi): nút chứa đường thứ nhất, cùng một mảnh. -1 = nút thường.</summary>
+            public int host = -1;
+            /// <summary>Miệng thật của mảnh ứng với từng cổng của nút; null = giữ nguyên (chỉ một phần số miệng được dùng).</summary>
+            public int[] map;
+            /// <summary>Van trên ống: mở hay đóng ở lời giải.</summary>
+            public bool solvedOpen;
+            public bool EitherIL => fixedJoint && (shape == "I" || shape == "L");
+            public bool OwnJoint => kind == NK.Joint && host < 0;
+            public bool Grid => host < 0 && (kind == NK.Joint || kind == NK.Cap || kind == NK.MidTank || kind == NK.MidCust);
             public bool Terminal => kind == NK.Cap || kind == NK.TopCust || kind == NK.MidCust;
             public List<PortData> ports = new List<PortData>();
         }
@@ -104,7 +113,7 @@ namespace WaterFlow.EditorTools
         public PuzzleData Generate(GddStageRow r, out SolveResult solve, out string log)
         {
             row = r;
-            N = LevelRules.GridSizeForLevel(r.level);
+            N = r.grid > 0 ? r.grid : LevelRules.GridSizeForLevel(r.level);
             PuzzleData best = null; SolveResult bestSolve = null; string fails = "";
             int bestScore = int.MaxValue, bestAttempt = -1, bestClash = 0;
             for (int attempt = 0; attempt < MaxAttempts || (bestClash > 0 && attempt < 2 * MaxAttempts); attempt++)
@@ -116,8 +125,10 @@ namespace WaterFlow.EditorTools
                     // hoses that would be drawn over another element in any state of the solution (HoseClash): heavy
                     // GDD counts first (a deviation outweighs anything), then hoses over elements (distinct plugged
                     // configurations, so a long solution is not penalised for repeating one), then the GDD step counts
-                    HoseClash.CountSolution(p, p.solution, null, out int clash);
-                    int score = 1000 * p.deviations.Count + Math.Abs(sr.steps.total - r.stepTotal) + Math.Abs(sr.steps.rotate - r.stepRotate) + 40 * clash;
+                    int clash;
+                    lock (ClashLock) HoseClash.CountSolution(p, p.solution, null, out clash);
+                    int score = 1000 * p.deviations.Count + 40 * clash +
+                        (r.Plan ? Unused(p, sr) : Math.Abs(sr.steps.total - r.stepTotal) + Math.Abs(sr.steps.rotate - r.stepRotate));
                     if (clash > 0) fails += "[" + attempt + "] hose over element ×" + clash + "; ";
                     if (score < bestScore) { bestScore = score; best = p; bestSolve = sr; bestAttempt = attempt; bestClash = clash; }
                     if (attempt + 1 >= MinAttempts && bestScore <= 2 && bestClash == 0) break;
@@ -127,6 +138,25 @@ namespace WaterFlow.EditorTools
             solve = bestSolve;
             log = best != null ? "attempt " + bestAttempt + " score " + bestScore + (bestSolve.optimal ? "" : " (solver budget hit)") + (bestClash > 0 ? " CLASH ×" + bestClash : "") : "FAILED: " + fails;
             return best;
+        }
+
+        /// <summary>HoseClash dùng bộ đệm tĩnh: mỗi lúc một luồng.</summary>
+        static readonly object ClashLock = new object();
+
+        /// <summary>Lời giải ngắn nhất bỏ qua bao nhiêu thứ đã xếp vào câu: van không phải vặn, ống không có nước, ống xoay không phải xoay.</summary>
+        static int Unused(PuzzleData p, SolveResult sr)
+        {
+            int c = 0, valves = 0, turns = 0;
+            var flow = LiquidFlow.Evaluate(new PuzzleBoard(p), sr.final);
+            foreach (var e in p.elements)
+            {
+                if (e.valve.Length > 0) valves++;
+                if (e.kind != ElementKinds.Joint || e.decoy) continue;
+                if (e.rotatable) turns++;
+                if (flow.elementLiquid[e.id] == 0) c += 20;
+                else if (e.valve.Length == 0) foreach (int m in flow.portLiquid[e.id]) if (m == 0) c += 5;
+            }
+            return c + 30 * Math.Max(0, valves - sr.steps.valve) + 4 * Math.Max(0, turns - sr.steps.rotate);
         }
 
         PuzzleData TryGenerate(int seed, out SolveResult sr, out string why)
@@ -290,6 +320,8 @@ namespace WaterFlow.EditorTools
                 comps.Add(comp); compMix.Add(false);
             }
 
+            if (rw.Plan) return PlanTree(comps, compMix, out why);
+
             // cân bằng T / đầu bịt
             int nc = comps.Count;
             var D = new int[nc];
@@ -412,6 +444,103 @@ namespace WaterFlow.EditorTools
             return true;
         }
 
+        // ------------------------------------------------------------------ 2b. cây lời giải cho dòng LevelPlan
+
+        /// <summary>Mọi ống ghi trong dòng đều nằm trên đường giải (trừ ống mồi ~). Ống từ 3 miệng rẽ nhánh cây, nhánh thừa vào đầu bịt;
+        /// ống 2 miệng chèn vào cạnh. Cạnh luôn ghi theo chiều nước chảy (nguồn trước).</summary>
+        bool PlanTree(List<List<int>> comps, List<bool> compMix, out string why)
+        {
+            why = "";
+            used2 = new List<int>(); skeleton = new List<int[]>(); extraHoses = 0;
+            var tees = new List<int>();
+            foreach (string tok in row.pipes.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string id = tok.TrimEnd('*', '~');
+                var s = PipeShapes.Get(id);
+                bool turn = tok.Contains("*"), decoy = tok.Contains("~");
+                if (s == null || s.id != id || (turn ? s.turnPrefab : s.fixedPrefab).Length == 0) { why = "ống lạ: " + tok; return false; }
+                var g = Joint(id, turn);
+                g.used = !decoy; g.solvedOpen = true;
+                int k = AddNode(g);
+                if (decoy) continue;
+                if (id == "valve_diverter") { g.solvedOpen = rng.Chance(0.5); g.map = new[] { 2, g.solvedOpen ? 1 : 0 }; used2.Add(k); }
+                else if (id == "valve_linked") { g.solvedOpen = rng.Chance(0.5); g.map = g.solvedOpen ? new[] { 2, 3 } : new[] { 0, 1 }; used2.Add(k); }
+                else if (s.twoPipes)
+                {
+                    g.map = LanePorts(s, 0); used2.Add(k);
+                    var g2 = Joint(id, turn); g2.used = true; g2.host = k; g2.map = LanePorts(s, 2);
+                    used2.Add(AddNode(g2));
+                }
+                else if (s.ports.Length >= 3) tees.Add(k);
+                else used2.Add(k);
+            }
+            rng.Shuffle(used2); rng.Shuffle(tees);
+
+            var own = new List<int>[comps.Count];
+            var plain = new List<int>();
+            for (int i = 0; i < comps.Count; i++)
+            {
+                own[i] = new List<int>();
+                if (!compMix[i]) { plain.Add(i); continue; }
+                // chỗ pha: bầu pha trước, rồi chữ T thường (T có van sẽ trộn hai chất trước khi mở)
+                int best = tees.FindIndex(t => nodes[t].shape == "bulb");
+                if (best < 0) best = tees.FindIndex(t => nodes[t].shape == "T");
+                if (best < 0) { why = "khách pha không có chỗ pha"; return false; }
+                own[i].Add(tees[best]); tees.RemoveAt(best);
+            }
+            var need = new int[comps.Count]; // số nhánh còn thiếu; âm = số đầu bịt
+            foreach (int i in plain)
+            {
+                need[i] = -2;
+                foreach (int x in comps[i]) if (nodes[x].kind != NK.Tub || nodes[x].taps == 1) need[i]++;
+                while (need[i] > 0)
+                {
+                    if (tees.Count == 0) { why = "thiếu ống rẽ nhánh"; return false; }
+                    own[i].Add(tees[0]); need[i] -= PortCount(tees[0]) - 2; tees.RemoveAt(0);
+                }
+            }
+            if (tees.Count > 0 && plain.Count == 0) { why = "thừa ống rẽ nhánh"; return false; }
+            foreach (int t in tees) { int i = rng.Pick(plain); own[i].Add(t); need[i] -= PortCount(t) - 2; }
+
+            for (int i = 0; i < comps.Count; i++)
+            {
+                if (compMix[i])
+                {
+                    int t = own[i][0]; bool bulb = nodes[t].shape == "bulb"; int q = 0;
+                    foreach (int x in comps[i])
+                        if (nodes[x].recipe.Count > 0) skeleton.Add(new[] { t, bulb ? 2 : -1, x, -1 });
+                        else skeleton.Add(new[] { x, -1, t, bulb ? q++ : -1 });
+                    continue;
+                }
+                int src = comps[i][0];
+                var open = new List<int>();
+                for (int k = 0; k < PortCount(src); k++) open.Add(src);
+                foreach (int t in own[i])
+                {
+                    int oi = rng.Int(open.Count), parent = open[oi];
+                    open.RemoveAt(oi);
+                    skeleton.Add(new[] { parent, -1, t, -1 });
+                    for (int k = 1; k < PortCount(t); k++) open.Add(t);
+                }
+                var leaves = new List<int>();
+                for (int k = 1; k < comps[i].Count; k++) leaves.Add(comps[i][k]);
+                rng.Shuffle(leaves);
+                for (int k = need[i]; k < 0; k++) leaves.Insert(0, AddNode(new GNode { kind = NK.Cap, used = true }));
+                if (leaves.Count != open.Count) { why = "lệch số nhánh"; return false; }
+                rng.Shuffle(open);
+                open.Sort((x, y) => (nodes[x].kind == NK.Joint ? 0 : 1).CompareTo(nodes[y].kind == NK.Joint ? 0 : 1));
+                for (int k = 0; k < leaves.Count; k++) skeleton.Add(new[] { open[k], -1, leaves[k], -1 });
+            }
+            return true;
+        }
+
+        static int[] LanePorts(PipeShape s, int lane)
+        {
+            var l = new List<int>();
+            for (int p = 0; p < s.ports.Length; p++) if (s.open[p] == lane) l.Add(p);
+            return l.ToArray();
+        }
+
         GNode Joint(string shape, bool rot) => new GNode { kind = NK.Joint, shape = shape, rotatable = rot, fixedJoint = !rot };
 
         // ------------------------------------------------------------------ 3. ủ vị trí
@@ -422,8 +551,11 @@ namespace WaterFlow.EditorTools
             switch (g.kind)
             {
                 case NK.Joint:
-                    string sh = g.fixedJoint && g.shape != "T" ? (L.isL[i] ? "L" : "I") : g.shape;
-                    return BoardGeometry.DefaultPorts(ElementKinds.Joint, sh);
+                    var all = BoardGeometry.DefaultPorts(ElementKinds.Joint, g.EitherIL ? (L.isL[i] ? "L" : "I") : g.shape);
+                    if (g.map == null) return all;
+                    var some = new List<PortData>();
+                    foreach (int p in g.map) some.Add(all[p]);
+                    return some;
                 case NK.Cap: return BoardGeometry.DefaultPorts(ElementKinds.Cap, "");
                 case NK.MidTank: return BoardGeometry.DefaultPorts(ElementKinds.TankMid, "");
                 case NK.MidCust: return BoardGeometry.DefaultPorts(ElementKinds.CustomerMid, "");
@@ -437,13 +569,17 @@ namespace WaterFlow.EditorTools
         int PortCount(int i)
         {
             var g = nodes[i];
-            if (g.kind == NK.Joint) return g.shape == "T" ? 3 : 2;
+            if (g.kind == NK.Joint) return g.map != null ? g.map.Length : PipeShapes.Get(g.shape).ports.Length;
             if (g.kind == NK.Tub) return g.taps;
             return 1;
         }
 
+        /// <summary>Nút giữ vị trí của mảnh chứa nút i.</summary>
+        int Host(int i) => nodes[i].host >= 0 ? nodes[i].host : i;
+
         void Center(int i, Layout L, out float x, out float y)
         {
+            i = Host(i);
             var g = nodes[i];
             if (g.Grid) { x = L.cell[i] % N + 0.5f; y = L.cell[i] / N + 0.5f; return; }
             switch (g.kind)
@@ -461,7 +597,8 @@ namespace WaterFlow.EditorTools
         {
             Center(i, L, out float cx, out float cy);
             var pd = portCache[i][p];
-            int r = nodes[i].Grid ? L.rot[i] : 0;
+            int h = Host(i), r = nodes[h].Grid ? L.rot[h] : 0;
+            if (PipeShapes.Slides(nodes[h].shape)) { x = cx + pd.dx + PipeShapes.SlideOf(r); y = cy + pd.dy; dir = pd.dir; return; }
             BoardGeometry.RotateOffset(pd.dx, pd.dy, r, out float rx, out float ry);
             x = cx + rx; y = cy + ry; dir = Dir.Rotate(pd.dir, r);
         }
@@ -488,20 +625,27 @@ namespace WaterFlow.EditorTools
                 for (int p = 0; p < L.portEdge[i].Length; p++) L.portEdge[i][p] = -1;
             }
             // khung → cạnh thật, chèn khớp 2 nhánh lần lượt vào cạnh ngẫu nhiên (ưu tiên cạnh dài theo phương đứng)
-            foreach (var sk in skeleton) L.edges.Add(new[] { sk[0], -1, sk[2], -1 });
+            foreach (var sk in skeleton) L.edges.Add((int[])sk.Clone());
             foreach (int j in used2)
             {
                 int ei = PickEdgeForInsert(L);
                 var e = L.edges[ei];
-                L.edges[ei] = new[] { e[0], -1, j, -1 };
-                L.edges.Add(new[] { j, -1, e[2], -1 });
+                bool way = row.Plan;   // miệng 0 về phía nguồn (ống một chiều)
+                L.edges[ei] = new[] { e[0], e[1], j, way ? 0 : -1 };
+                L.edges.Add(new[] { j, way ? 1 : -1, e[2], e[3] });
             }
             // gán cổng
             for (int ei = 0; ei < L.edges.Count; ei++)
             {
                 var e = L.edges[ei];
-                e[1] = FreePort(L, e[0]); L.portEdge[e[0]][e[1]] = ei;
-                e[3] = FreePort(L, e[2]); L.portEdge[e[2]][e[3]] = ei;
+                if (e[1] >= 0) L.portEdge[e[0]][e[1]] = ei;
+                if (e[3] >= 0) L.portEdge[e[2]][e[3]] = ei;
+            }
+            for (int ei = 0; ei < L.edges.Count; ei++)
+            {
+                var e = L.edges[ei];
+                if (e[1] < 0) { e[1] = FreePort(L, e[0]); L.portEdge[e[0]][e[1]] = ei; }
+                if (e[3] < 0) { e[3] = FreePort(L, e[2]); L.portEdge[e[2]][e[3]] = ei; }
             }
             return L;
         }
@@ -586,12 +730,14 @@ namespace WaterFlow.EditorTools
                 for (int k = 0; k < m; k++)
                 {
                     var e = L.edges[k];
-                    if (e[0] == i || e[2] == i) continue;
+                    if (Host(e[0]) == i || Host(e[2]) == i) continue;
                     // hose over another element: the straight chord near its centre (keep-out ≈ arm + mouth + hose half-width)
                     float sd = SegPointDist(ax[k], ay[k], bx[k], by[k], cx, cy);
-                    if (sd < OverlapRadius) c += OverlapPenalty * (1.0 + 4.0 * (OverlapRadius - sd));
+                    float keep = OverlapRadius + Math.Max(0f, Radius(i) - 0.29f);
+                    if (sd < keep) c += OverlapPenalty * (1.0 + 4.0 * (keep - sd));
                 }
             }
+            if (row.Plan) c += PlanCost(L);
             // ref layout (2026-12): mid-floor customer / tank sit at the LEFT middle (column 0, not the top or bottom row)
             for (int i = 0; i < nodes.Count; i++)
             {
@@ -599,6 +745,47 @@ namespace WaterFlow.EditorTools
                 int col = L.cell[i] % N, rowI = L.cell[i] / N;
                 if (col != 0) c += MidSidePenalty;
                 if (rowI == 0 || rowI == N - 1) c += MidSidePenalty * 0.4;
+            }
+            return c;
+        }
+
+        /// <summary>Tâm mảnh tới miệng xa nhất (ô); mảnh không phải ống: như chữ I.</summary>
+        float Radius(int i)
+        {
+            var g = nodes[i];
+            if (g.kind != NK.Joint) return BoardGeometry.ArmLen;
+            if (g.radius > 0f) return g.radius;
+            var s = PipeShapes.Get(g.shape);
+            foreach (var p in s.ports) g.radius = Math.Max(g.radius, (float)Math.Sqrt(p.dx * p.dx + p.dy * p.dy));
+            if (s.slide) g.radius += PipeShapes.SlideStep;
+            return g.radius;
+        }
+
+        /// <summary>Ống to cần chỗ xoay và không thò ra ngoài lưới; van không được chặn một đầu bịt; hai đường của một mảnh không nối nhau.</summary>
+        double PlanCost(Layout L)
+        {
+            double c = 0;
+            for (int i = 0; i < nodes.Count; i++)
+            {
+                if (!nodes[i].Grid) continue;
+                float ri = Radius(i);
+                if (ri < 0.45f) continue;
+                Center(i, L, out float x, out float y);
+                float over = ri - 0.15f - Math.Min(Math.Min(x, N - x), Math.Min(y, N - y));
+                if (over > 0f) c += 15 * (1 + over);
+                for (int j = 0; j < nodes.Count; j++)
+                {
+                    if (j == i || !nodes[j].Grid) continue;
+                    Center(j, L, out float x2, out float y2);
+                    float gap = ri + Radius(j) + 0.12f - BoardGeometry.Dist(x, y, x2, y2);
+                    if (gap > 0f) c += 15 * (1 + gap);
+                }
+            }
+            foreach (var e in L.edges)
+            {
+                if (Host(e[0]) == Host(e[2])) c += 200;
+                if (nodes[e[2]].kind == NK.Cap && nodes[e[0]].kind == NK.Joint && PipeShapes.Get(nodes[e[0]].shape).valve &&
+                    (e[1] == 2 || PortCount(e[0]) == 2)) c += 60;
             }
             return c;
         }
@@ -675,7 +862,7 @@ namespace WaterFlow.EditorTools
             if (kind < 45)
             {
                 var rotv = new List<int>();
-                for (int i = 0; i < n; i++) if (nodes[i].kind == NK.Joint || nodes[i].kind == NK.Cap) rotv.Add(i);
+                for (int i = 0; i < n; i++) if (nodes[i].OwnJoint || nodes[i].kind == NK.Cap) rotv.Add(i);
                 if (rotv.Count == 0) return false;
                 int a = rng.Pick(rotv);
                 L.rot[a] = Dir.Mod4(L.rot[a] + 1 + rng.Int(3));
@@ -689,7 +876,7 @@ namespace WaterFlow.EditorTools
                 if (cand.Count == 0) return false;
                 int a = rng.Pick(cand);
                 int p1 = rng.Int(L.portEdge[a].Length), p2 = rng.Int(L.portEdge[a].Length);
-                if (p1 == p2) return false;
+                if (p1 == p2 || nodes[a].shape == "oneway" || (nodes[a].shape == "bulb" && (p1 == 2 || p2 == 2))) return false;
                 int e1 = L.portEdge[a][p1], e2 = L.portEdge[a][p2];
                 L.portEdge[a][p1] = e2; L.portEdge[a][p2] = e1;
                 SetEdgePort(L, e1, a, p2); SetEdgePort(L, e2, a, p1);
@@ -707,7 +894,7 @@ namespace WaterFlow.EditorTools
             if (kind < 74)
             {
                 var fx = new List<int>();
-                for (int i = 0; i < n; i++) if (nodes[i].kind == NK.Joint && nodes[i].fixedJoint && nodes[i].shape != "T") fx.Add(i);
+                for (int i = 0; i < n; i++) if (nodes[i].kind == NK.Joint && nodes[i].EitherIL) fx.Add(i);
                 if (fx.Count == 0) return false;
                 int a = rng.Pick(fx);
                 L.isL[a] = !L.isL[a];
@@ -718,8 +905,9 @@ namespace WaterFlow.EditorTools
             int x = rng.Pick(used2);
             int eA = L.portEdge[x][0], eB = L.portEdge[x][1];
             if (eA < 0 || eB < 0) return false;
+            // giữ chiều nước: eA là cạnh đi vào x
+            if (L.edges[eA][0] == x && L.edges[eB][2] == x) { int sw = eA; eA = eB; eB = sw; }
             var EA = L.edges[eA]; var EB = L.edges[eB];
-            // EA: (u, pu) — (x, 0); EB: (x, 1) — (v, pv)
             int u, pu, v, pv;
             if (EA[0] == x) { u = EA[2]; pu = EA[3]; } else { u = EA[0]; pu = EA[1]; }
             if (EB[0] == x) { v = EB[2]; pv = EB[3]; } else { v = EB[0]; pv = EB[1]; }
@@ -761,18 +949,21 @@ namespace WaterFlow.EditorTools
             };
             // thứ tự phần tử: bồn, bình góc, bình giữa, khách trên (theo slot), khách giữa, khớp (theo ô), đầu bịt
             var order = new List<int>();
-            void AddKind(NK k) { var l = new List<int>(); for (int i = 0; i < nodes.Count; i++) if (nodes[i].kind == k) l.Add(i);
+            void AddKind(NK k) { var l = new List<int>(); for (int i = 0; i < nodes.Count; i++) if (nodes[i].kind == k && nodes[i].host < 0) l.Add(i);
                 l.Sort((a, b) => (k == NK.TopCust ? L.slot[a].CompareTo(L.slot[b]) : nodes[a].Grid ? L.cell[a].CompareTo(L.cell[b]) : a.CompareTo(b))); order.AddRange(l); }
             AddKind(NK.Tub); AddKind(NK.Corner); AddKind(NK.MidTank); AddKind(NK.TopCust); AddKind(NK.MidCust); AddKind(NK.Joint); AddKind(NK.Cap);
             elemOfNode = new int[nodes.Count];
             foreach (int i in order)
             {
                 var g = nodes[i];
+                if (g.host >= 0) continue;
                 var e = new ElementData { id = p.elements.Count };
                 elemOfNode[i] = e.id;
                 Center(i, L, out e.x, out e.y);
                 if (g.Grid) { e.col = L.cell[i] % N; e.row = L.cell[i] / N; }
                 e.rot = e.solvedRot = g.Grid ? L.rot[i] : 0;
+                // ống trượt: nấc 0 và 2 cùng một chỗ, file chỉ ghi 0
+                if (PipeShapes.Slides(g.shape) && e.rot == 2) e.rot = e.solvedRot = 0;
                 e.ports = portCache[i];
                 switch (g.kind)
                 {
@@ -794,7 +985,9 @@ namespace WaterFlow.EditorTools
                         break;
                     case NK.Joint:
                         e.kind = ElementKinds.Joint;
-                        e.shape = g.fixedJoint && g.shape != "T" ? (L.isL[i] ? "L" : "I") : g.shape;
+                        e.shape = g.EitherIL ? (L.isL[i] ? "L" : "I") : g.shape;
+                        if (g.map != null) e.ports = BoardGeometry.DefaultPorts(ElementKinds.Joint, e.shape);
+                        if (PipeShapes.Get(e.shape).valve) { e.valve = ElementIds.ValvePipe; e.valveOpen = !g.solvedOpen; }
                         e.rotatable = g.rotatable;
                         e.prefabId = ElementIds.JointPrefab(e.shape, e.rotatable);
                         e.decoy = !g.used;
@@ -803,6 +996,8 @@ namespace WaterFlow.EditorTools
                 }
                 p.elements.Add(e);
             }
+            for (int i = 0; i < nodes.Count; i++) if (nodes[i].host >= 0) elemOfNode[i] = elemOfNode[nodes[i].host];
+            int Mouth(int node, int port) => nodes[node].map != null ? nodes[node].map[port] : port;
             // ống theo cạnh
             foreach (var ed in L.edges)
             {
@@ -820,8 +1015,8 @@ namespace WaterFlow.EditorTools
                 var h = new HoseData
                 {
                     id = p.hoses.Count, prefabId = ElementIds.HoseSpring,
-                    anchorElement = elemOfNode[na], anchorPort = pa,
-                    solvedPlugElement = elemOfNode[nb], solvedPlugPort = pb,
+                    anchorElement = elemOfNode[na], anchorPort = Mouth(na, pa),
+                    solvedPlugElement = elemOfNode[nb], solvedPlugPort = Mouth(nb, pb),
                 };
                 PortPos(na, pa, L, out float x1, out float y1, out _);
                 PortPos(nb, pb, L, out float x2, out float y2, out _);
@@ -877,7 +1072,7 @@ namespace WaterFlow.EditorTools
             for (int guard = 0; guard < 200 && sum < rw.stepRotate && order.Count > 0; guard++)
             {
                 int j = rng.Pick(order);
-                bool isI = p.elements[j].shape == "I";
+                bool isI = p.elements[j].shape == "I" || p.elements[j].shape == "i_long" || p.elements[j].shape == "z" || p.elements[j].shape == "slider";
                 if (isI) { if (k[j] == 1 && sum + 2 <= rw.stepRotate) { k[j] = 3; sum += 2; } else order.Remove(j); }
                 else { if (k[j] < 3) { k[j]++; sum++; } else order.Remove(j); }
             }
@@ -886,6 +1081,7 @@ namespace WaterFlow.EditorTools
                 if (e.kind != ElementKinds.Joint || !e.rotatable) continue;
                 if (e.decoy) { e.rot = rng.Int(4); e.solvedRot = e.rot; continue; }
                 e.rot = Dir.Mod4(e.solvedRot - k[e.id]);
+                if (BoardGeometry.Slides(e) && e.rot == 2) e.rot = e.solvedRot == 3 ? 0 : 3;
             }
             // van
             foreach (var e in p.elements)
@@ -984,9 +1180,10 @@ namespace WaterFlow.EditorTools
         void FinishCounts(PuzzleData p, SolveResult sr)
         {
             var rw = row;
+            p.genCounts = CountsOf(p);
+            if (rw.Plan) { p.deviations.AddRange(dev); return; }
             p.gddSteps = new StepCounts { rotate = rw.stepRotate, plug = rw.stepPlug, unplug = rw.stepUnplug, valve = rw.stepValve, total = rw.stepTotal };
             p.gddCounts = GddCounts(rw);
-            p.genCounts = CountsOf(p);
             // ống cắm sẵn mà lời giải phải rút / đổi chỗ (đo theo lời giải bộ giải)
             int measuredWrong = 0;
             foreach (var h in p.hoses)

@@ -35,7 +35,7 @@ namespace WaterFlow
     ///   vào khớp này cũng bật ra. Khớp cố định / phần tử khác: không tác dụng (applied = false).
     /// - Plug(h, e, p): cắm đầu mắt ống h vào cổng trống (e, p) trong tầm reach. Nếu ống đang cắm chỗ khác thì chuyển chỗ (1 bước).
     /// - Unplug(h): rút đầu mắt (bước "rút").
-    /// - ToggleValve(e): đổi van bình góc hoặc van trên ống. Mở van mà nhánh của nó còn rò = toang (ValveLeak), trừ van hai ngả.
+    /// - ToggleValve(e): đổi van bình góc hoặc van trên ống. Mở van khi nhánh còn hở thì chỉ rò như thường, không phải toang.
     /// Sau mỗi thao tác tính lại dòng chảy (LiquidFlow). oops = toang: controller hoàn tác bằng Undo() sau hoạt cảnh.
     /// </summary>
     public sealed class PuzzleEngine
@@ -92,7 +92,7 @@ namespace WaterFlow
                     res.poppedHoses.Add(h);
                 }
             }
-            return Finish(before, res, false, -1);
+            return Finish(before, res);
         }
 
         public ActionResult Plug(int h, int e, int p)
@@ -101,7 +101,7 @@ namespace WaterFlow
             if (State.eyeElement[h] == e && State.eyePort[h] == p) return Fail("ống đã cắm ở đó");
             var before = Begin();
             State.eyeElement[h] = e; State.eyePort[h] = p;
-            return Finish(before, new ActionResult(), false, -1);
+            return Finish(before, new ActionResult());
         }
 
         public ActionResult Unplug(int h)
@@ -109,7 +109,7 @@ namespace WaterFlow
             if (h < 0 || h >= Board.HoseCount || State.eyeElement[h] < 0) return Fail("ống " + h + " chưa cắm");
             var before = Begin();
             State.eyeElement[h] = -1; State.eyePort[h] = -1;
-            return Finish(before, new ActionResult(), false, -1);
+            return Finish(before, new ActionResult());
         }
 
         public ActionResult ToggleValve(int e)
@@ -117,7 +117,7 @@ namespace WaterFlow
             if (e < 0 || e >= Board.ElementCount || !Board.HasValve[e]) return Fail("element " + e + " không có van");
             var before = Begin();
             State.valveOpen[e] = !State.valveOpen[e];
-            return Finish(before, new ActionResult(), State.valveOpen[e] && !Board.TwoWay(e), e);
+            return Finish(before, new ActionResult());
         }
 
         public ActionResult Apply(ActionData a)
@@ -151,7 +151,7 @@ namespace WaterFlow
 
         BoardState Begin() => State.Clone();
 
-        ActionResult Finish(BoardState before, ActionResult res, bool openedValve, int valveElement)
+        ActionResult Finish(BoardState before, ActionResult res)
         {
             var prevFlow = Flow;
             undo.Push(before);
@@ -161,10 +161,6 @@ namespace WaterFlow
             res.oops = Flow.oops;
             res.oopsReason = Flow.oopsReason;
             res.oopsElement = Flow.oopsElement;
-            if (!res.oops && openedValve && LiquidFlow.ComponentHasLeak(Board, Flow, valveElement))
-            {
-                res.oops = true; res.oopsReason = OopsReason.ValveLeak; res.oopsElement = valveElement;
-            }
             res.solved = !res.oops && Flow.solved;
             foreach (int c in Flow.fedCustomers) if (!prevFlow.fedCustomers.Contains(c)) res.newlyFedCustomers.Add(c);
             return res;

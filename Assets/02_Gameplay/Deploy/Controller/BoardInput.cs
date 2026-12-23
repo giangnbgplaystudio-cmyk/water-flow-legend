@@ -15,7 +15,7 @@ namespace WaterFlow
         public LevelController controller;
         public Camera cam;
         [Tooltip("Grab radius around a hose eye (units of a 400-wide screen).")] public float grabRadiusScreen = 34f;
-        [Tooltip("Pointer travel (px) above which a press is no longer a tap.")] public float tapSlopPx = 24f;
+        [Tooltip("Pointer travel (px on a 1080 wide screen) above which a press is no longer a tap.")] public float tapSlopPx = 24f;
         [Tooltip("Read Pointer.current each frame. Off while a test driver feeds events.")] public bool readDevice = true;
 
         /// <summary>Debug: what the last press / release did.</summary>
@@ -27,6 +27,9 @@ namespace WaterFlow
 
         BoardView Board => controller ? controller.board : null;
         float ScreenUnit => Board ? Board.ScreenWorldWidth / LevelRules.ScreenWidthUnits : 0.05f;
+
+        /// <summary>Pixels of this screen per pixel of the 1080 wide base screen.</summary>
+        float PxScale => cam ? cam.pixelWidth / 1080f : 1f;
 
         void Update()
         {
@@ -67,13 +70,13 @@ namespace WaterFlow
         }
 
         int _pending = -1;
-        [Tooltip("Pointer travel (px) that turns a press on a hose eye into a drag.")] public float dragStartPx = 8f;
+        [Tooltip("Pointer travel (px on a 1080 wide screen) that turns a press on a hose eye into a drag.")] public float dragStartPx = 8f;
 
         void Move(Vector2 s)
         {
             if (!_pressed) { Down(s); return; }
-            if ((s - _downPos).magnitude > tapSlopPx) _moved = true;
-            if (_drag < 0 && _pending >= 0 && Board && controller.Phase == GamePhase.Playing && (s - _downPos).magnitude > dragStartPx)
+            if ((s - _downPos).magnitude > tapSlopPx * PxScale) _moved = true;
+            if (_drag < 0 && _pending >= 0 && Board && controller.Phase == GamePhase.Playing && (s - _downPos).magnitude > dragStartPx * PxScale)
             {
                 _drag = _pending; _pending = -1;
                 Board.BeginDrag(_drag);

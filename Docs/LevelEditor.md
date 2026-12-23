@@ -56,4 +56,4 @@ Sửa xong bấm **Lưu**, hoặc **▶ Chơi thử** để xem trong game (tự
 - `pipe_cross_floor` (ống xuyên tầng) không có trong khay vì chưa có luật nối hai tầng. 11 chất mới đã có bình nhưng chưa có khách riêng: chọn một khách rồi đổi chất cần.
 - Thêm / sửa / xoá loại ống, bình, chất, khách: `Docs/ThemElement.md`.
 - Game chỉ có màn 1–30; sau màn 30 chơi lặp lại 21–30. Editor chưa tạo màn mới ngoài 30 màn này.
-- Menu **Water Flow > Generate Levels 1-30 (from GDD)** sinh lại cả 30 file, **mất hết chỉnh sửa tay** (có hỏi trước khi chạy).
+- Menu **Water Flow > Generate Levels 1-30 (from LevelPlan)** sinh lại cả 30 file, **mất hết chỉnh sửa tay** (có hỏi trước khi chạy).
