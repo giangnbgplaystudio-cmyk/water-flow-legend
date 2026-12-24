@@ -13,6 +13,8 @@ namespace WaterFlow
     {
         public SpriteRenderer glow, badge;
         [Tooltip("Show the pulsing \"!\" badge beside the leaking end.")] public bool showBadge;
+        [Tooltip("Show the pulsing red ring around the leaking end. Off: the ref art leaves the open end clean.")]
+        public bool showGlow;
         [Tooltip("World scale of the glow / badge art (art PPU 140 -> demo scale).")] public float artScale = 140f / 50.73f;
         public Vector2 badgeOffset = new Vector2(0.55f, 0.45f);   // (side, out)
         [Tooltip("Main spray: when it stops emitting (leak stopped) glow and badge go at once; live particles finish.")]
@@ -27,7 +29,7 @@ namespace WaterFlow
         [Tooltip("Root of the authored layers. +Y = out of the open end, 1 unit = width of the mouth.")]
         public Transform aim;
 
-        void Awake() { if (badge) badge.enabled = showBadge; }
+        void Awake() { if (badge) badge.enabled = showBadge; if (glow) glow.enabled = showGlow; }
 
         /// <summary>Called right after spawning, before the particles play.</summary>
         public void OnSpawn(bool pipeMouth)
@@ -61,6 +63,7 @@ namespace WaterFlow
 
         void LateUpdate()
         {
+            if (!showGlow) return;
             FitGlow();
             if (!spray || spray.isEmitting) return;
             if (glow) glow.enabled = false;
@@ -79,7 +82,7 @@ namespace WaterFlow
             if (side.y < 0f) side = -side;
             int layer = owner ? owner.sortingLayerID : 0, order = owner ? owner.sortingOrder : 0;
 
-            if (glow && glow.sprite && owner && owner.sprite)
+            if (showGlow && glow && glow.sprite && owner && owner.sprite)
             {
                 _owner = owner;
                 FitGlow();

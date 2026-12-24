@@ -29,6 +29,8 @@ Shader "WaterFlow/Hose2D"
         _OutlineRange ("Outline Range", Float) = 0.1
         _ShadowColor ("Shadow Color", Color) = (0,0,0,1)
         _ShadowRange ("Shadow Range", Float) = 0.5
+        _ShadowGrow ("Shadow Grow (past the outline, mesh units)", Float) = 0.06
+        _ShadowSideRange ("Shadow Side Range (mesh units, right)", Float) = 0
         _ShadowRangeZ ("Shadow Range Z", Float) = 6
         _EmptyColor ("Empty Color", Color) = (0.16,0.3,0.69,1)
         _WaterColor ("Water Color", Color) = (0.2,0.8,1,1)
@@ -52,6 +54,11 @@ Shader "WaterFlow/Hose2D"
         [NoScaleOffset] _SkinTex ("Skin Texture (x2)", 2D) = "white" {}
         _SkinTileLen ("Skin Tile Length", Float) = 3
         _SkinV ("Skin V range (min, max)", Vector) = (0, 1, 0, 0)
+        // Set only on the shadow material variant CorrugatedHose makes (see SpriteShadow2D): defaults are a no-op.
+        _StencilRef ("Stencil Ref", Float) = 0
+        _StencilMask ("Stencil Mask", Float) = 255
+        _StencilComp ("Stencil Comp", Float) = 8
+        _StencilOp ("Stencil Op", Float) = 0
     }
     SubShader
     {
@@ -60,6 +67,7 @@ Shader "WaterFlow/Hose2D"
         ZWrite Off
         Lighting Off
         Blend SrcAlpha OneMinusSrcAlpha
+        Stencil { Ref [_StencilRef]  ReadMask [_StencilMask]  WriteMask [_StencilMask]  Comp [_StencilComp]  Pass [_StencilOp] }
         Pass
         {
             CGPROGRAM
@@ -72,7 +80,7 @@ Shader "WaterFlow/Hose2D"
             sampler2D _DisolveTexture;
             half4 _TintColor; float _ShadingValue; float _ColorLerp; half4 _Color1; half4 _Color2;
             float _OutlineRange; half4 _OutlineColor;
-            float _ShadowRange; half4 _ShadowColor;
+            float _ShadowRange; half4 _ShadowColor; float _ShadowGrow; float _ShadowSideRange;
             float _VisiblePart;
             float _WaterEnd; float _WaterStart; half4 _WaterColor; half4 _WaterBorderColor; half4 _EmptyColor; half4 _WaveColor;
             int _ShouldUseMultipleColors; int _IsFilling; int _IsEmptying; float4 _WaterColors[6];
@@ -92,7 +100,9 @@ Shader "WaterFlow/Hose2D"
                 if (_Hose2DShadow > 0.5)
                 {
                     float3 w = mul(unity_ObjectToWorld, p).xyz;
-                    w.y -= _ShadowRange * length(unity_ObjectToWorld._m00_m10_m20);
+                    float ms = length(unity_ObjectToWorld._m00_m10_m20);   // mesh units -> world
+                    w.y -= _ShadowRange * ms;
+                    w.x += _ShadowSideRange * ms;
                     o.pos = mul(UNITY_MATRIX_VP, float4(w, 1.0));
                 }
                 else o.pos = UnityObjectToClipPos(p);
@@ -116,7 +126,9 @@ Shader "WaterFlow/Hose2D"
 
                 if (_Hose2DShadow > 0.5)
                 {
-                    float sa = Inside(ay, r, aa);
+                    // the drawn hose is the outline hull (r + _OutlineRange); its shadow is that grown by _ShadowGrow
+                    // on every side, exactly like the pipes' SpriteShadow2D
+                    float sa = Inside(ay, r + _OutlineRange + _ShadowGrow, aa);
                     clip(sa - 0.001);
                     return half4(_ShadowColor.rgb, sa * _ShadowColor.a);
                 }

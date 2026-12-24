@@ -10,6 +10,7 @@ Shader "WaterFlow/SpriteShadow2D"
         [PerRendererData] _MainTex ("Sprite Texture", 2D) = "white" {}
         _Color ("Tint", Color) = (1,1,1,1)
         _ShadowDrop ("Drop (world units, down)", Float) = 0.05
+        _ShadowSide ("Side (world units, right)", Float) = 0
     }
     SubShader
     {
@@ -19,13 +20,18 @@ Shader "WaterFlow/SpriteShadow2D"
         ZWrite Off
         ZTest Always
         Blend SrcAlpha OneMinusSrcAlpha
+        // Shadows of neighbouring parts overlap (a collar sits on its own pipe), and alpha blending would
+        // compound there into the dark blocks the ref art does not have. One shared stencil bit lets the
+        // FIRST shadow fragment claim a pixel, so a whole assembly reads as one flat silhouette.
+        // Bit 7 only: Unity UI masks use the low bits and read-mask their own, so nothing collides.
+        Stencil { Ref 128  ReadMask 128  WriteMask 128  Comp NotEqual  Pass Replace }
         Pass
         {
             CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag
             #include "UnityCG.cginc"
-            sampler2D _MainTex; fixed4 _Color; float _ShadowDrop;
+            sampler2D _MainTex; fixed4 _Color; float _ShadowDrop; float _ShadowSide;
             struct appdata { float4 vertex : POSITION; float4 color : COLOR; float2 uv : TEXCOORD0; };
             struct v2f { float4 pos : SV_POSITION; fixed4 color : COLOR; float2 uv : TEXCOORD0; };
             v2f vert (appdata v)
@@ -33,6 +39,7 @@ Shader "WaterFlow/SpriteShadow2D"
                 v2f o;
                 float3 w = mul(unity_ObjectToWorld, v.vertex).xyz;
                 w.y -= _ShadowDrop;
+                w.x += _ShadowSide;
                 o.pos = mul(UNITY_MATRIX_VP, float4(w, 1.0));
                 o.uv = v.uv;
                 o.color = v.color * _Color;   // SpriteRenderer.color carries the shadow colour + its alpha

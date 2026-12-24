@@ -59,8 +59,13 @@ namespace WaterFlow
         public Material pipeShadowMaterial;
         [Tooltip("Colour of the pipe drop shadow; the same one the hoses use (hose_*.mat _ShadowColor), its alpha is the strength.")]
         public Color pipeShadowColor = PipeShadow.DefaultColor;
-        [Tooltip("How far (prefab units) the pipe shadow is dropped under the art. The hoses drop theirs by 0.51 hose units.")]
-        public float pipeShadowDrop = 0.085f;
+        [Tooltip("How far (prefab units) the pipe shadow sticks out past the art on EVERY side. MEASURED on the ref: 2.2 art px.")]
+        public float pipeShadowGrow = 0.0136f;
+        [Tooltip("How far (prefab units) the shadow is dropped under the art (ref: 3 art px) and pushed right (ref: 1 art px, " +
+                 "the light comes from the upper left). Grown by pipeShadowGrow first, so a pipe shows ~0 px of shadow above, " +
+                 "~1 px left, ~3 px right and ~5 px below - never a slab shoved off to one side.")]
+        public float pipeShadowDrop = 0.0214f;
+        public float pipeShadowSide = 0.01f;
         [Tooltip("Sorting order of every pipe shadow: under all pipe art (0..8), over the floor (-5).")]
         public int pipeShadowOrder = -3;
         [Tooltip("Pipe/Basic/pipe_shade.png: the contact shadow a collar throws on the pipe running into it.")]
@@ -87,10 +92,11 @@ namespace WaterFlow
                 _shadowMat = new Material(src) { name = "sprite_shadow (board)", hideFlags = HideFlags.DontSave };
             }
             _shadowMat.SetFloat(ShadowDropId, pipeShadowDrop * ElementScale);
+            _shadowMat.SetFloat(ShadowSideId, pipeShadowSide * ElementScale);
             return _shadowMat;
         }
 
-        static readonly int ShadowDropId = Shader.PropertyToID("_ShadowDrop");
+        static readonly int ShadowDropId = Shader.PropertyToID("_ShadowDrop"), ShadowSideId = Shader.PropertyToID("_ShadowSide");
 
         // prefab geometry: element prefabs at scale 0.55 have 1 board unit = 1.1 world (2 prefab units per cell:
         // pipe d_1 0.4 u = 0.2 cell, joint arms 0.58 u = BoardGeometry.ArmLen 0.29 -> mouth pivots)
@@ -568,7 +574,7 @@ namespace WaterFlow
             else e.water = new[] { new PipeWater(go, pipeFills) };
             if (d.kind == ElementKinds.Tub) AddTankLiquid(e);
             // last: the shadows copy the art as it is now (arms already shortened) and no other pass may see them
-            PipeShadow.AddDrop(go, ShadowMat(), pipeShadowColor, pipeShadowOrder);
+            PipeShadow.AddDrop(go, ShadowMat(), pipeShadowColor, pipeShadowOrder, pipeShadowGrow);
             foreach (var m in e.mouth) PipeShadow.AddShade(m, pipeShade, pipeShadeAlpha, pipeShadeInset);
             return e;
         }
@@ -1016,7 +1022,7 @@ namespace WaterFlow
             sr.drawMode = SpriteDrawMode.Tiled;
             sr.size = new Vector2((p1 - p0).magnitude / ElementScale, src.sprite.bounds.size.y);
             hv.pipeWater = new PipeWater(hv.pipe, pipeFills);
-            PipeShadow.AddDrop(hv.pipe, ShadowMat(), pipeShadowColor, pipeShadowOrder);
+            PipeShadow.AddDrop(hv.pipe, ShadowMat(), pipeShadowColor, pipeShadowOrder, pipeShadowGrow);
             return hv;
         }
 
@@ -2324,6 +2330,7 @@ namespace WaterFlow
             hv.rope.dragging = true;
             hv.hasGoal = false; hv.nearE = -1; hv.nearP = -1;
             SetOrder(hv.rope, DragOrder);
+            hv.rope.SetSelected(true);
             ShowHighlights(h);
             UpdateViewFlow();   // grabbing a plugged hose opens both ends at once
         }
@@ -2394,12 +2401,24 @@ namespace WaterFlow
                 var nb = MouthBlink(be, bp); if (nb) nb.StartBlink();
                 hv.nearE = be; hv.nearP = bp;
             }
+            // Flow Legends: once a port is in snap range the plug turns to face INTO it and holds that, so the player
+            // sees where it will land; out of range it goes back to turning after the finger (CorrugatedHose).
+            if (hv.rope)
+            {
+                if (be >= 0)
+                {
+                    Vector2 outward = PortOutward(elems[be], bp);
+                    hv.rope.aimAngle = Mathf.Atan2(-outward.y, -outward.x) * Mathf.Rad2Deg;   // SnapTo's finished facing
+                }
+                else hv.rope.aimAngle = float.NaN;
+            }
             var own = PlugBlink(hv);
             if (own) { if (be >= 0) { if (!own.IsBlinking) own.StartBlink(); } else own.StopBlink(); }
         }
 
         void StopNearestBlink(Hose hv)
         {
+            if (hv.rope) hv.rope.aimAngle = float.NaN;
             var ob = MouthBlink(hv.nearE, hv.nearP); if (ob) ob.StopBlink();
             hv.nearE = -1; hv.nearP = -1;
             var own = PlugBlink(hv); if (own) own.StopBlink();
@@ -2441,6 +2460,8 @@ namespace WaterFlow
             StopNearestBlink(hv);
             hv.dragging = false;
             hv.rope.dragging = false;
+            hv.rope.SetSelected(false);
+            hv.rope.aimAngle = float.NaN;
             SetOrder(hv.rope, hv.order);
             ClearHighlights();
         }

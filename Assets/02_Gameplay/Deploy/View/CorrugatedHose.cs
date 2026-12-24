@@ -128,7 +128,21 @@ namespace WaterFlow
         public float FlowLength => isLengthDynamic && SplineLength > 0f ? dynamicLengthMultiplier * SplineLength : 1f;
         HoseParticleSystem[] _particleSystems;
 
+        [Header("Picked up (selected)")]
+        [Tooltip("Extra outline width (mesh units) while the hose is held, so the picked hose is outlined.")]
+        public float selectedOutline = 0.07f;
+        [Tooltip("Outline colour while the hose is held.")]
+        public Color selectedOutlineColor = new Color(1f, 1f, 1f, 1f);
+
         [System.NonSerialized] public bool dragging;
+        /// <summary>Set while dragging: the world facing (degrees) the plug turns to, NaN = follow the finger as usual.</summary>
+        [System.NonSerialized] public float aimAngle = float.NaN;
+        bool _selected;
+        float _outline2D = 0.1f; Color _outlineColor2D = Color.black;
+
+        /// <summary>Picked up by the finger: the ribbon is drawn with a wider, lighter outline.</summary>
+        public void SetSelected(bool on) => _selected = on;
+
         Vector3 _restLocal; Quaternion _restRot;
         MeshRenderer _mr; MaterialPropertyBlock _mpb; Mesh _mesh;
         readonly Vector4[] _pts = new Vector4[40];
@@ -157,6 +171,12 @@ namespace WaterFlow
         readonly float[] _segLen = new float[40], _kapS = new float[40];
         float _halfWidth2D, _shadowRange2D;
         static readonly int Hose2DShadowId = Shader.PropertyToID("_Hose2DShadow");
+        static readonly int OutlineRangeId = Shader.PropertyToID("_OutlineRange"),
+            OutlineColorId = Shader.PropertyToID("_OutlineColor");
+        static readonly int StencilRefId = Shader.PropertyToID("_StencilRef"),
+            StencilMaskId = Shader.PropertyToID("_StencilMask"),
+            StencilCompId = Shader.PropertyToID("_StencilComp"),
+            StencilOpId = Shader.PropertyToID("_StencilOp");
         // rope state
         Vector3[] _place, _ord;                // nodes on the path, and evenly spaced as drawn
         Vector3 _mid, _prevMid, _inertia;      // the middle of the hose trails its place on the path; one rope step ago; its speed
@@ -249,8 +269,14 @@ namespace WaterFlow
             if (!mat) Debug.LogError("[CorrugatedHose] material2D (WaterFlow/Hose2D) not set", this);
             float outline = mat && mat.HasProperty("_OutlineRange") ? mat.GetFloat("_OutlineRange") : 0.1f;
             _shadowRange2D = mat && mat.HasProperty("_ShadowRange") ? mat.GetFloat("_ShadowRange") : 0.5f;
-            // geometry half width: widest ring + outline + one AA margin (the silhouette itself is cut per pixel)
-            _halfWidth2D = Mathf.Max(largeRadius, smallRadius) + Mathf.Max(0f, outline) + 0.03f;
+            float shadowGrow = mat && mat.HasProperty("_ShadowGrow") ? mat.GetFloat("_ShadowGrow") : 0f;
+            // geometry half width: widest ring + outline + one AA margin (the silhouette itself is cut per pixel).
+            // The shadow is the outline hull grown by _ShadowGrow, so the ribbon has to carry that too or it is clipped.
+            _outline2D = outline;
+            _outlineColor2D = mat && mat.HasProperty("_OutlineColor") ? mat.GetColor("_OutlineColor") : Color.black;
+            // the picked-up hose widens the outline: the ribbon has to carry that too or the highlight is clipped
+            outline += Mathf.Max(0f, selectedOutline);
+            _halfWidth2D = Mathf.Max(largeRadius, smallRadius) + Mathf.Max(0f, outline) + Mathf.Max(0f, shadowGrow) + 0.03f;
 
             int p = Mathf.Max(1, meshSegmentsCount);
             int rings = 2 * p + 1;   // TubeMesh rings 0..2P (the last ring 2P+1 has no triangles in the original)
@@ -280,12 +306,33 @@ namespace WaterFlow
                 sgo.layer = gameObject.layer;
                 sgo.AddComponent<MeshFilter>().sharedMesh = m;
                 _shadowMr = sgo.AddComponent<MeshRenderer>();
-                _shadowMr.sharedMaterial = mat;
+                _shadowMr.sharedMaterial = ShadowMaterial(mat);
                 ConfigureFlat(_shadowMr, shadowSortingLayerName2D, shadowSortingOrder2D);
                 _shadowMpb = new MaterialPropertyBlock();
                 _shadowMpb.SetFloat(Hose2DShadowId, 1f);
                 _shadowMr.SetPropertyBlock(_shadowMpb);
             }
+        }
+
+        // The shadow needs the shader's stencil guard (one bit, first fragment wins) so hose and pipe shadows
+        // that overlap at a joint do not alpha-compound into a dark blob. Stencil state is read from the MATERIAL,
+        // never from a property block, so the shadow cannot share the hose's material: one variant per source
+        // material, cached, keeps that to a handful of materials for the whole board.
+        static readonly System.Collections.Generic.Dictionary<Material, Material> ShadowMats =
+            new System.Collections.Generic.Dictionary<Material, Material>();
+
+        static Material ShadowMaterial(Material src)
+        {
+            if (!src) return null;
+            if (ShadowMats.TryGetValue(src, out var sm) && sm) return sm;
+            sm = new Material(src) { name = src.name + " (shadow)", hideFlags = HideFlags.DontSave };
+            sm.SetFloat(Hose2DShadowId, 1f);
+            sm.SetFloat(StencilRefId, 128f);     // bit 7 only: UI masks use the low bits
+            sm.SetFloat(StencilMaskId, 128f);
+            sm.SetFloat(StencilCompId, 6f);      // NotEqual
+            sm.SetFloat(StencilOpId, 2f);        // Replace
+            ShadowMats[src] = sm;
+            return sm;
         }
 
         static void ConfigureFlat(MeshRenderer r, string layer, int order)
@@ -793,6 +840,17 @@ namespace WaterFlow
         {
             Vector3 tip = lastPoint.position;
             if (!_trailValid) { _trail = lastDirection.position; _trailValid = true; }
+            // In reach of a port the plug already points INTO it (the pose SnapTo will finish in), instead of turning
+            // after the finger: the arc bound is skipped so it really aims there, however the finger comes at it.
+            if (!float.IsNaN(aimAngle))
+            {
+                float aim = Mathf.LerpAngle(lastPoint.eulerAngles.z, aimAngle, 1f - Mathf.Exp(-DragTurnRate * Time.deltaTime));
+                lastPoint.rotation = Quaternion.Euler(0f, 0f, aim);
+                lastDirection.localPosition = new Vector3(-FollowMaxDistance, 0f, 0f);
+                _trail = tip - (Quaternion.Euler(0f, 0f, aim) * Vector3.right) * (DragTrail * feelScale);
+                _trail.z = tip.z;
+                return;
+            }
             Vector3 back = _trail - tip; back.z = 0f;
             if (back.sqrMagnitude < 1e-8f) back = -lastPoint.right;
             Vector3 face = -back.normalized;
@@ -1004,6 +1062,8 @@ namespace WaterFlow
             _mpb.SetInt(StepsId, steps);
             // RECOVERED (@0x10550D4): _VisiblePart = clamp01(splineLength / 50); the template's x in [1-vp, 1] is unrolled
             _mpb.SetFloat(VisiblePartId, Mathf.Clamp01(len / VisiblePartLength));
+            _mpb.SetFloat(OutlineRangeId, _outline2D + (_selected ? Mathf.Max(0f, selectedOutline) : 0f));
+            _mpb.SetColor(OutlineColorId, _selected ? selectedOutlineColor : _outlineColor2D);
             if (showLiquid)
             {
                 float f = Mathf.Clamp01(liquidFill), g = Mathf.Clamp01(liquidTail);

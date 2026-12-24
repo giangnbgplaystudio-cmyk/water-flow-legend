@@ -17,8 +17,10 @@ namespace WaterFlow
     {
         public const string Name = "Shadow", ShadeName = "Shade";
 
-        /// <summary>Hose shadow colour (TubeShader _ShadowColor, see the hose_*.mat): the pipes use the same one.</summary>
-        public static readonly Color DefaultColor = new Color(0.254902f, 0.309804f, 0.447059f, 0.35f);
+        /// <summary>Hose shadow colour (TubeShader _ShadowColor, see the hose_*.mat): the pipes use the same one.
+        /// MEASURED on the ref (demo_2, 1080 wide, pipes 54 px = the art 1:1): the darkest shadow pixel next to a pipe is
+        /// 45 below the background of 254,234,227, which is this colour at a = 0.26.</summary>
+        public static readonly Color DefaultColor = new Color(0.254902f, 0.309804f, 0.447059f, 0.22f);
 
         /// <summary>Part objects that cast a drop shadow: the pipework itself (not the liquid in it, not the knobs).</summary>
         static readonly HashSet<string> Casters = new HashSet<string>
@@ -44,8 +46,13 @@ namespace WaterFlow
         /// Adds the drop shadow of every pipe sprite under <paramref name="root"/>. Call it LAST, after ShortenArms and
         /// after the PipeWater of the element: the shadow copies the sprite and the tiled size as they are then, and
         /// neither pass must see the shadow renderers.
+        /// MEASURED on the ref (demo_2): the shadow is NOT a silhouette shoved downwards - it is the silhouette grown
+        /// by <paramref name="grow"/> on EVERY side and dropped only a little, so a pipe shows ~0 px of it above,
+        /// ~3 px either side and ~6 px below. The grow is done here (local scale about the art's own centre, which
+        /// keeps a tiled pipe one tile high); the drop is world-space in the shader, so a turned part keeps it under.
         /// </summary>
-        public static void AddDrop(GameObject root, Material mat, Color color, int order)
+        /// <param name="grow">How far (prefab units) the shadow sticks out past the art on every side.</param>
+        public static void AddDrop(GameObject root, Material mat, Color color, int order, float grow)
         {
             if (!root || !mat) return;
             foreach (var sr in root.GetComponentsInChildren<SpriteRenderer>(true))
@@ -64,7 +71,33 @@ namespace WaterFlow
                 s.color = color;
                 s.sortingLayerID = sr.sortingLayerID;
                 s.sortingOrder = order;
+                Grow(go.transform, sr, grow);
             }
+        }
+
+        /// <summary>Scales the shadow so it sticks out <paramref name="grow"/> past the art on every side, about the
+        /// art's own centre (the renderer scales about its pivot, which is off centre on most of the pipe parts).</summary>
+        static void Grow(Transform t, SpriteRenderer src, float grow)
+        {
+            if (grow <= 0f) return;
+            Vector2 size, centre;
+            if (src.drawMode == SpriteDrawMode.Simple)
+            {
+                size = src.sprite.bounds.size;
+                centre = src.sprite.bounds.center;
+            }
+            else
+            {
+                // tiled / sliced: the drawn rect is sr.size laid out around the sprite's pivot
+                size = src.size;
+                var r = src.sprite.rect;
+                Vector2 pn = new Vector2(src.sprite.pivot.x / r.width, src.sprite.pivot.y / r.height);
+                centre = new Vector2((0.5f - pn.x) * size.x, (0.5f - pn.y) * size.y);
+            }
+            if (size.x <= 1e-5f || size.y <= 1e-5f) return;
+            var k = new Vector3((size.x + 2f * grow) / size.x, (size.y + 2f * grow) / size.y, 1f);
+            t.localScale = k;
+            t.localPosition = new Vector3(centre.x * (1f - k.x), centre.y * (1f - k.y), 0f);
         }
 
         /// <summary>

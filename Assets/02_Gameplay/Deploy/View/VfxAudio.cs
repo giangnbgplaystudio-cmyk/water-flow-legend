@@ -187,13 +187,16 @@ namespace WaterFlow
             Vector3 d = junction - (burst ? burst.transform.position : go.transform.position); d.z = 0f;
             go.transform.position += d;   // the burst is centred where the two caps touch
             FollowScale(go);
-            if (tint && pouring)
-                foreach (var drops in go.GetComponentsInChildren<ParticleSystem>(true))
-                {
-                    if (!drops.name.StartsWith("water_")) continue;
-                    var main = drops.main;
-                    main.startColor = new ParticleSystem.MinMaxGradient(tint.color, Color.Lerp(tint.color, Color.white, 0.25f));
-                }
+            // Both connect prefabs carry the same water_* layers: a dry joint must show only the shockwave
+            // (1_Blast / 3_Radial_Wave / white sparks), never drops of liquid that is not there.
+            foreach (var drops in go.GetComponentsInChildren<ParticleSystem>(true))
+            {
+                if (!drops.name.StartsWith("water_")) continue;
+                if (!pouring) { drops.gameObject.SetActive(false); continue; }
+                if (!tint) continue;
+                var main = drops.main;
+                main.startColor = new ParticleSystem.MinMaxGradient(tint.color, Color.Lerp(tint.color, Color.white, 0.25f));
+            }
             PlayAll(go);
             Destroy(go, connectEffectLifetime);
             return go;
