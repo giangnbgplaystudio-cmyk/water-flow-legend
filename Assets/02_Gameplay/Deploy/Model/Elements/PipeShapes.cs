@@ -9,17 +9,18 @@ namespace WaterFlow
     /// </summary>
     public static class PipeShapes
     {
-        const float A = BoardGeometry.ArmLen;
+        const float A = BoardGeometry.ArmLen, B = BoardGeometry.TurnArmLen;
 
         public static readonly PipeShape[] All =
         {
             // ---- ống thường
             new PipeShape { id = "I", label = "Thẳng", name = "Ống thẳng", fixedPrefab = "joint_i_fixed", turnPrefab = "joint_i_rot", trim = true,
-                ports = WE(A), open = L(0, 0) },
+                ports = WE(A), turnPorts = WE(B), open = L(0, 0) },
             new PipeShape { id = "L", label = "Chữ L", fixedPrefab = "joint_l_fixed", turnPrefab = "joint_l_rot", trim = true,
-                ports = Ports(P(Dir.E, A, 0f), P(Dir.N, 0f, A)), open = L(0, 0) },
+                ports = Ports(P(Dir.E, A, 0f), P(Dir.N, 0f, A)), turnPorts = Ports(P(Dir.E, B, 0f), P(Dir.N, 0f, B)), open = L(0, 0) },
             new PipeShape { id = "T", label = "Chữ T", fixedPrefab = "joint_t_fixed", turnPrefab = "joint_t_rot", trim = true,
-                ports = Ports(P(Dir.W, -A, 0f), P(Dir.E, A, 0f), P(Dir.S, 0f, -A)), open = L(0, 0, 0), mixPoint = true },
+                ports = Ports(P(Dir.W, -A, 0f), P(Dir.E, A, 0f), P(Dir.S, 0f, -A)),
+                turnPorts = Ports(P(Dir.W, -B, 0f), P(Dir.E, B, 0f), P(Dir.S, 0f, -B)), open = L(0, 0, 0), mixPoint = true },
             new PipeShape { id = "cross", label = "Chữ thập", fixedPrefab = "joint_cross", trim = true,
                 ports = Ports(P(Dir.W, -A, 0f), P(Dir.E, A, 0f), P(Dir.N, 0f, A), P(Dir.S, 0f, -A)), open = L(0, 0, 0, 0) },
             new PipeShape { id = "overpass", label = "Cầu vượt", note = "hai đường không thông nhau", fixedPrefab = "joint_overpass",
@@ -45,7 +46,7 @@ namespace WaterFlow
             new PipeShape { id = "valve_corner", label = "Van góc", fixedPrefab = "valve_corner",
                 ports = Ports(P(Dir.E, 0.25f, -0.25f), P(Dir.N, -0.25f, 0.25f)), open = L(0, 0), shut = L(0, 1), valve = true },
             new PipeShape { id = "t_valve", label = "T có van", name = "Chữ T có van", note = "van chặn chân chữ T, đường ngang luôn thông", fixedPrefab = "joint_t_valve",
-                ports = Tee(), open = L(0, 0, 0), shut = L(0, 0, 2), valve = true, mixPoint = true },
+                ports = Tee(BoardGeometry.ValveLegLen), open = L(0, 0, 0), shut = L(0, 0, 2), valve = true, mixPoint = true },
             new PipeShape { id = "valve_timer", label = "Van hẹn giờ", note = "mở 10 giây rồi tự đóng", fixedPrefab = "valve_timer",
                 ports = WE(0.42f), open = L(0, 0), shut = L(0, 1), valve = true, autoShutSec = 10f },
             new PipeShape { id = "valve_diverter", label = "Van chia hướng", note = "chân thông với một bên, bấm để đổi bên", fixedPrefab = "valve_diverter",
@@ -62,7 +63,7 @@ namespace WaterFlow
         /// <summary>Hai miệng Tây, Đông.</summary>
         static PortData[] WE(float len, float y = 0f) => Ports(P(Dir.W, -len, y), P(Dir.E, len, y));
         /// <summary>Chữ T dài: Tây, Đông, chân hướng Nam.</summary>
-        static PortData[] Tee() => Ports(P(Dir.W, -0.33f, 0f), P(Dir.E, 0.33f, 0f), P(Dir.S, 0f, -0.445f));
+        static PortData[] Tee(float leg = 0.445f) => Ports(P(Dir.W, -0.33f, 0f), P(Dir.E, 0.33f, 0f), P(Dir.S, 0f, -leg));
         static int[] L(params int[] l) => l;
 
         // ------------------------------------------------------------------ tra bảng

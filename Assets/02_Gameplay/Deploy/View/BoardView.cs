@@ -134,8 +134,11 @@ namespace WaterFlow
             public Transform rotRoot, knob, wheel;
             /// <summary>Customer: everything of the picture (ElementPart.Picture), scaled apart from the pipe.</summary>
             public Transform picture;
+            public Bounds pictureBounds;
             /// <summary>Customer drawn with Spine (null: the two still pictures).</summary>
             public CustomerAnim anim;
+            /// <summary>Customer: Time.time until which it shows that it got the wrong liquid.</summary>
+            public float wrongUntil;
             public Vector3 center, offset0;
             public float angle, scale;
             public Transform[] mouth;
@@ -169,8 +172,8 @@ namespace WaterFlow
             public GameObject pipe;
             public PipeWater pipeWater;
             public string liquidId;
-            /// <summary>Rigid pipe between two ports that touch: no cap in between.</summary>
-            public bool flush;
+            /// <summary>Rigid pipe: the collar at its anchor / at its other end is drawn.</summary>
+            public bool capA, capB;
             public Transform endT;
             public int plugE = -1, plugP = -1;
             public bool dragging;
@@ -578,6 +581,7 @@ namespace WaterFlow
                 float longer = cap && cap.sprite ? cap.sprite.bounds.max.x * (1f - 1f / PipeSize) * Mathf.Abs(m.lossyScale.x) : 0f;
                 m.position -= m.right * (mouthSleeve * K * size + longer + (oneCell ? armTrim * e.scale : 0f));
             }
+            bool pipeIn = !(e.picture && np > 0) || LaySpout(go, e.mouth[0], d, e.pictureBounds, elementLibrary);
             if (e.shape != null && e.shape.twoPipes)
             {
                 bool Second(SpriteRenderer r) => e.shape.secondBelow ? r.transform.localPosition.y < 0f : r.sortingOrder >= 10;
@@ -587,7 +591,8 @@ namespace WaterFlow
             if (d.kind == ElementKinds.Tub) AddTankLiquid(e);
             // last: the shadows copy the art as it is now (arms already shortened) and no other pass may see them
             PipeShadow.AddDrop(go, ShadowMat(), pipeShadowColor, pipeShadowOrder, pipeShadowGrow);
-            foreach (var m in e.mouth) PipeShadow.AddShade(m, pipeShade, pipeShadeAlpha, pipeShadeReach, -1);
+            // a spout stuck straight in the collar: no pipe there for the collar to shade
+            if (pipeIn) foreach (var m in e.mouth) PipeShadow.AddShade(m, pipeShade, pipeShadeAlpha, pipeShadeReach, -1);
             return e;
         }
 
@@ -609,7 +614,7 @@ namespace WaterFlow
             if (state != null && view) view.SetState(state);
         }
 
-        /// <summary>Liquid standing in the open tub: the body's own shape, with one slow wave and rising bubbles (Liquid2D path mode 4).</summary>
+        /// <summary>Liquid standing in the open tub: the body's own shape, filling it wall to wall, with one slow wave and rising bubbles (Liquid2D path mode 4).</summary>
         void AddTankLiquid(Elem e)
         {
             SpriteRenderer body = null;
@@ -620,7 +625,7 @@ namespace WaterFlow
             foreach (var r in e.go.GetComponentsInChildren<SpriteRenderer>(true)) if (r.sortingOrder > body.sortingOrder) r.sortingOrder++;
             var go = new GameObject("TankLiquid");
             go.transform.SetParent(body.transform, false);
-            var inset = new Vector3(0.92f, 0.91f, 1f);   // glass walls and bottom left visible; the open top is under the lid
+            var inset = new Vector3(0.893f, 0.91f, 1f);   // right up to the inside of the glass walls and floor; the open top is under the lid
             var b = body.sprite.bounds;
             go.transform.localScale = inset;
             go.transform.localPosition = Vector3.Scale(new Vector3(b.center.x, b.max.y, 0f), Vector3.one - inset);
@@ -831,10 +836,9 @@ namespace WaterFlow
             if (!FitPicture(go, box, size, e.d.kind == ElementKinds.CustomerMid, out var b)) return;
             e.scale = ElementScale; e.center = go.transform.position; e.offset0 = Vector3.zero; e.angle = 0f;
 
-            Vector2 start = PipeStart(b, port, dir, K);
-            if (ElementKinds.InFrame(e.d)) start.y = FrameBottomW + 0.03f * K;   // out of the shared frame
-            LayPipe(go, e.mouth.Length > 0 ? e.mouth[0] : null, port, dir, start);
-            if (e.d.HasShower) LayShower(go, e.mouth[0], port, b, elementLibrary);
+            if (ElementKinds.InFrame(e.d)) b.min = new Vector3(b.min.x, FrameBottomW, b.min.z);   // the edge of the shared frame
+            e.pictureBounds = b;
+            LayMouth(e.mouth[0], port, dir);
         }
 
         /// <summary>Puts the frame picked for this customer (ElementData.frame) in place of the art's own one, stretched to the same size.
@@ -876,47 +880,118 @@ namespace WaterFlow
             return true;
         }
 
-        /// <summary>Where the inlet pipe leaves the picture: a little under its edge. k: world size of a cell.</summary>
-        public static Vector2 PipeStart(Bounds b, Vector2 port, Vector2 dir, float k)
+        static Quaternion Facing(Vector2 dir) => Quaternion.Euler(0f, 0f, Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg);
+
+        /// <summary>Mouth of a customer's inlet on its port.</summary>
+        public static void LayMouth(Transform mouth, Vector2 port, Vector2 dir)
         {
-            float half = dir.x != 0f ? b.extents.x : b.extents.y, reach = half * 0.9f - 0.03f * k;
-            if (dir.x != 0f) return new Vector2(b.center.x + dir.x * reach, port.y);
-            return new Vector2(port.x, b.center.y + dir.y * reach);
+            if (mouth) mouth.SetPositionAndRotation(new Vector3(port.x, port.y, mouth.position.z), Facing(dir));
         }
 
-        /// <summary>Inlet of a customer: the mouth on the port, the straight pipe from start to it. Thickness and mouth keep the prefab's
-        /// size whatever the picture scale is.</summary>
-        public static void LayPipe(GameObject go, Transform mouth, Vector2 port, Vector2 dir, Vector2 start)
+        /// <summary>Straight pipe of a customer's inlet from start to its mouth. Its thickness keeps the prefab's size whatever the
+        /// picture scale is.</summary>
+        static void LayPipe(GameObject go, Vector2 port, Vector2 dir, Vector2 start, int order)
         {
-            var look = Quaternion.Euler(0f, 0f, Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg);
-            if (mouth) mouth.SetPositionAndRotation(new Vector3(port.x, port.y, mouth.position.z), look);
+            var look = Facing(dir);
             SpriteRenderer arm = null;
             foreach (var r in go.GetComponentsInChildren<SpriteRenderer>(true))
                 if (ElementPart.Is(r.name, ElementPart.Straight)) { if (!arm) arm = r; else r.gameObject.SetActive(false); }
             if (!arm) return;
             float len = Vector2.Dot(port - start, dir);
-            if (len < 1e-3f) { arm.gameObject.SetActive(false); return; }
+            arm.gameObject.SetActive(len >= 1e-3f);
+            if (len < 1e-3f) return;
             float px = arm.sprite ? arm.sprite.pivot.x / arm.sprite.rect.width : 0.5f;
             Vector2 at = start + dir * (len * px);
             arm.transform.SetPositionAndRotation(new Vector3(at.x, at.y, arm.transform.position.z), look);
             if (arm.drawMode != SpriteDrawMode.Simple) arm.size = new Vector2(len / Mathf.Max(1e-4f, arm.transform.lossyScale.x), arm.size.y);
-            arm.sortingOrder = Mathf.Min(arm.sortingOrder, -1);   // its water is drawn one above it: still behind the picture
+            arm.sortingOrder = order;   // its water is drawn one above it
         }
 
-        /// <summary>Inlet that comes down over the top edge of the picture (b) and ends in a shower head, in front of the picture.</summary>
-        public static void LayShower(GameObject go, Transform mouth, Vector2 port, Bounds b, ElementLibrary lib)
+        static readonly List<Vector2> s_outline = new List<Vector2>();
+
+        /// <summary>A customer without a frame does not fill its picture: where the line through its mouth meets the drawing itself
+        /// (outline of the sprites), measured from the mouth along dir. false: it has a frame, or the line passes it by.</summary>
+        static bool TryTouch(GameObject go, Vector2 port, Vector2 dir, float half, out float edge)
         {
-            var end = new Vector2(port.x, b.max.y - 0.2f * b.size.y);
-            LayPipe(go, mouth, port, Vector2.up, end);
-            foreach (var r in go.GetComponentsInChildren<SpriteRenderer>(false)) if (ElementPart.Is(r.name, ElementPart.Straight)) r.sortingOrder = 14;
-            if (!lib || !lib.showerHead) return;
-            var head = new GameObject(ElementPart.AnyPipe + "_shower") { hideFlags = go.hideFlags };
-            head.transform.SetParent(go.transform, false);
-            var sr = head.AddComponent<SpriteRenderer>();
-            sr.sprite = lib.showerHead;
-            sr.sortingOrder = 17;   // over the pipe and its water
-            head.transform.localScale = Vector3.one * PipeSize;
-            head.transform.position = new Vector3(end.x, end.y - 0.35f * lib.showerHead.bounds.size.y * head.transform.lossyScale.y, 0f);
+            edge = float.MinValue;
+            var pic = PictureOf(go);
+            if (!pic || pic.Find(ElementPart.CustomerFrame)) return false;
+            var side = new Vector2(-dir.y, dir.x);
+            foreach (var r in pic.GetComponentsInChildren<SpriteRenderer>(false))
+            {
+                if (!r.sprite) continue;
+                for (int s = r.sprite.GetPhysicsShapeCount() - 1; s >= 0; s--)
+                {
+                    int n = r.sprite.GetPhysicsShape(s, s_outline);
+                    Vector2 lo = s_outline[0], hi = lo;
+                    foreach (var p in s_outline) { lo = Vector2.Min(lo, p); hi = Vector2.Max(hi, p); }
+                    if (Mathf.Max(hi.x - lo.x, hi.y - lo.y) < 0.3f * Mathf.Max(r.sprite.bounds.size.x, r.sprite.bounds.size.y)) continue;   // "zzz", hearts, sparks around the drawing
+                    for (int i = 0; i < n; i++) s_outline[i] = (Vector2)r.transform.TransformPoint(s_outline[i]) - port;
+                    for (int i = 0; i < n; i++)
+                    {
+                        Vector2 p = s_outline[i], q = s_outline[(i + 1) % n];
+                        for (int k = -1; k <= 1; k++)
+                        {
+                            float a = Vector2.Dot(p, side) - k * half, c = Vector2.Dot(q, side) - k * half;
+                            if (a > 0f == c > 0f) continue;
+                            edge = Mathf.Max(edge, Vector2.Dot(Vector2.Lerp(p, q, a / (a - c)), dir));
+                        }
+                    }
+                }
+            }
+            return edge > float.MinValue;
+        }
+
+        /// <summary>Size of the spout art against the pipe art: its base is 4/5 of a pipe wide (ref).</summary>
+        const float SpoutScale = 1.12f;
+        /// <summary>How deep a spout sits in its collar (prefab units), and how far its tip reaches over the picture's edge (of its own length).</summary>
+        const float SpoutTuck = 0.04f, SpoutOver = 0.25f;
+        /// <summary>Shortest pipe between the mouth and a spout with a collar of its own (prefab units).</summary>
+        const float MinSpoutPipe = 0.8f;
+
+        /// <summary>
+        /// Where a customer gets the liquid (ref 2026-12-24): a spout that points at the picture and touches it, held by a collar.
+        /// Near the picture that is the collar of the mouth itself; further away a pipe runs from the mouth to a collar of the spout's own.
+        /// With ElementData.HasShower the pipe comes down over the top edge and the spout hangs inside the picture.
+        /// Call when the mouth is where it stays and the pipework has its size (Thicken). b: the picture.
+        /// False: the spout sits in the collar of the mouth, no pipe runs into that one.
+        /// </summary>
+        public static bool LaySpout(GameObject go, Transform mouth, ElementData d, Bounds b, ElementLibrary lib)
+        {
+            var art = lib ? lib.SpoutOf(d) : null;
+            var cap = mouth ? mouth.GetComponent<SpriteRenderer>() : null;
+            if (!art || !cap || !cap.sprite) return true;
+            Vector2 dir = mouth.right, port = mouth.position;
+            float unit = Mathf.Abs(mouth.lossyScale.x), s = unit * SpoutScale, len = art.bounds.max.y * s;
+            // along dir, 0 = the mouth, minus = towards the picture
+            if (!TryTouch(go, port, dir, 0.1f * unit, out float edge)) edge = Vector2.Dot((Vector2)b.center - port, dir) + (dir.x * dir.x > 0.5f ? b.extents.x : b.extents.y);
+            float tip = d.HasShower ? edge - 0.2f * b.size.y - 0.5f * len : edge - SpoutOver * len;
+            float inMouth = (cap.sprite.bounds.min.x + SpoutTuck) * unit, foot = tip + len;
+            float own = foot + (cap.sprite.bounds.max.x - SpoutTuck) * unit;   // pipe end inside a collar of its own
+            bool collar = own < inMouth - MinSpoutPipe * unit;
+            if (!collar) foot = inMouth;   // no room for a pipe worth seeing between them: straight in the collar of the mouth
+            LayPipe(go, port, dir, port + dir * (collar ? own : 0f), d.HasShower ? 14 : -1);
+            cap.sortingOrder = 18;   // over the spout and its shadow
+            var spout = Part(ElementPart.Spout, art, null, foot, 17);
+            spout.rotation = Facing(dir) * Quaternion.Euler(0f, 0f, 90f);
+            spout.localScale = Vector3.one * (s / go.transform.lossyScale.x);
+            if (!collar) return false;
+            var c = Part(ElementPart.SpoutCollar, cap.sprite, cap.sharedMaterial, own, 18);
+            c.rotation = Facing(-dir);
+            c.localScale = Vector3.one * (unit / go.transform.lossyScale.x);
+            return true;
+
+            Transform Part(string name, Sprite sprite, Material mat, float along, int order)
+            {
+                var o = new GameObject(name) { hideFlags = go.hideFlags };
+                o.transform.SetParent(go.transform, false);
+                Vector2 at = port + dir * along;
+                o.transform.position = new Vector3(at.x, at.y, mouth.position.z);
+                var r = o.AddComponent<SpriteRenderer>();
+                r.sprite = sprite; r.sortingLayerID = cap.sortingLayerID; r.sortingOrder = order;
+                if (mat) r.sharedMaterial = mat;
+                return o.transform;
+            }
         }
 
         /// <summary>tank_mid in the ref layout: the bottle sits in a dark-blue framed box (its pipe runs out of the box).</summary>
@@ -1011,14 +1086,22 @@ namespace WaterFlow
 
         readonly Dictionary<int, Hose> _rigid = new Dictionary<int, Hose>();
 
-        /// <summary>Rigid pipe (HoseData.Rigid): the straight pipe art from mouth to mouth. One cap stays, at the anchor.</summary>
+        /// <summary>Shortest rigid pipe (cells) with a collar at both ends.</summary>
+        const float MinCollarGap = 0.6f;
+
+        /// <summary>Rigid pipe (HoseData.Rigid): the straight pipe art from mouth to mouth, collars see Hose.capA.</summary>
         Hose BuildPipe(HoseData d)
         {
             Elem a = elems[d.anchorElement], b = elems[d.plugElement];
             var hv = new Hose { d = d, plugE = d.plugElement, plugP = d.plugPort, landed = true };
             Engine.GetPortPosition(d.anchorElement, d.anchorPort, out float ax, out float ay);
             Engine.GetPortPosition(d.plugElement, d.plugPort, out float bx, out float by);
-            hv.flush = BoardGeometry.Dist(ax, ay, bx, by) < 0.15f;
+            // one collar per pipe, none where two mouths touch. A customer's spout always sits in a collar (ref 2026-12-24);
+            // the far end of its pipe has one too when the pipe is long enough to keep them apart
+            float len = BoardGeometry.Dist(ax, ay, bx, by);
+            bool spoutA = ElementKinds.IsCustomer(a.d.kind), spoutB = ElementKinds.IsCustomer(b.d.kind);
+            hv.capA = spoutA || (spoutB ? len > MinCollarGap : len >= 0.15f);
+            hv.capB = spoutB || (spoutA && len > MinCollarGap);
             var def = Def("joint_i_fixed");
             SpriteRenderer src = null;
             if (def != null && def.prefab2D)
@@ -1164,8 +1247,11 @@ namespace WaterFlow
                     bool ok = RestOk(body, end);
                     float pw = PipeWorld;
                     float bend = Mathf.Min(MinRadius(pts) / pw - SmoothBend, 0f);   // < 0: the hose folds
+                    float curl = Mathf.Max(0f, TotalTurn(pts) - MaxRestTurn);        // > 0: it winds up
                     float score = (ok ? (bend < 0f ? 1000f : 2000f) + len / K * 10f - Mathf.Abs(a - own) * 0.04f : Mathf.Min(body / pw - 0.75f, end / pw - 0.85f))
                                   + bend * (ok ? 100f : 1f);
+                    // a hose lying a little close to its neighbour looks fine, a wound up one never does
+                    if (curl > 0f) { ok = false; score = -100f - curl; }
                     if (ok && !bestOk) bestScore = float.MinValue;
                     if ((ok || !bestOk) && score > bestScore) { bestScore = score; bestOk = ok; rdir = dir; tipDir = to; restLen = len; bestPts = pts; }
                 }
@@ -1187,6 +1273,16 @@ namespace WaterFlow
 
         /// <summary>Tightest bend (pipe widths) the hose art takes without its inner side folding.</summary>
         const float SmoothBend = 0.65f;
+
+        /// <summary>Most a free hose turns from end to end while it rests (degrees).</summary>
+        const float MaxRestTurn = 100f;
+
+        static float TotalTurn(List<Vector3> pts)
+        {
+            float t = 0f;
+            for (int i = 1; i < pts.Count - 1; i++) t += Vector2.Angle(pts[i] - pts[i - 1], pts[i + 1] - pts[i]);
+            return t;
+        }
 
         static float MinRadius(List<Vector3> pts)
         {
@@ -1665,6 +1761,9 @@ namespace WaterFlow
 
         void AimEnd(Hose hv, int e, int p)
         {
+            // plugged while the joint still turns: aim at the mouth where it will stop
+            float seen = elems[e].angle;
+            Place(elems[e], -90f * Engine.State.rot[elems[e].d.id]);
             Vector2 up = PortOutward(elems[e], p);
             Vector2 side = new Vector2(up.y, -up.x);
             Vector3 D = PlugPoint(hv.d.id, e, p);
@@ -1672,6 +1771,7 @@ namespace WaterFlow
             T.z = 0f;
             hv.endT.position = T;
             hv.endT.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(up.y, up.x) * Mathf.Rad2Deg - 90f);
+            Place(elems[e], seen);
         }
 
         // ------------------------------------------------------------------ refresh
@@ -2134,7 +2234,7 @@ namespace WaterFlow
                     bool was = v && v.CurrentState == ElementState.Happy;
                     // cut off from the source, the customer stays happy until the water in its pipe is gone
                     bool fed = (reached && flow.fedCustomers.Contains(d.id)) || (was && holds && flow.elementLiquid[d.id] == 0);
-                    if (v) v.SetState(fed ? ElementState.Happy : ElementState.Waiting);
+                    if (v && (fed || Time.time >= e.wrongUntil || !v.SetState(ElementState.Wrong))) v.SetState(fed ? ElementState.Happy : ElementState.Waiting);
                     if (e.anim) e.anim.Show(fed ? CustomerMood.Win : CustomerMood.Idle);
                     if (e.badge) e.badge.SetState(fed ? ElementState.Done : ElementState.WaitingOne);
                     if (fed && !was && live) HappyCount++;
@@ -2157,6 +2257,9 @@ namespace WaterFlow
             UpdateLeaks(flow);
         }
 
+        /// <summary>A customer is still being filled (CustomerAnim.preWin).</summary>
+        public bool CustomerFilling => elems.Exists(e => e.anim && e.anim.Filling);
+
         /// <summary>Customers served so far (the front reached them).</summary>
         public int HappyCount { get; private set; }
 
@@ -2176,7 +2279,7 @@ namespace WaterFlow
                     {
                         if (h.d.Rigid)
                         {
-                            if (h.plugE == e.d.id && h.plugP == p || h.flush && h.d.anchorElement == e.d.id && h.d.anchorPort == p) { bare = true; break; }
+                            if (!h.capB && h.plugE == e.d.id && h.plugP == p || !h.capA && h.d.anchorElement == e.d.id && h.d.anchorPort == p) { bare = true; break; }
                         }
                         else if (h.d.anchorElement == e.d.id && h.d.anchorPort == p) { hoseCap = true; break; }
                     }
@@ -2379,11 +2482,48 @@ namespace WaterFlow
             hv.hasGoal = true;
             UpdateNearestBlink(h);
             // the hose itself gives less, unless there is a port to stretch to
-            Vector2 rest = hv.rope.RestWorld - hv.rope.firstPoint.position;
-            float free = hv.d.maxLength > 0f ? hv.d.maxLength * K : Mathf.Max(HoseSettings.FreeStretch * rest.magnitude, HoseSettings.FreeStretchMin * PipeWorld);
-            if (hv.nearE >= 0) free = Mathf.Max(free, (PlugPoint(h, hv.nearE, hv.nearP) - a).magnitude);
+            float free = FreeLength(hv, v);
+            if (hv.nearE >= 0)
+            {
+                v = LinedUp(hv, hv.nearE, hv.nearP) - a; v.z = 0f;
+                free = Mathf.Max(free, v.magnitude);
+            }
             hv.plugGoal = a + Vector3.ClampMagnitude(v, free);
         }
+
+        /// <summary>
+        /// How far a dragged hose gives when it is pulled that way (pull: from its fixed end). Short in the open, but pulled
+        /// towards a port it can be plugged into it always reaches that port.
+        /// </summary>
+        float FreeLength(Hose hv, Vector2 pull)
+        {
+            if (hv.d.maxLength > 0f) return hv.d.maxLength * K;
+            Vector2 rest = hv.rope.RestWorld - hv.rope.firstPoint.position, from = AnchorWorld(hv.d.id);
+            float open = Mathf.Max(HoseSettings.FreeStretch * rest.magnitude, HoseSettings.FreeStretchMin * PipeWorld), free = open;
+            int h = hv.d.id;
+            foreach (var t in Engine.GetPlugTargets(h)) Give(t.element, t.port);
+            if (Engine.State.eyeElement[h] >= 0) Give(Engine.State.eyeElement[h], Engine.State.eyePort[h]);
+            return free;
+
+            void Give(int e, int p)
+            {
+                Vector2 way = (Vector2)PlugPoint(h, e, p) - from;
+                float towards = Mathf.InverseLerp(HoseSettings.PortPullNone, HoseSettings.PortPullFull, Vector2.Angle(pull, way));
+                free = Mathf.Max(free, Mathf.Lerp(open, way.magnitude, towards));
+            }
+        }
+
+        /// <summary>Where the dragged plug is held while it aims at a port: straight in front of the collar, both on one line,
+        /// as far out as the finger is, and never so near that the two collars touch before it is let go.</summary>
+        Vector3 LinedUp(Hose hv, int e, int p)
+        {
+            Vector2 plug = PlugPoint(hv.d.id, e, p), outward = PortOutward(elems[e], p);
+            float front = Vector2.Dot((Vector2)hv.dragGoal - plug, outward);
+            return plug + outward * Mathf.Max(front, Mathf.Min(HoverRoom(hv, e, p), LineUpGap * PipeWorld));
+        }
+
+        /// <summary>Pipe widths left between the two collars while the plug is held in front of its port.</summary>
+        const float LineUpGap = 0.35f;
 
         /// <summary>HoseMovementHandler.FixedUpdate: pos += (target - pos) * 0.22 per 0.02 s step. Done per drawn frame with the
         /// same speed, because fixed steps and frames do not line up and the dragged plug would shake.</summary>
@@ -2452,7 +2592,7 @@ namespace WaterFlow
         /// <summary>MEASURED on the recording: beside the collar the plug is turned up to 80 degrees from the pipe.</summary>
         const float AimDepth = 0.5f, AimMax = 80f;
         /// <summary>Pipe widths the plug has to go past the edge of a port's zone before it loses it.</summary>
-        const float SnapKeep = 0.5f;
+        const float SnapKeep = 0.25f;
 
         void StopNearestBlink(Hose hv)
         {
@@ -2463,8 +2603,8 @@ namespace WaterFlow
         }
 
         /// <summary>
-        /// Port the dragged plug connects to when released: a free port within the hose length with the plug in its zone (only the
-        /// plug counts, not the finger below it). Like the trigger boxes of the original the zone is a box round the connected
+        /// Port the dragged plug connects to when released: a free port within the hose length with the plug in its zone (the
+        /// place the finger holds the plug at, above the finger). Like the trigger boxes of the original the zone is a box round the connected
         /// position: HoseConfig.snapRange to either side and behind, snapAhead out in front of the mouth. Of several ports the one whose mouth is nearest: two mouths facing each other across one cell share
         /// almost the same plug position.
         /// </summary>
@@ -2473,8 +2613,10 @@ namespace WaterFlow
             e = -1; p = -1;
             if (Engine == null) return false;
             var hv = hoses[h];
-            Vector2 eye = EyeWorld(h);
-            Vector2 goal = hv.hasGoal ? (Vector2)hv.dragGoal : eye;   // the plug may still be catching up with a quick release
+            // where the finger holds the plug, not where the plug is: that is still catching up, or pulled in front of a port
+            Vector2 at = hv.hasGoal ? (Vector2)hv.dragGoal : EyeWorld(h);
+            // a short hose stops at its full length while the finger goes on past the mouth: the plug seen in front of the port counts too
+            Vector2 from = AnchorWorld(h), held = hv.hasGoal ? from + Vector2.ClampMagnitude(at - from, FreeLength(hv, at - from)) : at;
             float range = Feel.snapRange * PipeWorld, ahead = Mathf.Max(range, Feel.snapAhead * PipeWorld);
             float best = float.MaxValue;
             foreach (var t in Engine.GetPlugTargets(h)) Try(t.element, t.port, ref e, ref p);
@@ -2487,13 +2629,22 @@ namespace WaterFlow
                 Vector2 plug = PlugPoint(h, te, tp), outward = PortOutward(elems[te], tp);
                 // the port already aimed at is let go a little later, so at the edge of its zone it does not flicker
                 float keep = hv.dragging && te == hv.nearE && tp == hv.nearP ? SnapKeep * PipeWorld : 0f;
-                bool In(Vector2 at)
+                bool InZone(Vector2 q)
                 {
-                    float front = Vector2.Dot(at - plug, outward), side = Vector2.Dot(at - plug, Vector2.Perpendicular(outward));
+                    float front = Vector2.Dot(q - plug, outward), side = Vector2.Dot(q - plug, Vector2.Perpendicular(outward));
                     return Mathf.Abs(side) <= range + keep && front >= -range - keep && front <= ahead + keep;
                 }
-                if (!In(eye) && !In(goal)) return;
-                float d = ((Vector2)MouthCenter(elems[te], tp) - goal).magnitude;
+                bool goal = InZone(at);
+                Vector2 seen = goal ? at : held;
+                float d = 0f;
+                if (!goal && !InZone(held))
+                {
+                    // pulled on past the port: it still counts, after every port the plug is really at
+                    seen = from + Vector2.ClampMagnitude(at - from, (plug - from).magnitude);
+                    if (!InZone(seen)) return;
+                    d = K;
+                }
+                d += ((Vector2)MouthCenter(elems[te], tp) - seen).magnitude;
                 if (d < best) { best = d; be = te; bp = tp; }
             }
         }
@@ -2547,7 +2698,8 @@ namespace WaterFlow
 
         // ------------------------------------------------------------------ feedback
 
-        public void PlayOops(int element, float duration, GameObject oopsFxPrefab)
+        /// <param name="wrongLiquid">A customer got a liquid it does not want: it shows its own picture for that, if it has one.</param>
+        public void PlayOops(int element, float duration, GameObject oopsFxPrefab, bool wrongLiquid = false)
         {
             if (_root) _root.DOShakePosition(0.45f, 0.25f * K * 0.4f, 18).SetLink(_root.gameObject);
             Vector3 at = Origin + new Vector3(N * 0.5f * K, N * 0.5f * K, 0f);
@@ -2555,6 +2707,7 @@ namespace WaterFlow
             {
                 var e = elems[element];
                 at = e.center;
+                if (wrongLiquid && ElementKinds.IsCustomer(e.d.kind) && e.view && e.view.SetState(ElementState.Wrong)) e.wrongUntil = Time.time + duration * 0.95f;
                 foreach (var sr in e.go.GetComponentsInChildren<SpriteRenderer>())
                 {
                     if (PipeShadow.Is(sr)) continue;

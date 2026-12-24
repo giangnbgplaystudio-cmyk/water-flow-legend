@@ -551,7 +551,7 @@ namespace WaterFlow.EditorTools
             switch (g.kind)
             {
                 case NK.Joint:
-                    var all = BoardGeometry.DefaultPorts(ElementKinds.Joint, g.EitherIL ? (L.isL[i] ? "L" : "I") : g.shape);
+                    var all = BoardGeometry.DefaultPorts(ElementKinds.Joint, g.EitherIL ? (L.isL[i] ? "L" : "I") : g.shape, rotatable: g.rotatable);
                     if (g.map == null) return all;
                     var some = new List<PortData>();
                     foreach (int p in g.map) some.Add(all[p]);
@@ -756,7 +756,7 @@ namespace WaterFlow.EditorTools
             if (g.kind != NK.Joint) return BoardGeometry.ArmLen;
             if (g.radius > 0f) return g.radius;
             var s = PipeShapes.Get(g.shape);
-            foreach (var p in s.ports) g.radius = Math.Max(g.radius, (float)Math.Sqrt(p.dx * p.dx + p.dy * p.dy));
+            foreach (var p in s.PortsOf(g.rotatable)) g.radius = Math.Max(g.radius, (float)Math.Sqrt(p.dx * p.dx + p.dy * p.dy));
             if (s.slide) g.radius += PipeShapes.SlideStep;
             return g.radius;
         }
@@ -986,7 +986,7 @@ namespace WaterFlow.EditorTools
                     case NK.Joint:
                         e.kind = ElementKinds.Joint;
                         e.shape = g.EitherIL ? (L.isL[i] ? "L" : "I") : g.shape;
-                        if (g.map != null) e.ports = BoardGeometry.DefaultPorts(ElementKinds.Joint, e.shape);
+                        if (g.map != null) e.ports = BoardGeometry.DefaultPorts(ElementKinds.Joint, e.shape, rotatable: g.rotatable);
                         if (PipeShapes.Get(e.shape).valve) { e.valve = ElementIds.ValvePipe; e.valveOpen = !g.solvedOpen; }
                         e.rotatable = g.rotatable;
                         e.prefabId = ElementIds.JointPrefab(e.shape, e.rotatable);

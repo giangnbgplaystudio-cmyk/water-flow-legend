@@ -26,8 +26,18 @@ namespace WaterFlow
         [Tooltip("Khung tranh khách chọn được. Level Editor tự cập nhật theo thư mục Sprites/Customer/Frame.")]
         public List<Sprite> customerFrames = new List<Sprite>();
 
-        [Tooltip("Vòi sen ở cuối ống vào của khách (ElementData.inlet = shower).")]
-        public Sprite showerHead;
+        [Tooltip("Đầu vòi phun chỗ khách nhận nước (Sprites/Customer/Spout): vẽ đầu phun lên trên, pivot = giữa đáy.")]
+        public List<Sprite> spouts = new List<Sprite>();
+
+        /// <summary>Đầu vòi của một khách: loại chọn trong Level Editor, chưa chọn thì theo chất khách cần.</summary>
+        public Sprite SpoutOf(ElementData d)
+        {
+            var own = string.IsNullOrEmpty(d.spout) ? null : spouts.Find(s => s && s.name == d.spout);
+            if (own) return own;
+            string liquid = d.recipe != null && d.recipe.Count > 0 ? d.recipe[0] : "";
+            string id = liquid == ElementIds.Water ? "spout_5" : liquid == ElementIds.Gas ? "spout_2" : liquid == ElementIds.Soap ? "spout_6" : "spout_1";
+            return spouts.Find(s => s && s.name == id);
+        }
 
         public Sprite Frame(string id) => string.IsNullOrEmpty(id) ? null : customerFrames.Find(s => s && s.name == id);
 

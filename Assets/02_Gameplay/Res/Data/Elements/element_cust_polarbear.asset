@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc1d927c2a0b41e4b30f620b5a1f3249, type: 3}
+  m_Name: element_cust_polarbear
+  m_EditorClassIdentifier: Assembly-CSharp::WaterFlow.ElementDefinition
+  id: cust_polarbear
+  displayName: "G\u1EA5u tr\u1EAFng"
+  category: 4
+  rules: 1
+  fromLevel: 0
+  states:
+  - waiting
+  - happy
+  - wrong
+  prefab2D: {fileID: 7742042753125456898, guid: 4fd3d736da313c843b06019c44323d87, type: 3}
+  icon: {fileID: 0}
+  notes: 
+  rotations: 
+  perLiquid: 0
+  liquids:
+  - cold

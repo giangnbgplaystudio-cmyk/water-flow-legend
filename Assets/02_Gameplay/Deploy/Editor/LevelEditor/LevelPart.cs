@@ -131,7 +131,7 @@ namespace WaterFlow.EditorTools
             foreach (var c in CustomerTable.All)
             {
                 string dir = "Customer/" + c.Folder + c.id + "/";
-                bool art = c.artFrame.Length > 0;   // khách chưa có tranh: thân + mặt tạm
+                bool art = c.HasArt;   // khách chưa có tranh: thân + mặt tạm
                 l.Add(new LevelPart
                 {
                     label = c.name, kind = ElementKinds.Customer, arg = c.id, recipe = c.recipe,

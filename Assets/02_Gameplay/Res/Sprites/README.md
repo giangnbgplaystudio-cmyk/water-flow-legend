@@ -79,7 +79,7 @@
 | `Hose/hose_purple.png` | Da ống mềm tím (ống cắm sẵn) | 276×60 | 140 | 0.5, 0.525 | không |
 | `Hose/plug_green.png` | Đầu cắm ống xanh | 36×72 | 140 | 0.833, 0.507 | không |
 | `Hose/plug_purple.png` | Đầu cắm ống tím | 36×72 | 140 | 0.833, 0.507 | không |
-| `Customer/_shared/shower_head.png` | Vòi sen ở cuối ống vào của khách (bật "Vòi sen" trong Level Editor) | 96×60 | 140 | 0.5, 0.5 | không |
+| `Customer/Spout/spout_1.png` … `spout_6.png` | Đầu vòi phun chỗ khách nhận nước, chọn ở mục 3 của Level Editor. Vẽ đầu phun lên trên | 36–52×52–56 | 140 | giữa đáy vòi | không |
 | `Pipe/Mechanic/valve_lever.png`, `Pipe/Basic/pipe_shade.png` | Van gạt, bóng cạnh khoen: đã import, chưa dùng ở đâu | 84×40, 36×56 | 140 | 0.5, 0.5 | không |
 | `UI/Liquid/<chất>_icon.png` | Icon chất (thẻ khách, HUD) | 136×124 (gas/xang/soap 124×124) | 100 | 0.5, 0.5 | không |
 | `UI/Liquid/<chất>_label.png` | Chữ tên chất | cao 72, rộng tuỳ chữ | 100 | 0.5, 0.5 | không |
@@ -99,9 +99,11 @@
 | `pipe_straight_fill.png` | bóng alpha của `pipe_straight.png`, co 11 px (kênh đỏ = khoảng cách tới thành ống) | dải chất lỏng chảy trong ống thẳng | **chất lỏng** |
 | `pipe_elbow_fill.png` | bóng alpha của `pipe_elbow.png`, co 11 px (kênh đỏ = khoảng cách tới thành ống) | dải chất lỏng trong cút | **chất lỏng** |
 | `joint_cross_fill.png` | bóng alpha của `joint_cross.png`, co 11 px (kênh đỏ = khoảng cách tới thành ống) | chất lỏng trong khớp chữ thập | **chất lỏng** |
-| `pipe_elbow_short.png` | vùng x 42, y 0, 110×108 px (tính từ góc trên-trái) của `pipe_elbow.png` | khớp L của màn (`joint_l_rot`, `joint_l_fixed`) | không |
+| `pipe_elbow_short.png` | vùng x 42, y 0, 110×108 px (tính từ góc trên-trái) của `pipe_elbow.png` | khớp L cố định (`joint_l_fixed`) | không |
+| `pipe_elbow_long.png`, `pipe_elbow_long_fill.png` | cắt từ `pipe_elbow.png`, nhánh dài 0.5 ô (ngoài mép ảnh lặp lại hàng / cột mép) | khớp L xoay được (`joint_l_rot`) | bản `_fill` |
 | `pipe_elbow_short_fill.png` | bóng alpha của `pipe_elbow_short.png`, co 11 px (kênh đỏ = khoảng cách tới thành ống) | chất lỏng trong khớp L của màn | **chất lỏng** |
-| `joint_tee_short.png` | vùng x 11, y 0, 164×109 px (tính từ góc trên-trái) của `joint_tee.png` | khớp T của màn (`joint_t_rot`, `joint_t_fixed`) | không |
+| `joint_tee_short.png` | vùng x 11, y 0, 164×109 px (tính từ góc trên-trái) của `joint_tee.png` | khớp T cố định (`joint_t_fixed`) | không |
+| `joint_tee_long.png`, `joint_tee_long_fill.png` | cắt từ `joint_tee.png`, nhánh dài 0.5 ô (ngoài mép ảnh lặp lại hàng / cột mép) | khớp T xoay được (`joint_t_rot`) | bản `_fill` |
 | `joint_tee_short_fill.png` | bóng alpha của `joint_tee_short.png`, co 11 px (kênh đỏ = khoảng cách tới thành ống) | chất lỏng trong khớp T của màn | **chất lỏng** |
 
 Toạ độ cắt nằm trong `Deploy/Editor/Elements/ArtRefresh.cs` (mảng `Cuts`). Chỉ phải sửa chỗ này khi đổi kích thước canvas của PNG nguồn.

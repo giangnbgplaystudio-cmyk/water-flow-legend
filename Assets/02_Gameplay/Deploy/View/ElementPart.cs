@@ -20,6 +20,8 @@ namespace WaterFlow
         }
 
         // Instance trong element mang đúng tên part prefab; cái trùng tên trong cùng nhóm thêm " (1)", " (2)". Code tìm part theo đầu tên.
+        /// <summary>Đầu vòi phun ở chỗ khách nhận nước và khấc giữ nó: BoardView.LaySpout dựng lúc chạy.</summary>
+        public const string Spout = "part_pipe_spout", SpoutCollar = "part_pipe_spout_collar";
         public const string AnyPipe = "part_pipe", Straight = "part_pipe_straight", Mouth = "part_pipe_mouth", Flange = "part_pipe_flange",
             Knob = "part_rot_knob", Wheel = "part_valve_wheel", Arrow = "part_arrow", TimerRing = "part_timer_ring", SliderRail = "part_slider_rail", CornerTankBody = "part_corner_tank_body_";
 

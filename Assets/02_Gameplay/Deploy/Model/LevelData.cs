@@ -164,8 +164,10 @@ namespace WaterFlow
         [OmitZero] public float width;
         /// <summary>Khách: khung đã chọn lại (tên hình trong ElementLibrary.customerFrames), rỗng = khung gốc bên art (CustomerEntry.artFrame).</summary>
         [OmitZero] public string frame = "";
-        /// <summary>Khách đặt tự do: "shower" = ống vào đi xuống qua mép trên tranh, cuối ống là vòi sen (miệng phải ở phía trên). Rỗng = ống sau tranh.</summary>
+        /// <summary>Khách đặt tự do: "shower" = ống vào đi xuống qua mép trên tranh, đầu vòi nằm trong tranh (miệng phải ở phía trên). Rỗng = đầu vòi ở mép tranh.</summary>
         [OmitZero] public string inlet = "";
+        /// <summary>Khách: đầu vòi phun đã chọn (tên hình trong ElementLibrary.spouts), rỗng = theo chất khách cần.</summary>
+        [OmitZero] public string spout = "";
         public const string Shower = "shower";
         public bool HasShower => inlet == Shower && ports.Count > 0 && ports[0].dir == Dir.N;
         /// <summary>Khách khung trên kiểu cũ: thứ tự ô trong khung (0 = trái). -1 với phần tử khác.</summary>

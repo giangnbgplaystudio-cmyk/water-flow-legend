@@ -12,9 +12,11 @@ namespace WaterFlow.EditorTools
         {
             if (!Application.isBatchMode && !EditorUtility.DisplayDialog("Regenerate Existing Levels",
                     "Sinh lại các màn đang có file từ bảng LevelPlan.\nMọi chỉnh sửa trong Level Editor sẽ bị ghi đè.", "Sinh lại", "Huỷ")) return;
+            int last = 0;   // up to the first missing number: the levels after a gap are made by hand
+            foreach (int n in LevelController.LevelFiles()) if (n == last + 1) last = n;
             try
             {
-                var rep = LevelGenerator.GenerateAll(GamePaths.LevelsDir, 1, LevelController.LevelCount,
+                var rep = LevelGenerator.GenerateAll(GamePaths.LevelsDir, 1, last,
                     (i, n, label) => EditorUtility.DisplayProgressBar("LevelGen", label, n > 0 ? (float)i / n : 0f));
                 string sum = LevelGenerator.Summary(rep);
                 System.IO.File.WriteAllText("Temp/LevelGen.txt", sum);   // survives the domain reload that follows

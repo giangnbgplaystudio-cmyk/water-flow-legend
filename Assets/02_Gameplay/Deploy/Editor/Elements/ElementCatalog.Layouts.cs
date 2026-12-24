@@ -99,8 +99,12 @@ namespace WaterFlow.EditorTools
         /// <summary>Level joints: mouth of every joint arm sits ArmLen (unit) from the joint centre =
         /// BoardGeometry.ArmLen 0.29 board × 2 unit per board, so the hose plug lands on the engine port.</summary>
         public const float ArmLen = BoardGeometry.ArmLen * UnitsPerBoard;
-        /// <summary>End cap mouth distance (BoardGeometry.CapPortLen 0.21 board).</summary>
+        /// <summary>The same for the joints the player turns (BoardGeometry.TurnArmLen).</summary>
+        public const float TurnArmLen = BoardGeometry.TurnArmLen * UnitsPerBoard;
+        /// <summary>End cap mouth distance (BoardGeometry.CapPortLen 0.38 board).</summary>
         public const float CapArm = BoardGeometry.CapPortLen * UnitsPerBoard;
+        /// <summary>Leg of the T with a valve, and the pipe out of a corner tank: pipe shows on both sides of the wheel.</summary>
+        public const float ValveLeg = BoardGeometry.ValveLegLen * UnitsPerBoard, CornerArm = 1.32f;
         /// <summary>Drawn height (unit) of the source bodies: corner / valve tanks fit the floor band under the grid, mid tanks
         /// stay inside their cell. The pivot of a drawn body is the bottom centre of its base.</summary>
         public const float CornerBodyHeight = 1.14f, MidBodyHeight = 0.977f;
@@ -145,6 +149,8 @@ namespace WaterFlow.EditorTools
             p.Add(Leaf("PipeElbowFill", "Pipes/Fill", 50, 50, PlaceholderShape.Rect, "#FFFFFF", 2).Pv(0.4f, 0.4f).Liq());
             p.Add(Leaf("PipeElbowShort", "Pipes/Basic", 79, 77, PlaceholderShape.Rect, "#5B6CF0", 1).Pv(0.7409f, 0.7546f));
             p.Add(Leaf("PipeElbowShortFill", "Pipes/Fill", 79, 77, PlaceholderShape.Rect, "#FFFFFF", 2).Pv(0.7409f, 0.7546f).Liq());
+            p.Add(Leaf("PipeElbowLong", "Pipes/Basic", 169, 167, PlaceholderShape.Rect, "#5B6CF0", 1).Pv(0.8314f, 0.8413f));
+            p.Add(Leaf("PipeElbowLongFill", "Pipes/Fill", 169, 167, PlaceholderShape.Rect, "#FFFFFF", 2).Pv(0.8314f, 0.8413f).Liq());
             p.Add(Leaf("PipeStraightFill", "Pipes/Fill", 64, 40, PlaceholderShape.HBand, "#FFFFFF", 2).Tiled().Liq());
             p.Add(Leaf("PipeMouth", "Pipes/Basic", 47, 55, PlaceholderShape.Ring, "#F4F6FF", 3).Pv(0.1033f, 0.4701f).A("pipe", 0, 0));
             p.Add(Leaf("RotKnob", "Pipes/Basic", 84, 67, PlaceholderShape.Ellipse, "#FFC531", 8));
@@ -187,6 +193,8 @@ namespace WaterFlow.EditorTools
             p.Add(Leaf("JointTBody", "Pipes/JointT", 188, 156, PlaceholderShape.Rect, "#5B6CF0", 1));
             p.Add(Leaf("JointTShort", "Pipes/JointT", 117, 78, PlaceholderShape.Rect, "#5B6CF0", 1).Pv(0.5f, 0.7523f));
             p.Add(Leaf("JointTShortFill", "Pipes/Fill", 117, 78, PlaceholderShape.Rect, "#FFFFFF", 2).Pv(0.5f, 0.7523f).Liq());
+            p.Add(Leaf("JointTLong", "Pipes/JointT", 280, 167, PlaceholderShape.Rect, "#5B6CF0", 1).Pv(0.5f, 0.8383f));
+            p.Add(Leaf("JointTLongFill", "Pipes/Fill", 280, 167, PlaceholderShape.Rect, "#FFFFFF", 2).Pv(0.5f, 0.8383f).Liq());
             p.Add(Leaf("JointCrossBody", "Pipes/JointCross", 184, 196, PlaceholderShape.Rect, "#5B6CF0", 1));
             p.Add(Leaf("JointCrossBodyFill", "Pipes/Fill", 184, 196, PlaceholderShape.Rect, "#FFFFFF", 2).Liq());
             p.Add(Leaf("PipeFlange", "Pipes/Basic", 32, 64, PlaceholderShape.Rect, "#E6DDF3", 3).A("pipe", 0, 0));
@@ -327,8 +335,8 @@ namespace WaterFlow.EditorTools
                 .G("forward").Part("Arrow", 0, 0, 0).G("reverse").Part("Arrow", 0, 0, 180).Build();
             // T có van: thân T chân xuống, van trên chân.
             d["joint_t_valve"] = Valved(new LB().States("locked", "open")
-                .Part("JointTBody", 0, 0).Mouth(-TW, 0, 180).Mouth(TE, 0, 0).Mouth(0, -TS, -90),
-                0, -0.5f, 0.7f, -0.5f, "locked", "open").Build();
+                .Part("JointTBody", 0, 0).Arm(0, -TS, -90, ValveLeg - TS).Mouth(-TW, 0, 180).Mouth(TE, 0, 0).Mouth(0, -ValveLeg, -90),
+                0, -0.85f, 0.7f, -0.85f, "locked", "open").Build();
             var slider = new LB().States("left", "middle", "right")
                 .Part("SliderRail", 0, -0.45f).Arm(-R, 0.15f, 0, 2 * R).Mouth(-R, 0.15f, 180).Mouth(R, 0.15f, 0);
             foreach (var kv in new[] { ("left", -0.5f), ("middle", 0f), ("right", 0.5f) })
@@ -366,7 +374,7 @@ namespace WaterFlow.EditorTools
                 .Rel("body", "rigidPipe").Arm(0, 0, 90, 0.5f, "filled").Part("PipeFlange", 0, 0.5f, 90).Build();
             var corner = new LB().States(CornerLiquids);
             foreach (var lid in CornerLiquids) corner.G(lid).Part("CornerTankBody_" + lid, 0, -CornerBodyHeight / 2).Scaled(BodyScale(lid, CornerBodyHeight)).Named("body_" + lid);
-            d["tank_corner"] = corner.G("").Rel("body_gas", "rigidPipe").Arm(0, 0, 90, 0.5f).Part("PipeFlange", 0, 0.5f, 90).Build();
+            d["tank_corner"] = corner.G("").Rel("body_gas", "rigidPipe").Arm(0, 0, 90, CornerArm).Part("PipeFlange", 0, CornerArm, 90).Build();
             // designer art only: the liquid bottle (gas / xăng / xà bông) with a rigid pipe out of its base to the
             // south mouth at ArmLen (BoardGeometry: tank_mid port S, 0.36 board). No frame (MidTankFrame has no art).
             // the bottle stays inside its cell (top ≤ 0.4 cell above the centre)
@@ -375,12 +383,12 @@ namespace WaterFlow.EditorTools
             d["tank_mid"] = mid.G("").Build();
             d["valve_lock"] = Valved(new LB().States("locked", "open")
                 .Part("CornerTankBody_gas", 0, -CornerBodyHeight / 2).Scaled(BodyScale("gas", CornerBodyHeight)).Named("body")
-                .Rel("body", "rigidPipe").Arm(0, 0, 90, 0.62f).Part("PipeFlange", 0, 0.62f, 90),
-                0, 0.3f, 0.7f, 0.5f, "locked", "open").Build();
+                .Rel("body", "rigidPipe").Arm(0, 0, 90, CornerArm).Part("PipeFlange", 0, CornerArm, 90),
+                0, 0.53f, 0.7f, 0.73f, "locked", "open").Build();
             d["valve_open_decoy"] = Valved(new LB().States("open_leaking", "locked")
                 .Part("CornerTankBody_soap", 0, -CornerBodyHeight / 2).Scaled(BodyScale("soap", CornerBodyHeight)).Named("body")
-                .Rel("body", "rigidPipe").Arm(0, 0, 90, 0.62f).Part("PipeFlange", 0, 0.62f, 90),
-                0, 0.3f, 0.7f, 0.5f, "locked", "open_leaking").Build();   // spray = leak VFX at the flange (view)
+                .Rel("body", "rigidPipe").Arm(0, 0, 90, CornerArm).Part("PipeFlange", 0, CornerArm, 90),
+                0, 0.53f, 0.7f, 0.73f, "locked", "open_leaking").Build();   // spray = leak VFX at the flange (view)
             // Bồn nước: thân bồn nước_1 + nắp bồn nước_2 (anchor "lid"), vòi ra ở anchor "outlet" bên phải.
             // Ref layout (2026-12): the tap is a rigid pipe going RIGHT along the floor (behind the plumber) then UP, mouth
             // facing North. Mouth offsets from the body centre match BoardGeometry tub ports × UnitsPerBoard:
@@ -456,7 +464,8 @@ namespace WaterFlow.EditorTools
 
         private static ElementLayout JointI(bool rot)
         {
-            var b = new LB().States("empty", "filled").Arm(-ArmLen, 0, 0, 2 * ArmLen, "filled").Mouth(-ArmLen, 0, 180).Mouth(ArmLen, 0, 0);
+            float arm = rot ? TurnArmLen : ArmLen;
+            var b = new LB().States("empty", "filled").Arm(-arm, 0, 0, 2 * arm, "filled").Mouth(-arm, 0, 180).Mouth(arm, 0, 0);
             if (rot) b.Part("RotKnob", 0, 0);
             return b.Build();
         }
@@ -475,24 +484,28 @@ namespace WaterFlow.EditorTools
         }
 
         /// <summary>Compact L (level joints): the designer elbow (pipe_elbow.png) with both legs cut to ArmLen
-        /// (PipeElbowShort, cut in ArtRefresh), centre lines crossing at the joint centre, knob over the bend.</summary>
+        /// (PipeElbowShort, cut in ArtRefresh; to turn: PipeElbowLong, TurnArmLen), centre lines crossing at the joint centre, knob over the bend.</summary>
         private static ElementLayout JointLCompact(bool rot)
         {
+            string body = rot ? "PipeElbowLong" : "PipeElbowShort";
+            float arm = rot ? TurnArmLen : ArmLen;
             var b = new LB().States("empty", "filled")
-                .Part("PipeElbowShort", 0, 0, ElbowSpriteRot)
-                .G("filled").Part("PipeElbowShortFill", 0, 0, ElbowSpriteRot).Liquid().G("")
-                .Mouth(ArmLen, 0, 0).Mouth(0, ArmLen, 90);
+                .Part(body, 0, 0, ElbowSpriteRot)
+                .G("filled").Part(body + "Fill", 0, 0, ElbowSpriteRot).Liquid().G("")
+                .Mouth(arm, 0, 0).Mouth(0, arm, 90);
             if (rot) b.Part("RotKnob", 0, 0);
             return b.Build();
         }
 
         /// <summary>Compact T (level joints): the designer T body (joint_tee.png) with its legs cut to ArmLen (JointTShort, cut in
-        /// ArtRefresh), knob over the junction.</summary>
+        /// ArtRefresh; to turn: JointTLong, TurnArmLen), knob over the junction.</summary>
         private static ElementLayout JointTCompact(bool rot)
         {
+            string body = rot ? "JointTLong" : "JointTShort";
+            float arm = rot ? TurnArmLen : ArmLen;
             var b = new LB().States("empty", "filled")
-                .Part("JointTShort", 0, 0).G("filled").Part("JointTShortFill", 0, 0).Liquid().G("")
-                .Mouth(-ArmLen, 0, 180).Mouth(ArmLen, 0, 0).Mouth(0, -ArmLen, -90);
+                .Part(body, 0, 0).G("filled").Part(body + "Fill", 0, 0).Liquid().G("")
+                .Mouth(-arm, 0, 180).Mouth(arm, 0, 0).Mouth(0, -arm, -90);
             if (rot) b.Part("RotKnob", 0, 0);
             return b.Build();
         }

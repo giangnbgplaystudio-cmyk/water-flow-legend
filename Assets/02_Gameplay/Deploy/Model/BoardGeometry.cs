@@ -96,7 +96,7 @@ namespace WaterFlow
     /// - Dải đáy dưới lưới (y &lt; 0): bồn bác thợ ở góc dưới trái (tâm TubX, BottomY), bình góc ở góc dưới phải
     ///   (tâm N - CornerInsetX, BottomY), ống cứng đi lên, miệng ở y = CornerPortY. Vòi bồn: ống cứng sang phải rồi đi lên
     ///   (miệng hướng Bắc ở TubOutDx/TubOutDy); bồn 2 vòi thêm vòi thẳng lên từ nắp (TubTopDy).
-    /// - Cổng của khớp: tâm ô + hướng × ArmLen (rot 0: I = Tây/Đông, L = Đông/Bắc, T = Tây/Đông/Nam, như prefab).
+    /// - Cổng của khớp: tâm ô + hướng × ArmLen, ống xoay được: TurnArmLen (rot 0: I = Tây/Đông, L = Đông/Bắc, T = Tây/Đông/Nam, như prefab).
     ///   Đầu bịt: 1 cổng hướng Tây ở rot 0, cách tâm CapPortLen. Bình giữa tầng: 1 cổng hướng Nam; khách giữa tầng: 1 cổng hướng Bắc (ống vào ở trên khung); cách tâm ArmLen.
     /// - rot = số nấc 90° theo chiều kim đồng hồ: offset (dx, dy) → (dy, -dx) mỗi nấc; view đặt RotationRoot z = -90 × rot.
     /// </summary>
@@ -105,7 +105,11 @@ namespace WaterFlow
         /// <summary>Joint arm (centre → port). 0.29 cell: with the art drawn at pipe = 0.2 cell, two facing arms of
         /// neighbouring cells (port + mouth cap 0.154 cell each) keep ≥ half a pipe of clearance (layout pass, 2026-12).</summary>
         public const float ArmLen = 0.29f;
-        public const float CapPortLen = 0.21f;
+        /// <summary>The same for a joint the player turns: longer, so the pipe shows between the knob and the collar.</summary>
+        public const float TurnArmLen = 0.5f;
+        public const float CapPortLen = 0.38f;
+        /// <summary>Leg of the T with a valve: long enough for pipe to show on both sides of the wheel.</summary>
+        public const float ValveLegLen = 0.75f;
         public const float RoomGap = 0.35f;
         public const float RoomHeight = 2.2f;
         public const float CustomerInletY = 0.3f;
@@ -120,8 +124,8 @@ namespace WaterFlow
         public const float TubTopDy = 0.8f;
         /// <summary>tub_side: the pipe runs out to the right only, mouth facing East.</summary>
         public const float TubSideDx = 1.25f, TubSideDy = 0.25f;
-        public const float CornerPortY = -0.2f;
-        public const float ValveY = -0.5f;
+        public const float CornerPortY = 0.05f;
+        public const float ValveY = -0.35f;
         /// <summary>Vị trí nghỉ của đầu mắt khi chưa cắm: cổng neo + hướng cổng × EyeRestLen.</summary>
         public const float EyeRestLen = 0.5f;
         /// <summary>Sai số khi so khoảng cách với reach.</summary>
@@ -146,13 +150,13 @@ namespace WaterFlow
         }
 
         /// <summary>Cổng ở rot 0 cho từng loại phần tử (tub: 1 hoặc 2 vòi, 0 = vòi ngang). shape: loại ống trong PipeShapes, loại bình trong TankShapes.</summary>
-        public static List<PortData> DefaultPorts(string kind, string shape, int taps = 1)
+        public static List<PortData> DefaultPorts(string kind, string shape, int taps = 1, bool rotatable = false)
         {
             var l = new List<PortData>();
             switch (kind)
             {
                 case ElementKinds.Joint:
-                    Copy(PipeShapes.Get(shape).ports, l);
+                    Copy(PipeShapes.Get(shape).PortsOf(rotatable), l);
                     break;
                 case ElementKinds.Cap:
                     l.Add(Port(Dir.W, CapPortLen));

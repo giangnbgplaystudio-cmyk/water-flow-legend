@@ -148,7 +148,7 @@ namespace WaterFlow.EditorTools
             if (!Untouched(o)) return d;
             if (o.oldCount > 0 && System.Array.FindAll(all, x => x.oldCount > 0 && Untouched(x)).Length != o.oldCount) return d;
             var was = Clone(o.old);
-            was.customerId = d.customerId; was.recipe = d.recipe; was.frame = d.frame;
+            was.customerId = d.customerId; was.recipe = d.recipe; was.frame = d.frame; was.spout = d.spout;
             was.prefabId = was.kind == ElementKinds.CustomerMid ? ElementIds.CustomerMid : d.prefabId;
             was.badgePrefabId = was.kind == ElementKinds.CustomerMid ? "" : d.badgePrefabId;
             return was;
@@ -322,7 +322,7 @@ namespace WaterFlow.EditorTools
         {
             var d = o.data;
             string id = BoardView.PrefabIdOf(d, Elements);
-            string key = id + (string.IsNullOrEmpty(d.liquid) ? "" : " " + d.liquid) + (d.kind == ElementKinds.Joint && d.valveOpen ? " open" : "") + (ElementKinds.IsCustomer(d.kind) ? d.inlet + " " + d.width + " mouth " + d.ports[0].dir + " " + d.ports[0].dx + " " + d.ports[0].dy + " " + string.Join("+", d.recipe) + " " + d.frame : "");
+            string key = id + (string.IsNullOrEmpty(d.liquid) ? "" : " " + d.liquid) + (d.kind == ElementKinds.Joint && d.valveOpen ? " open" : "") + (ElementKinds.IsCustomer(d.kind) ? d.inlet + " " + d.spout + " " + d.width + " mouth " + d.ports[0].dir + " " + d.ports[0].dx + " " + d.ports[0].dy + " " + string.Join("+", d.recipe) + " " + d.frame : "");
             var def = Elements ? Elements.Find(id) : null;
             bool art = def != null && def.prefab2D;
             float size = art ? BoardView.SizeOf(def.prefab2D) : 1f;
@@ -373,8 +373,8 @@ namespace WaterFlow.EditorTools
             var dir = new Vector2(Dir.Dx(d.ports[0].dir), Dir.Dy(d.ports[0].dir));
             float w = d.width, h = w * CustomerTable.AspectOf(d.customerId);
             if (!BoardView.FitPicture(go, new Rect(-w * 0.5f, -h * 0.5f, w, h), size, false, out var b)) return;
-            BoardView.LayPipe(go, mouth, port, dir, BoardView.PipeStart(b, port, dir, 1f));
-            if (d.HasShower) BoardView.LayShower(go, mouth, port, b, Elements);
+            BoardView.LayMouth(mouth, port, dir);
+            BoardView.LaySpout(go, mouth, d, b, Elements);
         }
 
         // ------------------------------------------------------------------ vòi: hình

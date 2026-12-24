@@ -14,7 +14,7 @@ namespace WaterFlow
         /// <summary>Cao / ngang của tranh khách.</summary>
         public static float AspectOf(string id) => Array.Find(All, x => x.id == id)?.aspect ?? BoardGeometry.CustomerAspect;
 
-        /// <summary>Khung gốc theo ảnh bên art đưa, rỗng = khách chưa có tranh thật.</summary>
+        /// <summary>Khung gốc theo ảnh bên art đưa, rỗng = khách không có khung.</summary>
         public static string ArtFrameOf(string id) => Array.Find(All, x => x.id == id)?.artFrame ?? "";
 
         public static CustomerEntry Find(string name)

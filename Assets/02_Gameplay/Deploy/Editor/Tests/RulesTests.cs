@@ -21,7 +21,7 @@ namespace WaterFlow.EditorTools.Tests
                 var e = new ElementData
                 {
                     id = p.elements.Count, kind = kind, shape = shape, x = x, y = y, liquid = liquid, valve = valve, rotatable = rotatable,
-                    ports = BoardGeometry.DefaultPorts(kind, shape, taps),
+                    ports = BoardGeometry.DefaultPorts(kind, shape, taps, rotatable),
                 };
                 if (recipe != null) e.recipe.AddRange(recipe);
                 if (valve == ElementIds.ValveDecoy) e.valveOpen = true;
@@ -256,8 +256,8 @@ namespace WaterFlow.EditorTools.Tests
             {
                 var b = new B();
                 b.Tub();
-                int j = b.Joint("I", 1.5f, 0.5f);
-                int c = b.Joint("I", 1.5f, 1.2f);
+                int j = b.Joint("I", 1.5f, 0.5f, false);
+                int c = b.Joint("I", 1.5f, 1.2f, false);
                 int h = b.Hose(j, port, -1, -1, 0.3f);
                 Assert.IsTrue(b.Engine().CanPlug(h, c, 0));
                 Assert.IsTrue(b.Engine().CanPlug(h, c, 1));

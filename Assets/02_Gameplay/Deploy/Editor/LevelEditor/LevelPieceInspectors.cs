@@ -67,13 +67,43 @@ namespace WaterFlow.EditorTools
             using (new EditorGUI.DisabledScope(o.data.ports[0].dir != Dir.N))
             {
                 EditorGUI.BeginChangeCheck();
-                bool shower = EditorGUILayout.Toggle(new GUIContent("Vòi sen", "Ống đi xuống qua mép trên tranh, cuối ống là vòi sen. Cần miệng ống ở phía Trên."), o.data.HasShower);
-                if (EditorGUI.EndChangeCheck()) Set("Vòi sen", x => x.inlet = shower ? ElementData.Shower : "");
+                bool shower = EditorGUILayout.Toggle(new GUIContent("Vòi thò vào tranh", "Ống đi xuống qua mép trên, đầu vòi nằm trong tranh. Cần miệng ống ở phía Trên."), o.data.HasShower);
+                if (EditorGUI.EndChangeCheck()) Set("Vòi thò vào tranh", x => x.inlet = shower ? ElementData.Shower : "");
             }
+
+            string spout = DrawSpouts(o.data, width);
+            if (spout != null) Set("Đổi đầu vòi", x => x.spout = spout);
 
             string frame = FramePicker.Draw(o.data, width);
             if (frame != null) Set("Đổi khung tranh", x => { if (FramePicker.Fits(x, frame)) LevelEdit.SetFrame(x, frame); });
             CustomerFolders.DrawEntry(o.data);
+        }
+
+        /// <summary>Đầu vòi phun chỗ khách nhận nước. Trả về tên vừa bấm ("" = tự động), null = không bấm.</summary>
+        static string DrawSpouts(ElementData d, float width)
+        {
+            var lib = SceneBoard.Elements;
+            var now = lib.SpoutOf(d);
+            string hit = null;
+            using (new GUILayout.HorizontalScope())
+            {
+                GUILayout.Label("Đầu vòi: " + (d.spout.Length > 0 ? d.spout : "tự động theo chất"), EditorStyles.miniBoldLabel);
+                using (new EditorGUI.DisabledScope(d.spout.Length == 0))
+                    if (GUILayout.Button("Tự động", EditorStyles.miniButton, GUILayout.Width(70f))) hit = "";
+            }
+            const float W = 50f;
+            int cols = Mathf.Max(1, (int)(width / W));
+            var area = GUILayoutUtility.GetRect(cols * W, (lib.spouts.Count + cols - 1) / cols * W, GUILayout.ExpandWidth(false));
+            for (int i = 0; i < lib.spouts.Count; i++)
+            {
+                var s = lib.spouts[i];
+                if (!s) continue;
+                var r = new Rect(area.x + i % cols * W, area.y + i / cols * W, W - 4f, W - 4f);
+                if (GUI.Button(r, new GUIContent("", s.name))) hit = s.name;
+                if (s == now) { EditorGUI.DrawRect(r, new Color(1f, 0.8f, 0.1f)); EditorGUI.DrawRect(new Rect(r.x + 2f, r.y + 2f, r.width - 4f, r.height - 4f), new Color(0.3f, 0.3f, 0.3f)); }
+                GUI.DrawTexture(new Rect(r.x + 5f, r.y + 5f, r.width - 10f, r.height - 10f), s.texture, ScaleMode.ScaleToFit, true);
+            }
+            return hit;
         }
     }
 

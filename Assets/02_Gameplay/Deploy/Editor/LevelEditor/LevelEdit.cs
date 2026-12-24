@@ -74,7 +74,7 @@ namespace WaterFlow.EditorTools
         public static void SetJoint(ElementData e, string shape, bool rotatable, bool open = false)
         {
             e.kind = ElementKinds.Joint;
-            if (e.shape != shape) e.ports = BoardGeometry.DefaultPorts(ElementKinds.Joint, shape);
+            if (e.shape != shape || e.rotatable != rotatable) e.ports = BoardGeometry.DefaultPorts(ElementKinds.Joint, shape, rotatable: rotatable);
             e.shape = shape;
             e.rotatable = rotatable;
             e.prefabId = ElementIds.JointPrefab(shape, rotatable);

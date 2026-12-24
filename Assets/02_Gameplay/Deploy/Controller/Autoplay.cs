@@ -63,9 +63,13 @@ namespace WaterFlow
 
         // ------------------------------------------------------------------ all levels
 
+        /// <summary>Level files with a solution for every puzzle; the others are still being laid out in the Level Editor.</summary>
+        static List<int> Finished() => LevelController.LevelFiles().FindAll(n =>
+            LevelController.LoadLevelData(n).buildings.TrueForAll(b => b.floors.TrueForAll(f => f.puzzles.TrueForAll(p => p.solution.Count > 0))));
+
         public IEnumerator RunAll(bool stopPlayWhenDone, int from = 1, int to = 0)
         {
-            if (to <= 0) to = LevelController.LevelCount;
+            var levels = Finished().FindAll(n => n >= from && (to <= 0 || n <= to));
             Running = true;
             _errors = 0; _errorLines.Clear();
             Application.logMessageReceived += OnLog;
@@ -75,7 +79,7 @@ namespace WaterFlow
             int puzzles = 0, solved = 0, levelsWon = 0, oops = 0, rejected = 0;
             var sb = new StringBuilder();
             var fails = new List<string>();
-            for (int n = from; n <= to; n++)
+            foreach (int n in levels)
             {
                 bool ended = false, won = false;
                 System.Action<bool> onEnd = w => { ended = true; won = w; };
@@ -109,7 +113,7 @@ namespace WaterFlow
             Time.timeScale = oldScale;
             Application.logMessageReceived -= OnLog;
             controller.autoMode = false;
-            var head = "AUTOPLAY: puzzles " + solved + "/" + puzzles + ", levels " + levelsWon + "/" + (to - from + 1) +
+            var head = "AUTOPLAY: puzzles " + solved + "/" + puzzles + ", levels " + levelsWon + "/" + levels.Count +
                        ", oops " + oops + ", rejected actions " + rejected + ", console errors " + _errors;
             var report = head + "\n" + sb + (fails.Count > 0 ? "FAILS:\n" + string.Join("\n", fails) + "\n" : "") +
                          (_errorLines.Count > 0 ? "ERRORS:\n" + string.Join("\n", _errorLines) + "\n" : "");
@@ -140,7 +144,7 @@ namespace WaterFlow
             var log = new StringBuilder();
             BoardView.OverlapStats start = default, steps = default, solved = default;
             int puzzles = 0, cleanStart = 0, cleanAll = 0, stateCount = 0;
-            for (int n = 1; n <= LevelController.LevelCount; n++)
+            foreach (int n in Finished())
             {
                 controller.StartLevel(n);
                 var list = new List<PuzzleData>(controller.Puzzles);
@@ -199,7 +203,7 @@ namespace WaterFlow
             float eMin = float.MaxValue, hMin = float.MaxValue; int eBad = 0, hBad = 0, puzzles = 0, pOk = 0, fallbacks = 0, hoseCount = 0;
             string eWorst = "", hWorst = "";
             var lows = new List<KeyValuePair<float, string>>();
-            for (int n = 1; n <= LevelController.LevelCount; n++)
+            foreach (int n in Finished())
             {
                 controller.StartLevel(n);
                 int count = controller.Puzzles.Count;

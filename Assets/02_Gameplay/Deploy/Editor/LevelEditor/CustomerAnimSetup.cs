@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace WaterFlow.EditorTools
 {
-    /// <summary>Gắn file Spine trong folder ảnh của khách vào prefab, và ô chọn anim idle / win / lose trong Level Editor.</summary>
+    /// <summary>Gắn file Spine trong folder ảnh của khách vào prefab, và ô chọn anim idle / pre-win / win / lose trong Level Editor.</summary>
     public static class CustomerAnimSetup
     {
         /// <summary>File Spine trong folder ảnh của khách (kể cả folder con). null = không có.</summary>
@@ -19,7 +19,7 @@ namespace WaterFlow.EditorTools
             return found.Length > 0 ? AssetDatabase.LoadAssetAtPath<SkeletonDataAsset>(AssetDatabase.GUIDToAssetPath(found[0])) : null;
         }
 
-        /// <summary>Thêm object Picture/anim vào prefab, vừa đúng chỗ của tranh chờ, ẩn hai tranh tĩnh, đoán tên anim. null = xong, khác null = lý do không được.</summary>
+        /// <summary>Thêm object Picture/anim vào prefab, vừa đúng chỗ của tranh chờ (phần vẽ lố ra ngoài bị che), ẩn hai tranh tĩnh, đoán tên anim. null = xong, khác null = lý do không được.</summary>
         public static string Attach(CustomerEntry e)
         {
             var asset = Find(e);
@@ -48,11 +48,23 @@ namespace WaterFlow.EditorTools
                 float[] buffer = null;
                 sk.Skeleton.GetBounds(out float x, out float y, out float w, out float h, ref buffer);
                 if (w < 1e-3f || h < 1e-3f) return "file Spine rỗng";
+                Backdrop(sk.Skeleton, ref x, ref y, ref w, ref h);
                 var at = pic.worldToLocalMatrix * wait.transform.localToWorldMatrix;
                 Vector3 centre = at.MultiplyPoint3x4(wait.sprite.bounds.center), size = at.MultiplyVector(wait.sprite.bounds.size);
                 float s = Mathf.Max(Mathf.Abs(size.x) / w, Mathf.Abs(size.y) / h);
                 go.transform.localScale = new Vector3(s, s, 1f);
                 go.transform.localPosition = new Vector3(centre.x - (x + w * 0.5f) * s, centre.y - (y + h * 0.5f) * s, 0f);
+
+                // khói, thớt... vẽ lố khỏi nền: chỉ thấy phần trong tranh
+                var hole = pic.Find("anim_mask");
+                if (hole) UnityEngine.Object.DestroyImmediate(hole.gameObject);
+                var mask = new GameObject("anim_mask") { layer = go.layer }.AddComponent<SpriteMask>();
+                mask.transform.SetParent(wait.transform.parent, false);
+                mask.transform.SetLocalPositionAndRotation(wait.transform.localPosition, wait.transform.localRotation);
+                mask.transform.localScale = wait.transform.localScale;
+                mask.transform.SetParent(pic, true);
+                mask.sprite = wait.sprite;
+                sk.maskInteraction = SpriteMaskInteraction.VisibleInsideMask;
 
                 // tranh tĩnh vẫn nằm trong prefab, chỉ tắt hình
                 foreach (var st in view.states) foreach (var r in st.root.GetComponentsInChildren<SpriteRenderer>(true)) r.enabled = false;
@@ -62,7 +74,7 @@ namespace WaterFlow.EditorTools
                 {
                     anim = root.AddComponent<CustomerAnim>();
                     var names = Names(data);
-                    anim.idle = Guess(names, "idle", "wait"); anim.win = Guess(names, "win", "happy"); anim.lose = Guess(names, "lose", "fail");
+                    anim.idle = Guess(names, "idle", "wait"); anim.preWin = Guess(names, "pre-win", "prewin", "pre_win"); anim.win = Guess(names, "win", "happy"); anim.lose = Guess(names, "lose", "fail");
                     if (anim.idle.Length == 0) anim.idle = names[0];
                 }
                 anim.skeleton = sk;
@@ -71,6 +83,24 @@ namespace WaterFlow.EditorTools
             }
             finally { PrefabUtility.UnloadPrefabContents(root); }
             return null;
+        }
+
+        /// <summary>Nền của tranh = mảnh hình lớn nhất. Nó phủ từ nửa hình trở lên thì khung bám theo nó, không theo khói, thớt vẽ lố ra ngoài.</summary>
+        static void Backdrop(Spine.Skeleton sk, ref float x, ref float y, ref float w, ref float h)
+        {
+            var v = new float[8];
+            float best = 0.5f * w * h;
+            float bx = x, by = y, bw = w, bh = h;
+            foreach (var slot in sk.Slots)
+            {
+                if (!(slot.Attachment is Spine.RegionAttachment r) || !slot.Bone.Active) continue;
+                r.ComputeWorldVertices(slot.Bone, v, 0);
+                float x0 = Mathf.Min(v[0], v[2], v[4], v[6]), x1 = Mathf.Max(v[0], v[2], v[4], v[6]), y0 = Mathf.Min(v[1], v[3], v[5], v[7]), y1 = Mathf.Max(v[1], v[3], v[5], v[7]);
+                if ((x1 - x0) * (y1 - y0) <= best) continue;
+                best = (x1 - x0) * (y1 - y0);
+                bx = x0; by = y0; bw = x1 - x0; bh = y1 - y0;
+            }
+            x = bx; y = by; w = bw; h = bh;
         }
 
         /// <summary>Prefab mở ra thấy ngay anim idle.</summary>
@@ -152,6 +182,7 @@ namespace WaterFlow.EditorTools
             var names = Names(data);
             EditorGUI.BeginChangeCheck();
             var (idle, idleLoop) = Pick("Anim idle", names, anim.idle, anim.idleLoop);
+            var (pre, _) = Pick("Anim pre-win", names, anim.preWin, false);
             var (win, winLoop) = Pick("Anim win", names, anim.win, anim.winLoop);
             var (lose, loseLoop) = Pick("Anim lose", names, anim.lose, anim.loseLoop);
             if (!EditorGUI.EndChangeCheck()) return false;
@@ -160,7 +191,7 @@ namespace WaterFlow.EditorTools
             try
             {
                 var a = root.GetComponent<CustomerAnim>();
-                a.idle = idle; a.idleLoop = idleLoop; a.win = win; a.winLoop = winLoop; a.lose = lose; a.loseLoop = loseLoop;
+                a.idle = idle; a.idleLoop = idleLoop; a.preWin = pre; a.win = win; a.winLoop = winLoop; a.lose = lose; a.loseLoop = loseLoop;
                 Preview(a);
                 PrefabUtility.SaveAsPrefabAsset(root, path);
             }

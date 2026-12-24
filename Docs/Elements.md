@@ -200,9 +200,11 @@ PNG tính từ `Assets/02_Gameplay/Res/Sprites/`. Kích thước canvas, PPU và
 |---|---|---|---|
 | Pipes/Basic/PipeStraight | Pipe/Basic/pipe_straight.png | d_1 | Lát theo trục X, viền 9-slice 7/9 px |
 | Pipes/Basic/PipeElbow | Pipe/Basic/pipe_elbow.png | d_2 | Cút bán kính lớn, vẽ nối -X/-Y; bố cục xoay thêm 180° (`ElbowSpriteRot`). Nhánh 0.875 / 0.968 unit |
-| Pipes/Basic/PipeElbowShort | Pipe/Basic/pipe_elbow_short.png | (tự cắt từ pipe_elbow) | 2 nhánh dài `ArmLen`; `joint_l_rot`, `joint_l_fixed`, vòi bồn nước |
+| Pipes/Basic/PipeElbowShort | Pipe/Basic/pipe_elbow_short.png | (tự cắt từ pipe_elbow) | 2 nhánh dài `ArmLen`; `joint_l_fixed`, vòi bồn nước |
+| Pipes/Basic/PipeElbowLong | Pipe/Basic/pipe_elbow_long.png | (tự cắt từ pipe_elbow) | 2 nhánh dài `TurnArmLen`; `joint_l_rot` |
 | Pipes/JointT/JointTBody | Pipe/Basic/joint_tee.png | d_4 | Thanh trên, chân xuống |
-| Pipes/JointT/JointTShort | Pipe/Basic/joint_tee_short.png | (tự cắt từ joint_tee) | 3 nhánh dài `ArmLen`; `joint_t_rot`, `joint_t_fixed` |
+| Pipes/JointT/JointTShort | Pipe/Basic/joint_tee_short.png | (tự cắt từ joint_tee) | 3 nhánh dài `ArmLen`; `joint_t_fixed` |
+| Pipes/JointT/JointTLong | Pipe/Basic/joint_tee_long.png | (tự cắt từ joint_tee) | 3 nhánh dài `TurnArmLen`; `joint_t_rot` |
 | Pipes/JointCross/JointCrossBody | Pipe/Basic/joint_cross.png | d_3 | |
 | Pipes/Fill/PipeStraightFill | Pipe/Basic/pipe_straight_fill.png | (tự sinh) | Dải nước |
 | Pipes/Fill/PipeElbowFill, PipeElbowShortFill | Pipe/Basic/pipe_elbow_fill.png, pipe_elbow_short_fill.png | (tự sinh) | Dải nước |
@@ -332,5 +334,5 @@ Bảng đầy đủ in ra bằng menu `Water Flow/Log Part Usage`. Tóm tắt:
 8. **Bố cục là gần đúng:**
    - Vị trí trong `ElementCatalog.BuildLayouts()` ước lượng theo ảnh ref 6–9.png.
    - Còn lệch nhỏ so với ref: `joint_i_fixed` nằm ngang (ref đứng), chân bình 2/3 cửa ra là cút cong (ref là thanh ngang + ống thẳng).
-   - Miệng ống cách tâm khớp I, L, T 0.58 unit prefab (0.29 ô, `BoardGeometry.ArmLen`); miệng nhô thêm khoảng 0.3 unit.
+   - Miệng ống cách tâm khớp I, L, T 0.58 unit prefab (0.29 ô, `BoardGeometry.ArmLen`), khớp xoay được 1.0 unit (0.5 ô, `TurnArmLen`); miệng nhô thêm khoảng 0.3 unit.
 9. **Đồng hồ của van hẹn giờ:** `TimerRing` hiện là sprite tĩnh. Cần quyết định thời gian được thể hiện bằng fill amount hay bằng góc xoay.

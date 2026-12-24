@@ -62,7 +62,7 @@ namespace WaterFlow.EditorTools.Tests
         [Test]
         public void Load_Renumber_Write_KeepsAllLevelFiles()
         {
-            for (int n = 1; n <= LevelController.LevelCount; n++)
+            foreach (int n in LevelController.LevelFiles())
             {
                 var l = Load(n);
                 string before = LevelJsonWriter.Write(l);
@@ -74,7 +74,7 @@ namespace WaterFlow.EditorTools.Tests
         [Test]
         public void ShippedLevels_PlayerTextIsEnglish()
         {
-            for (int n = 1; n <= LevelController.LevelCount; n++)
+            foreach (int n in LevelController.LevelFiles())
                 foreach (var b in Load(n).buildings) foreach (var f in b.floors) foreach (var p in f.puzzles)
                     foreach (char c in p.situation + p.ftueText)
                         Assert.Less(c, 128, "màn " + n + ": chữ hiện trong game phải là tiếng Anh: " + p.situation + " " + p.ftueText);
@@ -83,7 +83,7 @@ namespace WaterFlow.EditorTools.Tests
         [Test]
         public void Scene_BuildThenCollect_KeepsEveryPuzzle()
         {
-            for (int n = 1; n <= LevelController.LevelCount; n++)
+            foreach (int n in LevelController.LevelFiles())
                 foreach (var p in Puzzles(Load(n)))
                 {
                     var problems = new List<string>();
@@ -118,9 +118,10 @@ namespace WaterFlow.EditorTools.Tests
         [Test]
         public void Check_AcceptsAllShippedPuzzles()
         {
-            for (int n = 1; n <= LevelController.LevelCount; n++)
+            foreach (int n in LevelController.LevelFiles())
                 foreach (var p in Puzzles(Load(n)))
                 {
+                    if (p.hoses.Count == 0) { Assert.IsEmpty(LevelEdit.Structure(p), p.id); continue; }   // mới xếp khách, chưa có ống và vòi
                     var c = LevelEdit.Check(p, Budget);
                     Assert.IsTrue(c.Ok, p.id + ": " + string.Join("; ", c.errors));
                 }

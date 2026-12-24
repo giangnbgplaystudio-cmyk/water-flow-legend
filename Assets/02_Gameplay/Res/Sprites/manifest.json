@@ -1544,6 +1544,62 @@
       "deriveErode": 11
     },
     {
+      "id": "PipeElbowLong",
+      "group": "Pipes/Basic",
+      "sprite": "Pipe/Basic/pipe_elbow_long.png",
+      "drawMode": "simple",
+      "pivot": [
+        0.8314,
+        0.8413
+      ],
+      "tint": "none",
+      "sizePx": [
+        169,
+        167
+      ],
+      "anchors": {
+        "west": [
+          -1.0036,
+          0.0
+        ],
+        "south": [
+          0.0,
+          -1.0036
+        ]
+      },
+      "note": "GENERATED (ArtRefresh.Cuts): Pipe/Basic/pipe_elbow.png with both legs cut to the arm of a joint to turn (1 u). Level joint joint_l_rot.",
+      "ppu": 140.0
+    },
+    {
+      "id": "PipeElbowLongFill",
+      "group": "Pipes/Fill",
+      "sprite": "Pipe/Basic/pipe_elbow_long_fill.png",
+      "drawMode": "simple",
+      "pivot": [
+        0.8314,
+        0.8413
+      ],
+      "tint": "liquid",
+      "sizePx": [
+        169,
+        167
+      ],
+      "anchors": {
+        "west": [
+          -1.0036,
+          0.0
+        ],
+        "south": [
+          0.0,
+          -1.0036
+        ]
+      },
+      "note": "GENERATED from Pipe/Basic/pipe_elbow_long.png.",
+      "ppu": 140.0,
+      "deriveFrom": "Pipe/Basic/pipe_elbow_long.png",
+      "deriveErode": 11
+    },
+    {
       "id": "PipeStraightFill",
       "group": "Pipes/Fill",
       "sprite": "Pipe/Basic/pipe_straight_fill.png",
@@ -2976,6 +3032,70 @@
       "note": "GENERATED from Pipe/Basic/joint_tee_short.png.",
       "ppu": 140.0,
       "deriveFrom": "Pipe/Basic/joint_tee_short.png",
+      "deriveErode": 11
+    },
+    {
+      "id": "JointTLong",
+      "group": "Pipes/JointT",
+      "sprite": "Pipe/Basic/joint_tee_long.png",
+      "drawMode": "simple",
+      "pivot": [
+        0.5,
+        0.8383
+      ],
+      "tint": "none",
+      "sizePx": [
+        280,
+        167
+      ],
+      "anchors": {
+        "west": [
+          -1.0,
+          0.0
+        ],
+        "east": [
+          1.0,
+          0.0
+        ],
+        "south": [
+          0.0,
+          -1.0
+        ]
+      },
+      "note": "GENERATED (ArtRefresh.Cuts): Pipe/Basic/joint_tee.png with all legs cut to the arm of a joint to turn (1 u). Level joint joint_t_rot.",
+      "ppu": 140.0
+    },
+    {
+      "id": "JointTLongFill",
+      "group": "Pipes/Fill",
+      "sprite": "Pipe/Basic/joint_tee_long_fill.png",
+      "drawMode": "simple",
+      "pivot": [
+        0.5,
+        0.8383
+      ],
+      "tint": "liquid",
+      "sizePx": [
+        280,
+        167
+      ],
+      "anchors": {
+        "west": [
+          -1.0,
+          0.0
+        ],
+        "east": [
+          1.0,
+          0.0
+        ],
+        "south": [
+          0.0,
+          -1.0
+        ]
+      },
+      "note": "GENERATED from Pipe/Basic/joint_tee_long.png.",
+      "ppu": 140.0,
+      "deriveFrom": "Pipe/Basic/joint_tee_long.png",
       "deriveErode": 11
     },
     {

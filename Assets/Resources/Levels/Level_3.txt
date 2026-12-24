@@ -13,7 +13,7 @@
   "buildingCount": 1,
   "floorCount": 3,
   "gddTotalSteps": 0,
-  "solverTotalSteps": 3,
+  "solverTotalSteps": 21,
   "buildings": [
     {
       "index": 1,
@@ -39,33 +39,145 @@
               "elements": [
                 {
                   "id": 0,
-                  "kind": "tank_corner",
-                  "prefabId": "tank_corner",
+                  "kind": "tank",
+                  "prefabId": "tank_liquid_soap_1out",
                   "customerId": "",
                   "badgePrefabId": "",
-                  "shape": "",
+                  "shape": "out1",
                   "rotatable": false,
                   "liquid": "soap",
                   "recipe": [],
                   "valve": "",
                   "valvePrefabId": "",
                   "valveOpen": false,
-                  "valveX": 2.7,
-                  "valveY": -0.5,
-                  "col": -1,
-                  "row": -1,
+                  "valveX": 0,
+                  "valveY": 0,
+                  "col": 0,
+                  "row": 2,
                   "slot": -1,
-                  "x": 2.7,
-                  "y": -1,
+                  "x": 0.3,
+                  "y": 2.88,
                   "rot": 0,
                   "solvedRot": 0,
                   "decoy": false,
                   "ports": [
-                    {"dir": 1, "dx": 0, "dy": 0.8}
+                    {"dir": 3, "dx": 0, "dy": -0.565}
                   ]
                 },
                 {
                   "id": 1,
+                  "kind": "joint",
+                  "prefabId": "joint_i_rot",
+                  "customerId": "",
+                  "badgePrefabId": "",
+                  "shape": "I",
+                  "rotatable": true,
+                  "liquid": "",
+                  "recipe": [],
+                  "valve": "",
+                  "valvePrefabId": "",
+                  "valveOpen": false,
+                  "valveX": 0,
+                  "valveY": 0,
+                  "col": 0,
+                  "row": 1,
+                  "slot": -1,
+                  "x": 0.3,
+                  "y": 1.05,
+                  "rot": 0,
+                  "solvedRot": 1,
+                  "decoy": false,
+                  "ports": [
+                    {"dir": 2, "dx": -0.5, "dy": 0},
+                    {"dir": 0, "dx": 0.5, "dy": 0}
+                  ]
+                },
+                {
+                  "id": 2,
+                  "kind": "joint",
+                  "prefabId": "joint_l_fixed",
+                  "customerId": "",
+                  "badgePrefabId": "",
+                  "shape": "L",
+                  "rotatable": false,
+                  "liquid": "",
+                  "recipe": [],
+                  "valve": "",
+                  "valvePrefabId": "",
+                  "valveOpen": false,
+                  "valveX": 0,
+                  "valveY": 0,
+                  "col": 0,
+                  "row": 0,
+                  "slot": -1,
+                  "x": 0.3,
+                  "y": -0.5,
+                  "rot": 0,
+                  "solvedRot": 0,
+                  "decoy": false,
+                  "ports": [
+                    {"dir": 0, "dx": 0.29, "dy": 0},
+                    {"dir": 1, "dx": 0, "dy": 0.29}
+                  ]
+                },
+                {
+                  "id": 3,
+                  "kind": "joint",
+                  "prefabId": "joint_l_rot",
+                  "customerId": "",
+                  "badgePrefabId": "",
+                  "shape": "L",
+                  "rotatable": true,
+                  "liquid": "",
+                  "recipe": [],
+                  "valve": "",
+                  "valvePrefabId": "",
+                  "valveOpen": false,
+                  "valveX": 0,
+                  "valveY": 0,
+                  "col": 2,
+                  "row": 0,
+                  "slot": -1,
+                  "x": 2.249,
+                  "y": -0.5,
+                  "rot": 1,
+                  "solvedRot": 3,
+                  "decoy": false,
+                  "ports": [
+                    {"dir": 0, "dx": 0.5, "dy": 0},
+                    {"dir": 1, "dx": 0, "dy": 0.5}
+                  ]
+                },
+                {
+                  "id": 4,
+                  "kind": "joint",
+                  "prefabId": "joint_i_fixed",
+                  "customerId": "",
+                  "badgePrefabId": "",
+                  "shape": "I",
+                  "rotatable": false,
+                  "liquid": "",
+                  "recipe": [],
+                  "valve": "",
+                  "valvePrefabId": "",
+                  "valveOpen": false,
+                  "valveX": 0,
+                  "valveY": 0,
+                  "col": 2,
+                  "row": 1,
+                  "slot": -1,
+                  "x": 2.249,
+                  "y": 1.05,
+                  "rot": 1,
+                  "solvedRot": 1,
+                  "decoy": false,
+                  "ports": [
+                    {"dir": 2, "dx": -0.29, "dy": 0},
+                    {"dir": 0, "dx": 0.29, "dy": 0}
+                  ]
+                },
+                {
+                  "id": 5,
                   "kind": "customer",
                   "prefabId": "cust_dishes",
                   "customerId": "cust_dishes",
@@ -91,47 +203,29 @@
                   "ports": [
                     {"dir": 3, "dx": 0, "dy": -1.135}
                   ]
-                },
-                {
-                  "id": 2,
-                  "kind": "joint",
-                  "prefabId": "joint_i_fixed",
-                  "customerId": "",
-                  "badgePrefabId": "",
-                  "shape": "I",
-                  "rotatable": false,
-                  "liquid": "",
-                  "recipe": [],
-                  "valve": "",
-                  "valvePrefabId": "",
-                  "valveOpen": false,
-                  "valveX": 0,
-                  "valveY": 0,
-                  "col": 1,
-                  "row": 1,
-                  "slot": -1,
-                  "x": 1.5,
-                  "y": 1.5,
-                  "rot": 3,
-                  "solvedRot": 3,
-                  "decoy": false,
-                  "ports": [
-                    {"dir": 2, "dx": -0.29, "dy": 0},
-                    {"dir": 0, "dx": 0.29, "dy": 0}
-                  ]
                 }
               ],
               "hoses": [
-                {"id": 0, "prefabId": "hose_spring_preplugged", "anchorElement": 2, "anchorPort": 0, "plugElement": 0, "plugPort": 0, "reach": 2.05, "preplugged": true, "wrongPreplug": false, "solvedPlugElement": 0, "solvedPlugPort": 0},
-                {"id": 1, "prefabId": "hose_spring", "anchorElement": 2, "anchorPort": 1, "plugElement": -1, "plugPort": -1, "reach": 1.34, "preplugged": false, "wrongPreplug": false, "solvedPlugElement": 1, "solvedPlugPort": 0}
+                {"id": 0, "prefabId": "hose_spring", "anchorElement": 0, "anchorPort": 0, "plugElement": -1, "plugPort": -1, "reach": 0.97, "maxLength": 0.89, "preplugged": false, "wrongPreplug": false, "solvedPlugElement": 1, "solvedPlugPort": 0},
+                {"id": 1, "prefabId": "hose_spring", "anchorElement": 2, "anchorPort": 1, "plugElement": -1, "plugPort": -1, "reach": 0.96, "maxLength": 0.88, "preplugged": false, "wrongPreplug": false, "solvedPlugElement": 1, "solvedPlugPort": 1},
+                {"id": 2, "prefabId": "hose_spring", "anchorElement": 2, "anchorPort": 0, "plugElement": -1, "plugPort": -1, "reach": 1.36, "maxLength": 1.28, "preplugged": false, "wrongPreplug": false, "solvedPlugElement": 3, "solvedPlugPort": 1},
+                {"id": 3, "prefabId": "hose_spring", "anchorElement": 4, "anchorPort": 1, "plugElement": -1, "plugPort": -1, "reach": 0.96, "maxLength": 0.88, "preplugged": false, "wrongPreplug": false, "solvedPlugElement": 3, "solvedPlugPort": 0},
+                {"id": 4, "prefabId": "hose_spring", "anchorElement": 4, "anchorPort": 0, "plugElement": -1, "plugPort": -1, "reach": 1.51, "preplugged": false, "wrongPreplug": false, "solvedPlugElement": 5, "solvedPlugPort": 0}
               ],
               "gddSteps": {"rotate": 0, "plug": 0, "unplug": 0, "valve": 0, "total": 0},
-              "solverSteps": {"rotate": 0, "plug": 1, "unplug": 0, "valve": 0, "total": 1},
+              "solverSteps": {"rotate": 3, "plug": 5, "unplug": 0, "valve": 0, "total": 8},
               "solution": [
-                {"type": "plug", "element": 1, "hose": 1, "port": 0}
+                {"type": "rotate", "element": 1, "hose": -1, "port": -1},
+                {"type": "rotate", "element": 3, "hose": -1, "port": -1},
+                {"type": "rotate", "element": 3, "hose": -1, "port": -1},
+                {"type": "plug", "element": 1, "hose": 0, "port": 0},
+                {"type": "plug", "element": 1, "hose": 1, "port": 1},
+                {"type": "plug", "element": 3, "hose": 2, "port": 1},
+                {"type": "plug", "element": 3, "hose": 3, "port": 0},
+                {"type": "plug", "element": 5, "hose": 4, "port": 0}
               ],
               "gddCounts": {"customers": 0, "needWater": 0, "needGas": 0, "needXang": 0, "needSoap": 0, "srcWater": 0, "srcGas": 0, "srcXang": 0, "srcSoap": 0, "jointLRot": 0, "jointIRot": 0, "jointTRot": 0, "jointFixed": 0, "caps": 0, "hoses": 0, "preplugged": 0, "cornerTanks": 0, "lockedValves": 0, "decoyTanks": 0, "midTanks": 0, "midCustomers": 0, "tub2": 0, "mixCustomers": 0, "wrongPreplugged": 0},
-              "genCounts": {"customers": 1, "needWater": 0, "needGas": 0, "needXang": 0, "needSoap": 1, "srcWater": 0, "srcGas": 0, "srcXang": 0, "srcSoap": 1, "jointLRot": 0, "jointIRot": 0, "jointTRot": 0, "jointFixed": 1, "caps": 0, "hoses": 2, "preplugged": 1, "cornerTanks": 1, "lockedValves": 0, "decoyTanks": 0, "midTanks": 0, "midCustomers": 0, "tub2": 0, "mixCustomers": 0, "wrongPreplugged": 0},
+              "genCounts": {"customers": 1, "needWater": 0, "needGas": 0, "needXang": 0, "needSoap": 1, "srcWater": 0, "srcGas": 0, "srcXang": 0, "srcSoap": 1, "jointLRot": 1, "jointIRot": 1, "jointTRot": 0, "jointFixed": 2, "caps": 0, "hoses": 5, "preplugged": 0, "cornerTanks": 0, "lockedValves": 0, "decoyTanks": 0, "midTanks": 1, "midCustomers": 0, "tub2": 0, "mixCustomers": 0, "wrongPreplugged": 0},
               "deviations": []
             },
             {
@@ -159,11 +253,11 @@
                   "rotatable": false,
                   "liquid": "gas",
                   "recipe": [],
-                  "valve": "",
-                  "valvePrefabId": "",
+                  "valve": "locked",
+                  "valvePrefabId": "valve_lock",
                   "valveOpen": false,
                   "valveX": 2.7,
-                  "valveY": -0.5,
+                  "valveY": -0.35,
                   "col": -1,
                   "row": -1,
                   "slot": -1,
@@ -173,11 +267,67 @@
                   "solvedRot": 0,
                   "decoy": false,
                   "ports": [
-                    {"dir": 1, "dx": 0, "dy": 0.8}
+                    {"dir": 1, "dx": 0, "dy": 1.05}
                   ]
                 },
                 {
                   "id": 1,
+                  "kind": "joint",
+                  "prefabId": "joint_l_rot",
+                  "customerId": "",
+                  "badgePrefabId": "",
+                  "shape": "L",
+                  "rotatable": true,
+                  "liquid": "",
+                  "recipe": [],
+                  "valve": "",
+                  "valvePrefabId": "",
+                  "valveOpen": false,
+                  "valveX": 0,
+                  "valveY": 0,
+                  "col": 2,
+                  "row": 1,
+                  "slot": -1,
+                  "x": 2.7,
+                  "y": 1.31,
+                  "rot": 0,
+                  "solvedRot": 2,
+                  "decoy": false,
+                  "ports": [
+                    {"dir": 0, "dx": 0.5, "dy": 0},
+                    {"dir": 1, "dx": 0, "dy": 0.5}
+                  ]
+                },
+                {
+                  "id": 2,
+                  "kind": "joint",
+                  "prefabId": "joint_l_fixed",
+                  "customerId": "",
+                  "badgePrefabId": "",
+                  "shape": "L",
+                  "rotatable": false,
+                  "liquid": "",
+                  "recipe": [],
+                  "valve": "",
+                  "valvePrefabId": "",
+                  "valveOpen": false,
+                  "valveX": 0,
+                  "valveY": 0,
+                  "col": 0,
+                  "row": 1,
+                  "slot": -1,
+                  "x": 0.527,
+                  "y": 1.31,
+                  "rot": 0,
+                  "solvedRot": 0,
+                  "decoy": false,
+                  "ports": [
+                    {"dir": 0, "dx": 0.29, "dy": 0},
+                    {"dir": 1, "dx": 0, "dy": 0.29}
+                  ]
+                },
+                {
+                  "id": 3,
                   "kind": "customer",
                   "prefabId": "cust_grill",
                   "customerId": "cust_grill",
@@ -203,47 +353,25 @@
                   "ports": [
                     {"dir": 3, "dx": 0, "dy": -1.135}
                   ]
-                },
-                {
-                  "id": 2,
-                  "kind": "joint",
-                  "prefabId": "joint_i_fixed",
-                  "customerId": "",
-                  "badgePrefabId": "",
-                  "shape": "I",
-                  "rotatable": false,
-                  "liquid": "",
-                  "recipe": [],
-                  "valve": "",
-                  "valvePrefabId": "",
-                  "valveOpen": false,
-                  "valveX": 0,
-                  "valveY": 0,
-                  "col": 1,
-                  "row": 1,
-                  "slot": -1,
-                  "x": 1.5,
-                  "y": 1.5,
-                  "rot": 3,
-                  "solvedRot": 3,
-                  "decoy": false,
-                  "ports": [
-                    {"dir": 2, "dx": -0.29, "dy": 0},
-                    {"dir": 0, "dx": 0.29, "dy": 0}
-                  ]
                 }
               ],
               "hoses": [
-                {"id": 0, "prefabId": "hose_spring_preplugged", "anchorElement": 2, "anchorPort": 0, "plugElement": 0, "plugPort": 0, "reach": 2.05, "preplugged": true, "wrongPreplug": false, "solvedPlugElement": 0, "solvedPlugPort": 0},
-                {"id": 1, "prefabId": "hose_spring", "anchorElement": 2, "anchorPort": 1, "plugElement": -1, "plugPort": -1, "reach": 1.5, "preplugged": false, "wrongPreplug": false, "solvedPlugElement": 1, "solvedPlugPort": 0}
+                {"id": 0, "prefabId": "hose_spring", "anchorElement": 0, "anchorPort": 0, "plugElement": -1, "plugPort": -1, "reach": 0.96, "maxLength": 0.88, "preplugged": false, "wrongPreplug": false, "solvedPlugElement": 1, "solvedPlugPort": 1},
+                {"id": 1, "prefabId": "hose_spring", "anchorElement": 2, "anchorPort": 0, "plugElement": -1, "plugPort": -1, "reach": 1.58, "maxLength": 1.5, "preplugged": false, "wrongPreplug": false, "solvedPlugElement": 1, "solvedPlugPort": 0},
+                {"id": 2, "prefabId": "hose_spring", "anchorElement": 2, "anchorPort": 1, "plugElement": -1, "plugPort": -1, "reach": 1.25, "preplugged": false, "wrongPreplug": false, "solvedPlugElement": 3, "solvedPlugPort": 0}
               ],
               "gddSteps": {"rotate": 0, "plug": 0, "unplug": 0, "valve": 0, "total": 0},
-              "solverSteps": {"rotate": 0, "plug": 1, "unplug": 0, "valve": 0, "total": 1},
+              "solverSteps": {"rotate": 2, "plug": 3, "unplug": 0, "valve": 1, "total": 6},
               "solution": [
-                {"type": "plug", "element": 1, "hose": 1, "port": 0}
+                {"type": "rotate", "element": 1, "hose": -1, "port": -1},
+                {"type": "rotate", "element": 1, "hose": -1, "port": -1},
+                {"type": "plug", "element": 1, "hose": 0, "port": 1},
+                {"type": "plug", "element": 1, "hose": 1, "port": 0},
+                {"type": "plug", "element": 3, "hose": 2, "port": 0},
+                {"type": "valve", "element": 0, "hose": -1, "port": -1}
               ],
               "gddCounts": {"customers": 0, "needWater": 0, "needGas": 0, "needXang": 0, "needSoap": 0, "srcWater": 0, "srcGas": 0, "srcXang": 0, "srcSoap": 0, "jointLRot": 0, "jointIRot": 0, "jointTRot": 0, "jointFixed": 0, "caps": 0, "hoses": 0, "preplugged": 0, "cornerTanks": 0, "lockedValves": 0, "decoyTanks": 0, "midTanks": 0, "midCustomers": 0, "tub2": 0, "mixCustomers": 0, "wrongPreplugged": 0},
-              "genCounts": {"customers": 1, "needWater": 0, "needGas": 1, "needXang": 0, "needSoap": 0, "srcWater": 0, "srcGas": 1, "srcXang": 0, "srcSoap": 0, "jointLRot": 0, "jointIRot": 0, "jointTRot": 0, "jointFixed": 1, "caps": 0, "hoses": 2, "preplugged": 1, "cornerTanks": 1, "lockedValves": 0, "decoyTanks": 0, "midTanks": 0, "midCustomers": 0, "tub2": 0, "mixCustomers": 0, "wrongPreplugged": 0},
+              "genCounts": {"customers": 1, "needWater": 0, "needGas": 1, "needXang": 0, "needSoap": 0, "srcWater": 0, "srcGas": 1, "srcXang": 0, "srcSoap": 0, "jointLRot": 1, "jointIRot": 0, "jointTRot": 0, "jointFixed": 1, "caps": 0, "hoses": 3, "preplugged": 0, "cornerTanks": 1, "lockedValves": 1, "decoyTanks": 0, "midTanks": 0, "midCustomers": 0, "tub2": 0, "mixCustomers": 0, "wrongPreplugged": 0},
               "deviations": []
             },
             {
@@ -263,33 +391,145 @@
               "elements": [
                 {
                   "id": 0,
-                  "kind": "tank_corner",
-                  "prefabId": "tank_corner",
+                  "kind": "tank",
+                  "prefabId": "tank_liquid_soap_1out",
                   "customerId": "",
                   "badgePrefabId": "",
-                  "shape": "",
+                  "shape": "out1",
                   "rotatable": false,
                   "liquid": "soap",
                   "recipe": [],
                   "valve": "",
                   "valvePrefabId": "",
                   "valveOpen": false,
-                  "valveX": 2.7,
-                  "valveY": -0.5,
-                  "col": -1,
-                  "row": -1,
+                  "valveX": 0,
+                  "valveY": 0,
+                  "col": 0,
+                  "row": 2,
                   "slot": -1,
-                  "x": 2.7,
-                  "y": -1,
+                  "x": 0.4,
+                  "y": 2.7,
                   "rot": 0,
                   "solvedRot": 0,
                   "decoy": false,
                   "ports": [
-                    {"dir": 1, "dx": 0, "dy": 0.8}
+                    {"dir": 3, "dx": 0, "dy": -0.565}
                   ]
                 },
                 {
                   "id": 1,
+                  "kind": "joint",
+                  "prefabId": "valve_inline",
+                  "customerId": "",
+                  "badgePrefabId": "",
+                  "shape": "valve_inline",
+                  "rotatable": false,
+                  "liquid": "",
+                  "recipe": [],
+                  "valve": "pipe",
+                  "valvePrefabId": "",
+                  "valveOpen": false,
+                  "valveX": 0,
+                  "valveY": 0,
+                  "col": 0,
+                  "row": 1,
+                  "slot": -1,
+                  "x": 0.4,
+                  "y": 1.58,
+                  "rot": 1,
+                  "solvedRot": 1,
+                  "decoy": false,
+                  "ports": [
+                    {"dir": 2, "dx": -0.42, "dy": 0},
+                    {"dir": 0, "dx": 0.42, "dy": 0}
+                  ]
+                },
+                {
+                  "id": 2,
+                  "kind": "joint",
+                  "prefabId": "joint_l_rot",
+                  "customerId": "",
+                  "badgePrefabId": "",
+                  "shape": "L",
+                  "rotatable": true,
+                  "liquid": "",
+                  "recipe": [],
+                  "valve": "",
+                  "valvePrefabId": "",
+                  "valveOpen": false,
+                  "valveX": 0,
+                  "valveY": 0,
+                  "col": 0,
+                  "row": 0,
+                  "slot": -1,
+                  "x": 0.4,
+                  "y": -0.1,
+                  "rot": 2,
+                  "solvedRot": 0,
+                  "decoy": false,
+                  "ports": [
+                    {"dir": 0, "dx": 0.5, "dy": 0},
+                    {"dir": 1, "dx": 0, "dy": 0.5}
+                  ]
+                },
+                {
+                  "id": 3,
+                  "kind": "joint",
+                  "prefabId": "joint_l_fixed",
+                  "customerId": "",
+                  "badgePrefabId": "",
+                  "shape": "L",
+                  "rotatable": false,
+                  "liquid": "",
+                  "recipe": [],
+                  "valve": "",
+                  "valvePrefabId": "",
+                  "valveOpen": false,
+                  "valveX": 0,
+                  "valveY": 0,
+                  "col": 2,
+                  "row": 0,
+                  "slot": -1,
+                  "x": 2.245,
+                  "y": -0.1,
+                  "rot": 3,
+                  "solvedRot": 3,
+                  "decoy": false,
+                  "ports": [
+                    {"dir": 0, "dx": 0.29, "dy": 0},
+                    {"dir": 1, "dx": 0, "dy": 0.29}
+                  ]
+                },
+                {
+                  "id": 4,
+                  "kind": "joint",
+                  "prefabId": "joint_i_fixed",
+                  "customerId": "",
+                  "badgePrefabId": "",
+                  "shape": "I",
+                  "rotatable": false,
+                  "liquid": "",
+                  "recipe": [],
+                  "valve": "",
+                  "valvePrefabId": "",
+                  "valveOpen": false,
+                  "valveX": 0,
+                  "valveY": 0,
+                  "col": 2,
+                  "row": 1,
+                  "slot": -1,
+                  "x": 2.245,
+                  "y": 1.5,
+                  "rot": 1,
+                  "solvedRot": 1,
+                  "decoy": false,
+                  "ports": [
+                    {"dir": 2, "dx": -0.29, "dy": 0},
+                    {"dir": 0, "dx": 0.29, "dy": 0}
+                  ]
+                },
+                {
+                  "id": 5,
                   "kind": "customer",
                   "prefabId": "cust_washer",
                   "customerId": "cust_washer",
@@ -315,47 +555,28 @@
                   "ports": [
                     {"dir": 3, "dx": 0, "dy": -0.9}
                   ]
-                },
-                {
-                  "id": 2,
-                  "kind": "joint",
-                  "prefabId": "joint_i_fixed",
-                  "customerId": "",
-                  "badgePrefabId": "",
-                  "shape": "I",
-                  "rotatable": false,
-                  "liquid": "",
-                  "recipe": [],
-                  "valve": "",
-                  "valvePrefabId": "",
-                  "valveOpen": false,
-                  "valveX": 0,
-                  "valveY": 0,
-                  "col": 1,
-                  "row": 1,
-                  "slot": -1,
-                  "x": 1.5,
-                  "y": 1.5,
-                  "rot": 3,
-                  "solvedRot": 3,
-                  "decoy": false,
-                  "ports": [
-                    {"dir": 2, "dx": -0.29, "dy": 0},
-                    {"dir": 0, "dx": 0.29, "dy": 0}
-                  ]
                 }
               ],
               "hoses": [
-                {"id": 0, "prefabId": "hose_spring_preplugged", "anchorElement": 2, "anchorPort": 0, "plugElement": 0, "plugPort": 0, "reach": 2.05, "preplugged": true, "wrongPreplug": false, "solvedPlugElement": 0, "solvedPlugPort": 0},
-                {"id": 1, "prefabId": "hose_spring", "anchorElement": 2, "anchorPort": 1, "plugElement": -1, "plugPort": -1, "reach": 1.75, "preplugged": false, "wrongPreplug": false, "solvedPlugElement": 1, "solvedPlugPort": 0}
+                {"id": 0, "prefabId": "hose_spring_preplugged", "anchorElement": 0, "anchorPort": 0, "plugElement": 1, "plugPort": 0, "reach": 0.7, "preplugged": true, "color": "pipe", "wrongPreplug": false, "solvedPlugElement": 1, "solvedPlugPort": 0},
+                {"id": 1, "prefabId": "hose_spring", "anchorElement": 1, "anchorPort": 1, "plugElement": -1, "plugPort": -1, "reach": 0.96, "maxLength": 0.88, "preplugged": false, "wrongPreplug": false, "solvedPlugElement": 2, "solvedPlugPort": 1},
+                {"id": 2, "prefabId": "hose_spring", "anchorElement": 3, "anchorPort": 1, "plugElement": -1, "plugPort": -1, "reach": 1.25, "maxLength": 1.17, "preplugged": false, "wrongPreplug": false, "solvedPlugElement": 2, "solvedPlugPort": 0},
+                {"id": 3, "prefabId": "hose_spring", "anchorElement": 4, "anchorPort": 1, "plugElement": -1, "plugPort": -1, "reach": 1.22, "preplugged": false, "wrongPreplug": false, "solvedPlugElement": 3, "solvedPlugPort": 0},
+                {"id": 4, "prefabId": "hose_spring", "anchorElement": 4, "anchorPort": 0, "plugElement": -1, "plugPort": -1, "reach": 1.56, "preplugged": false, "wrongPreplug": false, "solvedPlugElement": 5, "solvedPlugPort": 0}
               ],
               "gddSteps": {"rotate": 0, "plug": 0, "unplug": 0, "valve": 0, "total": 0},
-              "solverSteps": {"rotate": 0, "plug": 1, "unplug": 0, "valve": 0, "total": 1},
+              "solverSteps": {"rotate": 2, "plug": 4, "unplug": 0, "valve": 1, "total": 7},
               "solution": [
-                {"type": "plug", "element": 1, "hose": 1, "port": 0}
+                {"type": "rotate", "element": 2, "hose": -1, "port": -1},
+                {"type": "rotate", "element": 2, "hose": -1, "port": -1},
+                {"type": "plug", "element": 2, "hose": 1, "port": 1},
+                {"type": "plug", "element": 2, "hose": 2, "port": 0},
+                {"type": "plug", "element": 3, "hose": 3, "port": 0},
+                {"type": "plug", "element": 5, "hose": 4, "port": 0},
+                {"type": "valve", "element": 1, "hose": -1, "port": -1}
               ],
               "gddCounts": {"customers": 0, "needWater": 0, "needGas": 0, "needXang": 0, "needSoap": 0, "srcWater": 0, "srcGas": 0, "srcXang": 0, "srcSoap": 0, "jointLRot": 0, "jointIRot": 0, "jointTRot": 0, "jointFixed": 0, "caps": 0, "hoses": 0, "preplugged": 0, "cornerTanks": 0, "lockedValves": 0, "decoyTanks": 0, "midTanks": 0, "midCustomers": 0, "tub2": 0, "mixCustomers": 0, "wrongPreplugged": 0},
-              "genCounts": {"customers": 1, "needWater": 0, "needGas": 0, "needXang": 0, "needSoap": 1, "srcWater": 0, "srcGas": 0, "srcXang": 0, "srcSoap": 1, "jointLRot": 0, "jointIRot": 0, "jointTRot": 0, "jointFixed": 1, "caps": 0, "hoses": 2, "preplugged": 1, "cornerTanks": 1, "lockedValves": 0, "decoyTanks": 0, "midTanks": 0, "midCustomers": 0, "tub2": 0, "mixCustomers": 0, "wrongPreplugged": 0},
+              "genCounts": {"customers": 1, "needWater": 0, "needGas": 0, "needXang": 0, "needSoap": 1, "srcWater": 0, "srcGas": 0, "srcXang": 0, "srcSoap": 1, "jointLRot": 1, "jointIRot": 0, "jointTRot": 0, "jointFixed": 3, "caps": 0, "hoses": 5, "preplugged": 1, "cornerTanks": 0, "lockedValves": 0, "decoyTanks": 0, "midTanks": 1, "midCustomers": 0, "tub2": 0, "mixCustomers": 0, "wrongPreplugged": 0},
               "deviations": []
             }
           ]

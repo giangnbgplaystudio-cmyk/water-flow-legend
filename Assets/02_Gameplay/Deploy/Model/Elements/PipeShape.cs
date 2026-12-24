@@ -21,6 +21,9 @@ namespace WaterFlow
 
         // ---- miệng và nhánh
         public PortData[] ports = new PortData[0];
+        /// <summary>Miệng của loại bấm được, khi nhánh dài khác loại đứng yên. null = như ports.</summary>
+        public PortData[] turnPorts;
+        public PortData[] PortsOf(bool rotatable) => rotatable && turnPorts != null ? turnPorts : ports;
         /// <summary>open[p] = nhánh của miệng p, ghi bằng số của miệng nhỏ nhất thông với nó: hai miệng cùng số thì thông nhau.
         /// shut: như vậy, khi van đóng (van hai ngả: khi ở ngả thứ nhất).</summary>
         public int[] open = new int[0], shut = new int[0];
@@ -86,10 +89,13 @@ namespace WaterFlow
         /// <summary>Level của khách = folder level_N chứa ảnh và prefab. 0 = chưa xếp level (hình tạm).</summary>
         public int level;
         /// <summary>Khung GỐC theo ảnh bên art đưa (tên hình trong Sprites/Customer/Frame), cũng là khung trong prefab. Đổi khung trong Level
-        /// Editor không đụng tới dòng này. Rỗng = khách chưa có tranh thật.</summary>
+        /// Editor không đụng tới dòng này. Rỗng = khách không có khung (đứng trên bệ) hoặc hình tạm.</summary>
         public string artFrame = "";
         /// <summary>Khách tự nhận từ folder, chưa ai xác nhận khung gốc: artFrame mới là khung tạm.</summary>
         public bool frameGuessed;
+
+        /// <summary>Có tranh picture_*.png trong folder level_N, không phải thân + mặt tạm.</summary>
+        public bool HasArt => level > 0;
 
         /// <summary>Folder con của khách trong Sprites/Customer và Prefabs/Customers.</summary>
         public string Folder => level > 0 ? "level_" + level + "/" : "";

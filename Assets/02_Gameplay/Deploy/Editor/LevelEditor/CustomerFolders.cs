@@ -10,6 +10,7 @@ namespace WaterFlow.EditorTools
     /// <summary>
     /// Khách lấy theo folder ảnh Sprites/Customer/level_N/cust_xxx: có đủ picture_waiting.png, picture_happy.png và prefab
     /// Prefabs/Customers/level_N/cust_xxx.prefab thì tự thêm vào CustomerLibrary và ElementLibrary, prefab giữ nguyên như người dùng làm. Dời folder sang level khác thì khách đổi level theo.
+    /// Prefab không có object khung = khách đứng ngoài khung (trên bệ), tỉ lệ tranh đo từ prefab. picture_wrong.png (nhận nhầm chất) có cũng được, không cũng được.
     /// Mất folder thì chỉ báo, gỡ hay không do người dùng bấm.
     /// </summary>
     public sealed class CustomerFolders : AssetPostprocessor
@@ -57,22 +58,23 @@ namespace WaterFlow.EditorTools
                     if (seen.TryGetValue(id, out int other)) { s_issues.Add(at + ": trùng tên với khách ở level_" + other + "."); continue; }
                     seen[id] = level;
                     var e = Array.Find(lib.entries, x => x.id == id);
-                    if (e != null && e.artFrame.Length > 0 && File.Exists(PrefabOf(e)) && e.level == level) continue;
+                    if (e != null && e.HasArt && File.Exists(PrefabOf(e)) && e.level == level) continue;
                     Sprite wait = Load(dir + Waiting), happy = Load(dir + Happy);
                     if (!wait || !happy) { s_issues.Add(at + ": thiếu " + (wait ? "" : "picture_waiting.png ") + (happy ? "" : "picture_happy.png")); continue; }
                     bool isNew = e == null;
                     if (isNew) e = new CustomerEntry { id = id, name = NameFrom(id), recipe = new[] { ElementIds.Water } };
                     string from = PrefabOf(e);
                     int was = e.level;
+                    bool known = e.HasArt;
                     e.level = level;
                     string path = PrefabOf(e), error = "";
-                    if (e.artFrame.Length > 0 && from != path && File.Exists(from) && !File.Exists(path))   // folder ảnh đổi level: prefab đi theo
+                    if (known && from != path && File.Exists(from) && !File.Exists(path))   // folder ảnh đổi level: prefab đi theo
                     {
                         MakeFolder(path);
                         error = AssetDatabase.MoveAsset(from, path);
                     }
                     if (error.Length == 0 && !File.Exists(path)) { s_bare.Add((id, level)); e.level = was; continue; }
-                    if (error.Length == 0 && e.artFrame.Length == 0) error = Adopt(e, dir, wait) ?? "";
+                    if (error.Length == 0 && !known) error = Adopt(e, dir, wait) ?? "";
                     if (error.Length > 0) { s_issues.Add(at + ": " + error); e.level = was; continue; }
                     if (isNew) { fresh.Add(e); Debug.Log("[Khách] Thêm " + id + " vào level " + level + ". Đặt tên, chất cần: chọn khách trong Level Editor."); }
                     changed = true;
@@ -140,10 +142,10 @@ namespace WaterFlow.EditorTools
             bool tall = wait.rect.height > wait.rect.width;
             var t = BoardView.PictureOf(prefab).Find(ElementPart.CustomerFrame);
             var sr = t ? t.GetComponent<SpriteRenderer>() : null;
-            if (!sr || !sr.sprite) return "prefab chưa có khung (RotationRoot/Picture/" + ElementPart.CustomerFrame + ")";
-            if (AssetDatabase.GetAssetPath(sr.sprite) == dir + "/frame.png") OwnFrame(e, dir, tall);
-            var frame = FramePicker.Frames().Find(f => f == sr.sprite);
-            if (!frame) return "khung trong prefab phải lấy từ " + FramePicker.Folder;
+            if (t && (!sr || !sr.sprite)) return "khung (RotationRoot/Picture/" + ElementPart.CustomerFrame + ") chưa gắn hình; khách không có khung thì xoá object này";
+            if (sr && AssetDatabase.GetAssetPath(sr.sprite) == dir + "/frame.png") OwnFrame(e, dir, tall);
+            var frame = sr ? FramePicker.Frames().Find(f => f == sr.sprite) : null;
+            if (sr && !frame) return "khung trong prefab phải lấy từ " + FramePicker.Folder;
             foreach (var state in prefab.GetComponent<ElementView>().states)
             {
                 if (state.state != ElementState.Waiting && state.state != ElementState.Happy) continue;
@@ -152,8 +154,8 @@ namespace WaterFlow.EditorTools
                 if (!Array.Exists(pics, r => r.sprite && AssetDatabase.GetAssetPath(r.sprite) == want)) return "object " + state.root.name + " trong prefab chưa gắn " + want.Substring(Root.Length + 1);
             }
             var like = Array.Find(CustomerTable.All, x => x != e && x.artFrame.Length > 0 && x.aspect > 1f == tall);
-            e.aspect = like != null ? like.aspect : tall ? 1.324f : BoardGeometry.CustomerAspect;
-            e.artFrame = frame.name;
+            e.aspect = !frame ? ShapeOf(prefab) : like != null ? like.aspect : tall ? 1.324f : BoardGeometry.CustomerAspect;
+            e.artFrame = frame ? frame.name : "";
             e.frameGuessed = s_guessed.Remove(e.id);
             if (prefab.GetComponent<ElementView>().elementId != e.id)
             {
@@ -161,6 +163,12 @@ namespace WaterFlow.EditorTools
                 PrefabUtility.SavePrefabAsset(prefab);
             }
             return null;
+        }
+
+        /// <summary>Cao / ngang của tranh chờ và những gì đứng cùng nó (bệ), đo trong prefab.</summary>
+        static float ShapeOf(GameObject prefab)
+        {
+            return BoardView.TryBounds(BoardView.PictureOf(prefab).gameObject, out var b) && b.size.x > 1e-4f ? (float)Math.Round(b.size.y / b.size.x, 4) : BoardGeometry.CustomerAspect;
         }
 
         /// <summary>Nút "Tạo prefab": chép prefab của một khách cùng dáng tranh (ngang / dọc), thay tranh và khung. null = xong.</summary>

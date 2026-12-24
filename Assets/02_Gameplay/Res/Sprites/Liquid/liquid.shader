@@ -1,5 +1,5 @@
 // Chất lỏng trong ống cứng / khớp / bình, vẽ như bản 3D của Flow Legends (WaterFlowShader + Texture_Sinusoid): màu phẳng,
-// lõi sáng _CoreColor, viền tối _BorderColor, nước không chạm thành (khe _Gap / _TankGap thấy lòng ống, lòng bình), đầu nước trắng nhấp nhô, bọt khí / đá / mây trôi theo dòng (LiquidItems.cginc, LiquidDefinition.Look).
+// lõi sáng _CoreColor, viền tối _BorderColor, nước trong ống không chạm thành (khe _Gap thấy lòng ống), nước trong bình đầy sát thành kính, đầu nước trắng nhấp nhô, bọt khí / đá / mây trôi theo dòng (LiquidItems.cginc, LiquidDefinition.Look).
 // Màu do ElementView.Paint đặt cho từng renderer (LiquidDefinition.color / colorDark).
 // Sprite *_fill: alpha = lòng ống, R = khoảng cách tới thành ống (0 = sát thành, 1 = giữa lòng).
 // _PathMode (PipeWater / BoardView đặt): 0 = đứng yên, 1 = ống thẳng, 2 = cút, 3 = tê / chữ thập, 4 = nước đứng trong bình.
@@ -16,7 +16,6 @@ Shader "WaterFlow/Liquid2D"
         _WaveSpeed ("Wave speed (rad/s)", Float) = 10
         _BubbleAlpha ("Tub: bubbles", Range(0, 1)) = 0.4
         _Gap ("Pipe: gap to the wall (share of the half width)", Range(0, 0.6)) = 0.1
-        _TankGap ("Tank: gap to the glass (share of its width)", Range(0, 0.2)) = 0.05
         [HideInInspector] _PathMode ("Path mode", Float) = 0
         [HideInInspector] _PathCorner ("Corner / tank centre", Vector) = (0, 0, 0, 0)
         [HideInInspector] _PathDir ("Inlet arm, outlet arm / tank size", Vector) = (-1, 0, 1, 0)
@@ -41,7 +40,7 @@ Shader "WaterFlow/Liquid2D"
             #include "../../Shaders/LiquidItems.cginc"
             sampler2D _MainTex;
             float4 _CoreColor, _BorderColor, _WaveColor, _Look;
-            float _WaveSpeed, _BubbleAlpha, _Gap, _TankGap;
+            float _WaveSpeed, _BubbleAlpha, _Gap;
             float _PathMode, _PathTail; float4 _PathCorner, _PathDir, _PathParams, _PathCut;
             struct appdata { float4 vertex : POSITION; float4 color : COLOR; float2 uv : TEXCOORD0; };
             struct v2f { float4 pos : SV_POSITION; float4 color : COLOR; float2 uv : TEXCOORD0; float2 world : TEXCOORD1; };
@@ -78,21 +77,15 @@ Shader "WaterFlow/Liquid2D"
                 {
                     float h = hash(k), h2 = frac(h * 57.31), h3 = frac(h * 131.7);
                     float life = frac(_Time.y * lerp(0.10, 0.24, h2) + h);
-                    float2 at = float2(lerp(0.09, 0.91, h3) * (1.0 - 2.0 * _TankGap) + _TankGap + 0.02 * sin(_Time.y * 1.8 + k * 1.7), lerp(_TankGap + 0.05, _PathParams.z, life));
+                    float2 at = float2(lerp(0.10, 0.90, h3) + 0.02 * sin(_Time.y * 1.8 + k * 1.7), lerp(0.07, _PathParams.z, life));
                     float r = size.x * lerp(0.018, 0.06, h * h);
                     bubbles = max(bubbles, Bubble((q - at) * size / r, clamp(aa / r, 0.02, 0.5)) * smoothstep(0, 0.12, life) * smoothstep(1.0, 0.88, life));
                 }
-                float3 water = lerp(_CoreColor.rgb, _WaveColor.rgb, bubbles * _BubbleAlpha);
-                float3 c = lerp(_BorderColor.rgb, water, smoothstep(-aa, aa, d));
+                float3 c = lerp(_CoreColor.rgb, _WaveColor.rgb, bubbles * _BubbleAlpha);
                 float lineW = max(size.y * 0.003, aa);
                 c = lerp(c, lerp(_CoreColor.rgb, _WaveColor.rgb, 0.65), smoothstep(lineW + aa, lineW, abs(d)));
-                // the water stands clear of the glass (sides and floor, round corners); the gap shows the empty tank
-                float gap = _TankGap * size.x, corner = 0.07 * size.x;
-                float2 e = float2(0.5 * size.x - gap - abs(q.x - 0.5) * size.x, q.y * size.y - gap);   // distance to side, floor
-                float2 o = max(corner - e, 0);
-                float inside = (o.x > 0 && o.y > 0) ? corner - length(o) : min(e.x, e.y);
-                c = lerp(_BorderColor.rgb, c, smoothstep(-aa, aa, inside));
-                return float4(c * i.color.rgb, shape);
+                // above the surface nothing is drawn: the empty part of the tank is the glass itself
+                return float4(c * i.color.rgb, shape * smoothstep(-lineW - aa, -lineW, d));
             }
 
             float4 frag (v2f i) : SV_Target

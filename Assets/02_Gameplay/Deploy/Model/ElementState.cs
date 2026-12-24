@@ -36,6 +36,8 @@ namespace WaterFlow
         Gas = 26,
         Petrol = 27,
         Soap = 28,
+        /// <summary>Khách nhận nhầm chất.</summary>
+        Wrong = 29,
     }
 
     public static class ElementStates

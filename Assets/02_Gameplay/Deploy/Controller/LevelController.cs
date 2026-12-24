@@ -11,7 +11,7 @@ namespace WaterFlow
     /// <summary>
     /// Level loop, run by the main GamePlay scene. The level is the game's progress level
     /// (<c>UseProfile.CurrentLevel</c>, PlayerPrefs StringHelper.CURRENT_LEVEL, shared with the Base flow); a win saves
-    /// level + 1 there. Progress levels above <see cref="LevelCount"/> replay the files LoopFrom..LevelCount in a loop
+    /// level + 1 there. A number without a file is skipped; progress levels above the last file replay the last ten in a loop
     /// (<see cref="FileForLevel"/>) and say so on a card ("coming soon"). Plays buildings → floors →
     /// puzzles in file order with one LevelTimer. Puzzle clear: +10 s / +10 coins, then the PERFECT card until CONTINUE.
     /// Oops: −5 s, Oops feedback for LevelRules.OopsAnimSec, then engine.Undo(). FTUE card pauses the timer.
@@ -21,26 +21,25 @@ namespace WaterFlow
     /// </summary>
     public class LevelController : MonoBehaviour
     {
-        /// <summary>Level files there are: Level_1, Level_2 ... up to the first missing number. A new file counts at once.</summary>
-        public static int LevelCount
+        /// <summary>Numbers of the level files there are, in order; numbers may be missing in between. A new file counts at once.</summary>
+        public static List<int> LevelFiles()
         {
-            get
-            {
-                int n = 0;
-                while (Resources.Load<TextAsset>(GamePaths.LevelsResources + "/" + string.Format(GamePaths.LevelFileFormat, n + 1))) n++;
-                return n;
-            }
+            var l = new List<int>();
+            string head = string.Format(GamePaths.LevelFileFormat, "");
+            foreach (var t in Resources.LoadAll<TextAsset>(GamePaths.LevelsResources))
+                if (t.name.StartsWith(head) && int.TryParse(t.name.Substring(head.Length), out int n)) l.Add(n);
+            l.Sort();
+            return l;
         }
-        /// <summary>First level file of the loop played after the last designed level: the last ten levels.</summary>
-        static int LoopFrom(int count) => Mathf.Max(1, count - 9);
 
-        /// <summary>Progress level → level file: 1..LevelCount as is, then the last ten again and again.</summary>
+        /// <summary>Progress level → level file: its own, or the next one there is; after the last file the last ten again and again.</summary>
         public static int FileForLevel(int n)
         {
-            int count = LevelCount;
-            if (n <= count || count == 0) return Mathf.Max(1, n);
-            int from = LoopFrom(count);
-            return from + (n - count - 1) % (count - from + 1);
+            var files = LevelFiles();
+            if (files.Count == 0) return Mathf.Max(1, n);
+            foreach (int f in files) if (f >= n) return f;
+            int last = files[files.Count - 1], loop = Mathf.Min(10, files.Count);
+            return files[files.Count - loop + (n - last - 1) % loop];
         }
 
         public BoardView board;
@@ -58,7 +57,7 @@ namespace WaterFlow
 
         public LevelData Level { get; private set; }
         public int LevelNumber { get; private set; }
-        /// <summary>Level file actually played (differs from LevelNumber above LevelCount).</summary>
+        /// <summary>Level file actually played (differs from LevelNumber after the last file).</summary>
         public int LevelFile { get; private set; }
         public LevelTimer Timer { get; private set; }
         public PuzzleEngine Engine { get; private set; }
@@ -84,6 +83,7 @@ namespace WaterFlow
                 hud.HomePressed += GoHome;
                 hud.SettingsPressed += OpenSettings;
             }
+            if (AdsManager.CanCheatAds) CheatPanel.Create(this);
             // the result screen reloads this scene on "next"; the next level is already saved in Win()
             if (Phase == GamePhase.Loading && LevelNumber == 0 && !StartEditorTest())
                 StartLevel(Mathf.Max(defaultLevel, UseProfile.CurrentLevel));
@@ -107,6 +107,19 @@ namespace WaterFlow
 #endif
         }
 
+        /// <summary>Cheat panel: play any level from any of its turns, and go on from there after a win or a retry.</summary>
+        public void CheatTo(int level, int turn)
+        {
+#if UNITY_EDITOR
+            UnityEditor.SessionState.EraseString(EditorTestKey);
+            _editorTest = false;
+#endif
+            UseProfile.CurrentLevel = level;
+            if (Phase == GamePhase.Won) { ReloadGamePlay(); return; }   // the result screen is over the board
+            StartLevel(level);
+            if (turn > 0) JumpToPuzzle(turn);
+        }
+
         public static LevelData LoadLevelData(int n)
         {
             var ta = Resources.Load<TextAsset>(GamePaths.LevelsResources + "/" + string.Format(GamePaths.LevelFileFormat, n));
@@ -119,8 +132,8 @@ namespace WaterFlow
             if (_flow != null) StopCoroutine(_flow);
             StopAllCoroutines();
             DropCard();
-            LevelNumber = Mathf.Max(1, n);
-            LevelFile = FileForLevel(LevelNumber);
+            LevelFile = FileForLevel(Mathf.Max(1, n));
+            LevelNumber = Mathf.Max(n, LevelFile);   // no file with this number: on to the next one
             Level = LoadLevelData(LevelFile);
             if (Level == null) return;
             _puzzles.Clear();
@@ -255,7 +268,7 @@ namespace WaterFlow
             while (board.PlugInFlight) yield return null;   // the plug touches the port first
             Timer.OnOops();
             if (hud) { hud.ShowOops(OopsText(r.oopsReason), LevelRules.OopsAnimSec); hud.PulseTime(); }
-            board.PlayOops(r.oopsElement, LevelRules.OopsAnimSec, oopsFxPrefab);
+            board.PlayOops(r.oopsElement, LevelRules.OopsAnimSec, oopsFxPrefab, r.oopsReason == OopsReason.WrongLiquid);
             yield return new WaitForSeconds(LevelRules.OopsAnimSec);
             Engine.Undo();
             board.Refresh(true);
@@ -283,6 +296,7 @@ namespace WaterFlow
             float waitUntil = Time.time + 4f;
             yield return new WaitForSeconds(0.25f);   // let the last snap land
             while (!board.FlowSettled && Time.time < waitUntil) yield return null;
+            for (float t = 0f; t < 4f && !autoMode && board.CustomerFilling; t += Time.deltaTime) yield return null;
             yield return new WaitForSeconds(0.1f);
             if (VfxAudio.Instance) VfxAudio.Instance.PlayPuzzleComplete();
             yield return new WaitForSeconds(LevelRules.ClearHoldSec);

@@ -17,6 +17,8 @@ namespace WaterFlow
         // Dragged with no port to connect to, a hose stretches to this many times its resting length, but always to FreeStretchMin
         // pipe widths. The original: 1.4 - 2.3 times, never less than 3.6 - 4.3 widths (maxDragDistance 5 - 6)
         public const float FreeStretch = 1.8f, FreeStretchMin = 3.6f;
+        // Pulled within PortPullFull degrees of the way to a port it reaches that port, from PortPullNone on it is as short as above
+        public const float PortPullFull = 25f, PortPullNone = 50f;
         // The plug lines up this far in front of the port before it plunges. The original offsetBeforeConnect is 2.5; our
         // gaps are one cell, so it is one cap length here
         public const float SnapHover = 1f;

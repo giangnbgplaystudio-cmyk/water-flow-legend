@@ -159,7 +159,7 @@ Mỗi thao tác hợp lệ được đẩy vào stack undo và trả về `Actio
    +---+---+---+---+   ô (col, row): tâm (col + 0.5, row + 0.5); col 0 = trái, row 0 = dưới
    |   |   |   |   |
  0 +---+---+---+---+--> x
-     bồn (0.55, -1.0)        bình góc (N - 0.3, -1.0), miệng ống cứng (N - 0.3, -0.2), van (N - 0.3, -0.5)
+     bồn (0.55, -1.0)        bình góc (N - 0.3, -1.0), miệng ống cứng (N - 0.3, 0.05), van (N - 0.3, -0.35)
 ```
 
 - **Gốc (0,0)** là góc dưới trái của lưới. x hướng phải, y hướng lên (như Unity). View chỉ cần nhân hệ số và cộng offset.
@@ -174,8 +174,9 @@ Mỗi thao tác hợp lệ được đẩy vào stack undo và trả về `Actio
 |---|---|
 | Khớp I | Tây, Đông |
 | Khớp L | Đông, Bắc |
-| Khớp T | Tây, Đông, Nam. Mỗi cổng cách tâm `ArmLen` = 0.29 |
-| Đầu bịt | Tây, cách tâm 0.21 |
+| Khớp T | Tây, Đông, Nam. Mỗi cổng cách tâm `ArmLen` = 0.29; khớp I, L, T xoay được: `TurnArmLen` = 0.5 |
+| T có van | Tây, Đông cách tâm 0.33; chân Nam `ValveLegLen` = 0.75, để thấy ống hai bên tay van |
+| Đầu bịt | Tây, cách tâm `CapPortLen` = 0.38 |
 | Bình giữa tầng | Nam, cách tâm 0.29 |
 | Khách giữa tầng | Bắc, cách tâm 0.29 (ống vào ở trên khung, bố cục ref 2026-12) |
 | Khách khung trên | (0, −1.15) so với tâm |
