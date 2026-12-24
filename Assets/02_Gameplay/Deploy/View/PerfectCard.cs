@@ -9,7 +9,7 @@ namespace WaterFlow
     /// <summary>
     /// "PERFECT" card shown after every solved puzzle (original Gui_Screens_InGame_SegmentResult): the white frame closes in
     /// from outside the screen while the camera pulls back a little (the room itself, HUD included, shows through a hole in the
-    /// card), until it holds a live picture of the customers on a blue screen, emojis burst out of it, two rockets fly up and explode
+    /// card), until it holds a live picture of one customer on a blue screen, emojis burst out of it, two rockets fly up and explode
     /// into stars and confetti, and the player goes on with CONTINUE. The prefab root is saved inactive and one copy is made
     /// per puzzle (<see cref="Open"/>), so the DynamicElement intros start from the final layout. Times are unscaled.
     /// </summary>
@@ -57,16 +57,13 @@ namespace WaterFlow
         float _time;
         bool _emojisOut;
 
-        // the zoom: from the camera as the game left it to the one that puts the customers inside the frame
+        // the zoom: from the camera as the game left it to the one that puts the customer inside the frame
         bool _zooming;
-        Camera _game;
-        Vector3 _camPos, _shotCenter;
-        float _camSize, _aspect, _pxPerUnit;
+        RoomCamera _game;
+        Vector3 _shotCenter;
+        float _aspect, _pxPerUnit;
         Vector2 _shot, _screen;
         HoleImage _ring;
-        SpriteRenderer _room;   // the puzzle's background
-        Vector3 _roomScale;
-        Bounds _roomBounds;
 
         static readonly Color[] ConfettiColors =
         {
@@ -89,9 +86,9 @@ namespace WaterFlow
         {
             for (int i = 0; i < headers.Length; i++) headers[i].SetActive(i == index % headers.Length);
             continueButton.onClick.AddListener(OnContinue);
-            if (!board || !board.cam || !board.TryCustomerBounds(out var b)) { window.gameObject.SetActive(false); return; }
+            if (!board || !board.cam || !board.TryPickCustomer(false, out var b)) { window.gameObject.SetActive(false); return; }
 
-            // the hole of the white frame is the picture itself: the customer's own frame ends up under it. A very wide or tall group gets some room around it instead
+            // the hole of the white frame is the picture itself: the customer's own frame ends up under it. A very wide or tall one gets some room around it instead
             Vector2 shot = b.size;
             float a = Mathf.Clamp(shot.x / Mathf.Max(0.01f, shot.y), aspectRange.x, aspectRange.y);
             shot = new Vector2(Mathf.Max(shot.x, shot.y * a), Mathf.Max(shot.y, shot.x / a));
@@ -106,9 +103,7 @@ namespace WaterFlow
             _shot = shot; _aspect = a; _shotCenter = b.center;
             _screen = ((RectTransform)transform).rect.size;
             _pxPerUnit = size.x / shot.x;
-            _game = board.cam; _camPos = _game.transform.position; _camSize = _game.orthographicSize;
-            _room = Array.Find(board.backgroundTiles, t => t && t.enabled && t.gameObject.activeInHierarchy);
-            if (_room) { _roomScale = _room.transform.localScale; _roomBounds = _room.bounds; }
+            _game = new RoomCamera(board);
             _ring = new GameObject("Ring", typeof(RectTransform)) { layer = frame.gameObject.layer }.AddComponent<HoleImage>();
             _ring.raycastTarget = false;
             var ring = _ring.rectTransform;
@@ -135,20 +130,9 @@ namespace WaterFlow
             rt.anchoredPosition = at - to * s;
             background.SetHole(new Rect(at - size * (0.5f * s), size * s));
 
-            float px0 = _screen.y / (2f * _camSize), px = Mathf.Lerp(px0, _pxPerUnit, k);
-            Vector2 from = (Vector2)(_shotCenter - _camPos) * px0, q = Vector2.Lerp(from, to, k);
-            _game.orthographicSize = _screen.y / (2f * px);
-            _game.transform.position = new Vector3(_shotCenter.x - q.x / px, _shotCenter.y - q.y / px, _camPos.z);
-            CoverView();
-        }
-
-        /// <summary>The background is just as large as the screen: it grows as far as the moving camera would look past its edge.</summary>
-        void CoverView()
-        {
-            if (!_room) return;
-            Vector2 off = _game.transform.position - _roomBounds.center, half = _roomBounds.extents;
-            float h = _game.orthographicSize, w = h * _game.aspect;
-            _room.transform.localScale = _roomScale * Mathf.Max(1f, (Mathf.Abs(off.x) + w) / half.x, (Mathf.Abs(off.y) + h) / half.y);
+            float px0 = _screen.y / (2f * _game.size), px = Mathf.Lerp(px0, _pxPerUnit, k);
+            Vector2 from = (Vector2)(_shotCenter - _game.pos) * px0, q = Vector2.Lerp(from, to, k);
+            _game.Set((Vector2)_shotCenter - q / px, _screen.y / (2f * px));
         }
 
         /// <summary>Gives the game its camera back; from here on a camera of its own draws the picture.</summary>
@@ -157,20 +141,12 @@ namespace WaterFlow
             if (!_zooming) return;
             Zoom(1f);
             _zooming = false;
-            RestoreCamera();
+            _game.Restore();
             background.SetHole(default);
             if (_ring) Destroy(_ring.gameObject);
             frame.GetComponent<Image>().fillCenter = true;
             window.gameObject.SetActive(true);
             OpenView();
-        }
-
-        void RestoreCamera()
-        {
-            if (!_game) return;
-            _game.orthographicSize = _camSize;
-            _game.transform.position = _camPos;
-            if (_room) _room.transform.localScale = _roomScale;
         }
 
         void OpenView()
@@ -180,15 +156,15 @@ namespace WaterFlow
             var format = SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.RGB111110Float) ? RenderTextureFormat.RGB111110Float : RenderTextureFormat.RGB565;
             _rt = new RenderTexture(Mathf.RoundToInt(size.x * 1.25f), Mathf.RoundToInt(size.y * 1.25f), 24, format) { name = "PerfectCardView" };
             _cam = new GameObject("PerfectCardCamera").AddComponent<Camera>();
-            _cam.CopyFrom(_game);
+            _cam.CopyFrom(_game.cam);
             _cam.rect = new Rect(0f, 0f, 1f, 1f);
             _cam.cullingMask &= ~(1 << UiLayer);
-            _cam.depth = _game.depth - 10f;
+            _cam.depth = _game.cam.depth - 10f;
             _cam.targetTexture = _rt;
             _cam.orthographic = true;
             _cam.orthographicSize = _shot.y * 0.5f;
             _cam.aspect = _aspect;
-            _cam.transform.position = new Vector3(_shotCenter.x, _shotCenter.y, _camPos.z);
+            _cam.transform.position = new Vector3(_shotCenter.x, _shotCenter.y, _game.pos.z);
             view.texture = _rt;
         }
 
@@ -220,7 +196,7 @@ namespace WaterFlow
             background.DOFade(0f, FadeOutSec).SetDelay(hold).SetUpdate(true).SetLink(gameObject).OnComplete(() => Destroy(gameObject));
         }
 
-        void OnDestroy() { if (_zooming) RestoreCamera(); ReleaseView(); }
+        void OnDestroy() { if (_zooming) _game.Restore(); ReleaseView(); }
 
         void ReleaseView()
         {

@@ -576,12 +576,13 @@ namespace WaterFlow.EditorTools
 
         void DrawDecor()
         {
-            GUILayout.Label("Kĩ sư và sàn", EditorStyles.miniBoldLabel);
+            GUILayout.Label(BoardView.ShowPlumber ? "Kĩ sư và sàn" : "Sàn", EditorStyles.miniBoldLabel);
             using (new EditorGUILayout.HorizontalScope())
             {
                 var w = LevelWorld.Current;
                 foreach (bool floor in new[] { false, true })
                 {
+                    if (!floor && !BoardView.ShowPlumber) continue;
                     bool shown = !w || SceneDecor.Get(w.Root, floor);
                     if (!GUILayout.Button((shown ? "Chọn " : "Hiện ") + (floor ? "sàn" : "kĩ sư"), GUILayout.Height(28f))) continue;
                     var st = Stage();
@@ -589,7 +590,8 @@ namespace WaterFlow.EditorTools
                     GUIUtility.ExitGUI();
                 }
             }
-            Note("Kéo trong tab Scene để đặt chỗ (sàn chỉ lên xuống). Chưa kéo thì kĩ sư tự đứng cạnh bồn như cũ. Delete = ẩn.\nCỡ, quay mặt, về chỗ tự động: ở mục 3 bên dưới.");
+            Note(!BoardView.ShowPlumber ? "Kéo lên xuống trong tab Scene. Delete = ẩn.\nVề chỗ tự động: ở mục 3 bên dưới."
+                : "Kéo trong tab Scene để đặt chỗ (sàn chỉ lên xuống). Chưa kéo thì kĩ sư tự đứng cạnh bồn như cũ. Delete = ẩn.\nCỡ, quay mặt, về chỗ tự động: ở mục 3 bên dưới.");
 
             GUILayout.Space(4f);
             GUILayout.Label("Hình nền", EditorStyles.miniBoldLabel);

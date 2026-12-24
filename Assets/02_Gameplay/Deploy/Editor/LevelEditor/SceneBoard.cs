@@ -16,7 +16,7 @@ namespace WaterFlow.EditorTools
         const float Magnet = 0.2f;
         /// <summary>Cỡ prefab khi 1 ô = 1 đơn vị scene (prefab vẽ 2 đơn vị / ô).</summary>
         const float ArtScale = 0.5f;
-        const float PipeW = 0.2f;
+        const float PipeW = 0.2f;   // bề dày ống ở BoardView.PipeSize = 1
 
         static ElementLibrary s_elements;
         public static ElementLibrary Elements => s_elements ? s_elements : s_elements = AssetDatabase.LoadAssetAtPath<ElementLibrary>(GamePaths.Data + "/ElementLibrary.asset");
@@ -350,6 +350,7 @@ namespace WaterFlow.EditorTools
             if (view) { view.ApplyAll(); BoardView.ShowTankLiquid(view, d, Elements); BoardView.ShowPipeState(view, d, d.valveOpen); }
             var mouth = new Transform[d.ports.Count];
             Vector3 shift = BoardView.MatchMouths(go, d, 1f, mouth);
+            PipeWater.Thicken(go, BoardView.PipeSize);
             if (ElementKinds.IsCustomer(d.kind)) {
                 BoardView.ShowNeed(go, d, Liquids.Find);
                 BoardView.ShowFrame(go, d, Elements);
@@ -388,7 +389,7 @@ namespace WaterFlow.EditorTools
             {
                 if (h.transform.childCount > 0) Clear(h.transform);
                 s_rope.Clear(); s_rope.Add(p0); s_rope.Add(p3);
-                Line(h.gameObject, 2, PipeW, new Color(0.31f, 0.7f, 0.95f), s_rope);
+                Line(h.gameObject, 2, PipeW * BoardView.PipeSize, new Color(0.31f, 0.7f, 0.95f), s_rope);
                 return;
             }
             var color = Elements.ColorOf(h.color, h.preplugged);
@@ -480,7 +481,8 @@ namespace WaterFlow.EditorTools
         {
             var p = Clone(basis);
             p.elements.Clear(); p.hoses.Clear();
-            p.plumber = SceneDecor.Read(root, false); p.ground = SceneDecor.Read(root, true);
+            if (BoardView.ShowPlumber) p.plumber = SceneDecor.Read(root, false);   // tắt thì giữ nguyên chỗ đã lưu trong file
+            p.ground = SceneDecor.Read(root, true);
             var ids = new Dictionary<LevelPiece, int>();
             var pieces = Pieces(root);
             foreach (var o in pieces)

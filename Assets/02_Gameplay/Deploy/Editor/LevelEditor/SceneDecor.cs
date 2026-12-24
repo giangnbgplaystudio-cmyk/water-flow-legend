@@ -11,7 +11,7 @@ namespace WaterFlow.EditorTools
     public static class SceneDecor
     {
         const string PlumberPath = GamePaths.Prefabs + "/Decor/part_plumber.prefab", FloorPath = GamePaths.Prefabs + "/Decor/part_floor.prefab";
-        const float K = 1f, ArtScale = 0.5f, PipeW = 0.2f;
+        const float K = 1f, ArtScale = 0.5f, PipeW = 0.2f * BoardView.PipeSize;
 
         public static LevelDecor Get(Transform root, bool floor)
         {
@@ -26,7 +26,7 @@ namespace WaterFlow.EditorTools
             foreach (bool floor in new[] { true, false })
             {
                 var from = floor ? p.ground : p.plumber;
-                if (from.mode == DecorData.Hidden) continue;
+                if (from.mode == DecorData.Hidden || (!floor && !BoardView.ShowPlumber)) continue;
                 var d = New(root, floor);
                 if (from.mode != DecorData.Placed) continue;
                 d.placed = true;

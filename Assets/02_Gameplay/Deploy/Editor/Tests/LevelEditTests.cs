@@ -177,6 +177,26 @@ namespace WaterFlow.EditorTools.Tests
         [Test]
         public void Scene_PlumberAndFloor_AutoPlacedHidden()
         {
+            bool was = BoardView.ShowPlumber;
+            BoardView.ShowPlumber = true;
+            try { PlumberAndFloor(); }
+            finally { BoardView.ShowPlumber = was; }
+        }
+
+        [Test]
+        public void Scene_PlumberOff_KeepsHisSavedPlace()
+        {
+            Assert.IsFalse(BoardView.ShowPlumber);
+            var p = Simple(out _);
+            p.plumber = new DecorData { mode = DecorData.Placed, x = 2f, y = 0.5f };
+            SceneBoard.Build(_root, p);
+            Assert.IsNull(SceneDecor.Get(_root, false));
+            p = Read(p);
+            Assert.AreEqual(DecorData.Placed, p.plumber.mode); Assert.AreEqual(2f, p.plumber.x, 1e-4f);
+        }
+
+        void PlumberAndFloor()
+        {
             var basis = Simple(out _);
             var p = Read(basis);
             Assert.AreEqual(DecorData.Auto, p.plumber.mode); Assert.AreEqual(DecorData.Auto, p.ground.mode);

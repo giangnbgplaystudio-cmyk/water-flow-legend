@@ -15,7 +15,7 @@ namespace WaterFlow
     /// (<see cref="FileForLevel"/>) and say so on a card ("coming soon"). Plays buildings → floors →
     /// puzzles in file order with one LevelTimer. Puzzle clear: +10 s / +10 coins, then the PERFECT card until CONTINUE.
     /// Oops: −5 s, Oops feedback for LevelRules.OopsAnimSec, then engine.Undo(). FTUE card pauses the timer.
-    /// Win: stars / coins into the level result screen, then the next level. Time out: lose panel → retry.
+    /// Win: stars / coins into the level result screen, then the next level. Time out: the camera goes to a waiting customer, lose panel → retry.
     /// All moves go through <see cref="TryRotate"/>, <see cref="TryPlug"/>, <see cref="TryUnplug"/>, <see cref="TryValve"/>,
     /// <see cref="Undo"/> (input and the autoplay use the same calls).
     /// </summary>
@@ -53,6 +53,8 @@ namespace WaterFlow
         [Tooltip("FTUE / intro cards (puzzle.ftueText, 'New levels coming soon' loop card). Off: no card, the timer runs at once.")]
         public bool showTutorialCards = false;
         [Tooltip("Seconds the customers' lose animation is seen before the lose popup.")] public float loseAnimTime = 1.5f;
+        [Tooltip("Seconds the camera takes to a customer when the time is out.")] public float loseZoomTime = 0.6f;
+        [Tooltip("Part of the screen's width that customer's picture then fills.")] [Range(0.3f, 1f)] public float loseZoomFill = 0.75f;
 
         public LevelData Level { get; private set; }
         public int LevelNumber { get; private set; }
@@ -72,6 +74,7 @@ namespace WaterFlow
         readonly List<PuzzleData> _puzzles = new List<PuzzleData>();
         Coroutine _flow;
         PerfectCard _card;
+        RoomCamera _loseShot;
 
         void Start()
         {
@@ -139,6 +142,7 @@ namespace WaterFlow
 
         void StartPuzzle(int i)
         {
+            _loseShot?.Restore(); _loseShot = null;   // before the board is laid out for the camera
             PuzzleIndex = i;
             var p = _puzzles[i];
             Engine = new PuzzleEngine(p);
@@ -352,14 +356,24 @@ namespace WaterFlow
         {
             Phase = GamePhase.Lost;
             LevelEnded?.Invoke(false);
-            if (board && board.PlayLose()) StartCoroutine(ShowLoseLater());
-            else if (hud) hud.ShowLose();
+            StartCoroutine(LoseRoutine());
         }
 
-        /// <summary>The popup covers the customers: let their lose animation be seen first.</summary>
-        IEnumerator ShowLoseLater()
+        /// <summary>The camera goes to a customer left without water; the popup covers the customers, so their lose animation is seen first.</summary>
+        IEnumerator LoseRoutine()
         {
-            yield return new WaitForSeconds(loseAnimTime);
+            if (board && board.cam && board.TryPickCustomer(true, out var box))
+            {
+                board.PlayLose();
+                _loseShot = new RoomCamera(board);
+                for (float t = 0f; t < loseZoomTime; t += Time.deltaTime)
+                {
+                    _loseShot.Focus(box, loseZoomFill, Mathf.SmoothStep(0f, 1f, t / loseZoomTime));
+                    yield return null;
+                }
+                _loseShot.Focus(box, loseZoomFill, 1f);
+                yield return new WaitForSeconds(loseAnimTime);
+            }
             if (hud) hud.ShowLose();
         }
     }

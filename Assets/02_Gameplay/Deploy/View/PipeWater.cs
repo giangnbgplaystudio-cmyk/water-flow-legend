@@ -53,7 +53,7 @@ namespace WaterFlow
                 var go = new GameObject(sr.name + "_Water");
                 go.transform.SetParent(sr.transform, false);
                 var w = go.AddComponent<SpriteRenderer>();
-                w.sprite = fill;
+                w.sprite = CutLike(fill, sr.sprite);
                 w.drawMode = sr.drawMode;
                 if (sr.drawMode != SpriteDrawMode.Simple) w.size = sr.size;
                 w.sortingLayerID = sr.sortingLayerID;
@@ -173,9 +173,32 @@ namespace WaterFlow
             Length = Mathf.Max(0.01f, longest);
         }
 
-        // ------------------------------------------------------------------ shorter arms
+        // ------------------------------------------------------------------ thicker pipes, shorter arms
 
-        static readonly Dictionary<(Sprite, float), Sprite> s_short = new Dictionary<(Sprite, float), Sprite>();
+        /// <summary>Art mounted on a pipe: it grows with the pipe about its own pivot.</summary>
+        static readonly string[] s_mounted = { "pipe_mouth", "pipe_flange", "end_cap", "rotate_knob", "valve_closed", "valve_open", "valve_lever", "arrow", "timer_ring" };
+
+        /// <summary>Draws the pipework of an element (pipes, joints, collars, everything mounted on them and the liquid art in them)
+        /// <paramref name="k"/> times as thick. Every arm still ends where it did: the straight pipes get a shorter tiled size,
+        /// the ends of elbow / tee / cross art are cut off. Collars grow about the end of their pipe.</summary>
+        public static void Thicken(GameObject root, float k)
+        {
+            float cut = 1f - 1f / k;
+            foreach (var sr in root.GetComponentsInChildren<SpriteRenderer>(true))
+            {
+                if (!sr.sprite || PipeShadow.Is(sr)) continue;
+                string n = sr.sprite.name;
+                var b = sr.sprite.bounds;
+                if (n.StartsWith("pipe_straight")) sr.size = new Vector2(sr.size.x / k, sr.size.y);
+                else if (n.StartsWith("pipe_elbow")) sr.sprite = Cut(sr.sprite, -b.min.x * cut, 0f, -b.min.y * cut, 0f);
+                else if (n.StartsWith("joint_tee")) sr.sprite = Cut(sr.sprite, -b.min.x * cut, b.max.x * cut, -b.min.y * cut, 0f);
+                else if (n.StartsWith("joint_cross")) sr.sprite = Cut(sr.sprite, -b.min.x * cut, b.max.x * cut, -b.min.y * cut, b.max.y * cut);
+                else if (System.Array.IndexOf(s_mounted, n) < 0) continue;
+                sr.transform.localScale *= k;
+            }
+        }
+
+        static readonly Dictionary<(Sprite, RectInt), Sprite> s_short = new Dictionary<(Sprite, RectInt), Sprite>();
 
         /// <summary>Shorten every open arm of a one-cell pipe by <paramref name="trim"/> sprite units: straight pipes by their
         /// tiled size, elbow / tee / cross art by cutting the straight ends off.</summary>
@@ -186,22 +209,35 @@ namespace WaterFlow
                 if (!sr.sprite || PipeShadow.Is(sr)) continue;
                 string n = sr.sprite.name;
                 if (n.StartsWith("pipe_straight")) { if (sr.size.x > 3f * trim) sr.size = new Vector2(sr.size.x - 2f * trim, sr.size.y); }
-                else if (n.StartsWith("pipe_elbow")) sr.sprite = Cut(sr.sprite, trim, true, false, true, false);
-                else if (n.StartsWith("joint_tee")) sr.sprite = Cut(sr.sprite, trim, true, true, true, false);
-                else if (n.StartsWith("joint_cross")) sr.sprite = Cut(sr.sprite, trim, true, true, true, true);
+                else if (n.StartsWith("pipe_elbow")) sr.sprite = Cut(sr.sprite, trim, 0f, trim, 0f);
+                else if (n.StartsWith("joint_tee")) sr.sprite = Cut(sr.sprite, trim, trim, trim, 0f);
+                else if (n.StartsWith("joint_cross")) sr.sprite = Cut(sr.sprite, trim, trim, trim, trim);
             }
         }
 
-        static Sprite Cut(Sprite src, float trim, bool left, bool right, bool bottom, bool top)
+        /// <summary>The sprite without so much (sprite units) of each side.</summary>
+        static Sprite Cut(Sprite src, float left, float right, float bottom, float top)
         {
-            if (s_short.TryGetValue((src, trim), out var done) && done) return done;
-            float px = Mathf.Round(trim * src.pixelsPerUnit);
-            Rect r = src.rect;
-            var cut = Rect.MinMaxRect(r.xMin + (left ? px : 0f), r.yMin + (bottom ? px : 0f), r.xMax - (right ? px : 0f), r.yMax - (top ? px : 0f));
-            Vector2 pivot = r.position + src.pivot - cut.position;
-            var s = Sprite.Create(src.texture, cut, new Vector2(pivot.x / cut.width, pivot.y / cut.height), src.pixelsPerUnit, 0, SpriteMeshType.FullRect);
+            int Px(float trim) => Mathf.RoundToInt(trim * src.pixelsPerUnit);
+            var r = src.rect;
+            int x = (int)r.xMin + Px(left), y = (int)r.yMin + Px(bottom);
+            return Part(src, new RectInt(x, y, (int)r.xMax - Px(right) - x, (int)r.yMax - Px(top) - y));
+        }
+
+        /// <summary>The liquid art cut like the pipe art it lies in (both are drawn on the same canvas).</summary>
+        static Sprite CutLike(Sprite fill, Sprite pipe)
+        {
+            var r = pipe.rect;
+            return r.size == fill.rect.size ? fill : Part(fill, new RectInt((int)r.x, (int)r.y, (int)r.width, (int)r.height));
+        }
+
+        static Sprite Part(Sprite src, RectInt cut)
+        {
+            if (s_short.TryGetValue((src, cut), out var done) && done) return done;
+            Vector2 pivot = src.rect.position + src.pivot - cut.position;
+            var s = Sprite.Create(src.texture, new Rect(cut.x, cut.y, cut.width, cut.height), new Vector2(pivot.x / cut.width, pivot.y / cut.height), src.pixelsPerUnit, 0, SpriteMeshType.FullRect);
             s.name = src.name;
-            s_short[(src, trim)] = s;
+            s_short[(src, cut)] = s;
             return s;
         }
     }

@@ -48,7 +48,7 @@ namespace WaterFlow
         public float armTrim = 0.13f;
         [Tooltip("Pipe fill sprites (<pipe sprite>_fill): the liquid in every rigid pipe.")]
         public Sprite[] pipeFills = new Sprite[0];
-        [Tooltip("How far (board units) the pipe cap and the hose plug go into each other when connected, clear margin of both sprites " +
+        [Tooltip("How far (board units, at pipe size 1) the pipe cap and the hose plug go into each other when connected, clear margin of both sprites " +
                  "included (~0.021): just enough for the two outlines to touch. More, and the collars overlap.")]
         public float capOverlap = 0.028f;
 
@@ -89,8 +89,8 @@ namespace WaterFlow
                 }
                 _shadowMat = new Material(src) { name = "sprite_shadow (board)", hideFlags = HideFlags.DontSave };
             }
-            _shadowMat.SetFloat(ShadowDropId, pipeShadowDrop * ElementScale);
-            _shadowMat.SetFloat(ShadowSideId, pipeShadowSide * ElementScale);
+            _shadowMat.SetFloat(ShadowDropId, pipeShadowDrop * PipeSize * ElementScale);
+            _shadowMat.SetFloat(ShadowSideId, pipeShadowSide * PipeSize * ElementScale);
             return _shadowMat;
         }
 
@@ -99,8 +99,11 @@ namespace WaterFlow
         // prefab geometry: element prefabs at scale 0.55 have 1 board unit = 1.1 world (2 prefab units per cell:
         // pipe d_1 0.4 u = 0.2 cell, joint arms 0.58 u = BoardGeometry.ArmLen 0.29 -> mouth pivots)
         const float PrefabBaseScale = 0.55f, PrefabWorldPerBoard = 1.1f;
+        /// <summary>How much thicker than the prefab art every pipe, collar and hose is drawn (game and level editor). The ports,
+        /// the pictures and the tanks stay where and as big as they are.</summary>
+        public const float PipeSize = 1.2f;
         /// <summary>World thickness of a rigid pipe (d_1, 0.4 prefab units).</summary>
-        public float PipeWorld => 0.4f * ElementScale;
+        public float PipeWorld => 0.4f * PipeSize * ElementScale;
         // Part sprites (PPU 140) at scale 1 <-> the hose art drawn at 2.76: hose at scale (elementScale / 2.76)
         const float HoseArtScale = 2.76f;
         /// <summary>Hose feel distances (snap, finger lift) in world units: they follow the board, not the drawn hose size.</summary>
@@ -109,11 +112,11 @@ namespace WaterFlow
         /// <summary>Size set by hand on the prefab's root: 0.55 = 1 (one cell), 0.8 = drawn 1.45x around the element's own centre.</summary>
         public static float SizeOf(GameObject prefab) => prefab ? prefab.transform.localScale.x / PrefabBaseScale : 1f;
 
-        /// <summary>Same for a hose: the root scale of hose_spring / hose_spring_preplugged times that of its rope prefab.</summary>
+        /// <summary>Same for a hose: the root scale of hose_spring / hose_spring_preplugged times that of its rope prefab, as thick as the pipes.</summary>
         public static float HoseSizeOf(ElementLibrary lib, bool preplugged, GameObject ropePrefab)
         {
             var def = lib ? lib.Find(preplugged ? ElementIds.HosePreplugged : ElementIds.HoseSpring) : null;
-            return SizeOf(def != null ? def.prefab2D : null) * (ropePrefab ? ropePrefab.transform.localScale.x : 1f);
+            return PipeSize * SizeOf(def != null ? def.prefab2D : null) * (ropePrefab ? ropePrefab.transform.localScale.x : 1f);
         }
 
         public float K { get; private set; } = 1f;
@@ -292,6 +295,9 @@ namespace WaterFlow
             Refresh(false);
         }
 
+        /// <summary>The plumber on the floor, in the game and the level editor. Off: his place saved in the level files stays there.</summary>
+        public static bool ShowPlumber = false;
+
         GameObject _plumber;
 
         void BuildDecor(PuzzleData data)
@@ -316,12 +322,12 @@ namespace WaterFlow
             {
                 var f = Instantiate(floorPrefab, group);
                 f.name = "Floor";
-                FloorSpan(N, data.elements.Select(e => (e.kind, new Vector2(e.x, e.y))), data.plumber.mode == DecorData.Placed, out float left, out float right);
+                FloorSpan(N, data.elements.Select(e => (e.kind, new Vector2(e.x, e.y))), ShowPlumber && data.plumber.mode == DecorData.Placed, out float left, out float right);
                 float half = FitFloor(f, right - left, K, ElementScale);
                 f.transform.position = B2W((left + right) * 0.5f, FloorTop(data)) - new Vector3(0f, half, 0f);
             }
             _plumber = null;
-            if (plumberPrefab && data.plumber.mode != DecorData.Hidden)
+            if (ShowPlumber && plumberPrefab && data.plumber.mode != DecorData.Hidden)
             {
                 _plumber = Instantiate(plumberPrefab, group);
                 _plumber.name = "Plumber";
@@ -518,6 +524,7 @@ namespace WaterFlow
             e.mouth = new Transform[np];
             e.leakAnchor = new Transform[np];
             e.offset0 = MatchMouths(go, d, K, e.mouth) * size;
+            PipeWater.Thicken(go, PipeSize);
             go.transform.localScale = Vector3.one * e.scale;
             int lanes = Mathf.Max(1, np);
             e.fill = new float[lanes]; e.tail = new float[lanes]; e.liquid = new int[lanes]; e.inPort = new int[lanes]; e.wet = new bool[lanes]; e.reached = new bool[lanes];
@@ -562,8 +569,15 @@ namespace WaterFlow
                 }
             }
             bool oneCell = e.shape != null && e.shape.trim;
-            if (oneCell) PipeWater.ShortenArms(go, armTrim);
-            foreach (var m in e.mouth) if (m) m.position -= m.right * (mouthSleeve * K * size + (oneCell ? armTrim * e.scale : 0f));
+            if (oneCell) PipeWater.ShortenArms(go, armTrim / PipeSize);
+            foreach (var m in e.mouth)
+            {
+                if (!m) continue;
+                // a thicker cap is longer too: it grows back over its pipe, the open end stays where it was
+                var cap = m.GetComponent<SpriteRenderer>();
+                float longer = cap && cap.sprite ? cap.sprite.bounds.max.x * (1f - 1f / PipeSize) * Mathf.Abs(m.lossyScale.x) : 0f;
+                m.position -= m.right * (mouthSleeve * K * size + longer + (oneCell ? armTrim * e.scale : 0f));
+            }
             if (e.shape != null && e.shape.twoPipes)
             {
                 bool Second(SpriteRenderer r) => e.shape.secondBelow ? r.transform.localPosition.y < 0f : r.sortingOrder >= 10;
@@ -698,23 +712,25 @@ namespace WaterFlow
         /// <summary>Share of a customer's short side taken by its own frame, rounded inner corners included.</summary>
         const float CustomerFrameInset = 0.12f;
 
-        /// <summary>World rect around the pictures of all customers, inside their own frames: the white frame of the PERFECT card
-        /// closes in to exactly this and so covers the customers' frames.</summary>
-        public bool TryCustomerBounds(out Bounds b)
+        /// <summary>The customer the camera looks at when the puzzle is won or lost, a random one if there are several: world rect of
+        /// the picture inside its own frame (the white frame of the PERFECT card closes in to exactly this and so covers it).</summary>
+        /// <param name="unserved">Only customers still waiting (lost).</param>
+        public bool TryPickCustomer(bool unserved, out Bounds b)
         {
-            b = default; bool any = false;
+            b = default; int n = 0;
             foreach (var e in elems)
             {
                 if (!ElementKinds.IsCustomer(e.d.kind) || !e.go) continue;
+                if (unserved && e.view && e.view.CurrentState == ElementState.Happy) continue;
                 var pic = PictureOf(e.go);
                 var frame = pic ? pic.Find(ElementPart.CustomerFrame) : null;
                 Bounds c;
                 if (frame && frame.TryGetComponent<SpriteRenderer>(out var sr) && sr.sprite) c = sr.bounds;
                 else if (!TryBounds(e.go, out c, r => IsPipePart(r) || IsVfx(r.transform))) continue;
                 c.Expand(new Vector3(-2f, -2f, 0f) * (CustomerFrameInset * Mathf.Min(c.size.x, c.size.y)));
-                if (!any) { b = c; any = true; } else b.Encapsulate(c);
+                if (Random.Range(0, ++n) == 0) b = c;   // each of the n so far is as likely
             }
-            return any;
+            return n > 0;
         }
 
         /// <summary>A customer who wants something else than the usual (CustomerTable) shows the icons of the wanted liquids in the
@@ -899,7 +915,8 @@ namespace WaterFlow
             var sr = head.AddComponent<SpriteRenderer>();
             sr.sprite = lib.showerHead;
             sr.sortingOrder = 17;   // over the pipe and its water
-            head.transform.position = new Vector3(end.x, end.y - 0.35f * lib.showerHead.bounds.size.y * go.transform.lossyScale.y, 0f);
+            head.transform.localScale = Vector3.one * PipeSize;
+            head.transform.position = new Vector3(end.x, end.y - 0.35f * lib.showerHead.bounds.size.y * head.transform.lossyScale.y, 0f);
         }
 
         /// <summary>tank_mid in the ref layout: the bottle sits in a dark-blue framed box (its pipe runs out of the box).</summary>
@@ -1012,13 +1029,14 @@ namespace WaterFlow
             hv.pipe.transform.SetParent(_root.Find(ElementKinds.PipeGroup), false);
             var go = new GameObject(ElementPart.Straight);
             go.transform.SetParent(hv.pipe.transform, false);
-            go.transform.localScale = Vector3.one * ElementScale;
+            float thick = ElementScale * PipeSize;
+            go.transform.localScale = Vector3.one * thick;
             go.transform.SetPositionAndRotation((p0 + p1) * 0.5f, Quaternion.Euler(0f, 0f, Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg));
             var sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = src.sprite; sr.sharedMaterial = src.sharedMaterial;
             sr.sortingLayerID = src.sortingLayerID; sr.sortingOrder = src.sortingOrder;
             sr.drawMode = SpriteDrawMode.Tiled;
-            sr.size = new Vector2((p1 - p0).magnitude / ElementScale, src.sprite.bounds.size.y);
+            sr.size = new Vector2((p1 - p0).magnitude / thick, src.sprite.bounds.size.y);
             hv.pipeWater = new PipeWater(hv.pipe, pipeFills);
             PipeShadow.AddDrop(hv.pipe, ShadowMat(), pipeShadowColor, pipeShadowOrder, pipeShadowGrow);
             return hv;
@@ -1072,7 +1090,7 @@ namespace WaterFlow
             rope.lastPoint.position = rest;
             rope.lastPoint.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(rdir.y, rdir.x) * Mathf.Rad2Deg);
 
-            rope.minOffsetFromStart = MinHose * PipeWorld * size;
+            rope.minOffsetFromStart = MinHose * PipeWorld * size / PipeSize;   // both are PipeSize thicker
             rope.minLength = d.minLength * K;
             rope.sortingLayerName2D = "Default"; rope.sortingOrder2D = hv.order;
             rope.shadowSortingLayerName2D = "Default"; rope.shadowSortingOrder2D = pipeShadowOrder;
@@ -1086,7 +1104,7 @@ namespace WaterFlow
             rope.SetSorting2D("Default", hv.order, pipeShadowOrder);
             ShadePlug(rope.startConnectorMesh, -outward);
             ShadePlug(rope.movableConnectorMesh, Vector2.zero);
-            rope.shadeReach = pipeShadeReach * ElementScale / s; rope.shadeAlpha = ShadeDark * pipeShadeAlpha;
+            rope.shadeReach = pipeShadeReach * PipeSize * ElementScale / s; rope.shadeAlpha = ShadeDark * pipeShadeAlpha;
 
             hv.endT = new GameObject("HoseTarget" + index).transform;
             hv.endT.SetParent(_root.Find(ElementKinds.PipeGroup), false);
@@ -1099,7 +1117,7 @@ namespace WaterFlow
         void ShadePlug(Renderer plug, Vector2 toPipe)
         {
             if (!(plug is SpriteRenderer sr) || !sr.sprite) return;
-            float k = ElementScale / Mathf.Max(1e-4f, Mathf.Abs(sr.transform.lossyScale.x));   // prefab units of the pipes -> of the plug
+            float k = PipeSize * ElementScale / Mathf.Max(1e-4f, Mathf.Abs(sr.transform.lossyScale.x));   // prefab units of the pipes -> of the plug
             PipeShadow.AddDrop(sr, ShadowMat(), pipeShadowColor, pipeShadowOrder, pipeShadowGrow * k);
             if (toPipe != Vector2.zero)
                 PipeShadow.AddShade(sr.transform, pipeShade, pipeShadeAlpha, pipeShadeReach, Vector2.Dot(sr.transform.right, toPipe) > 0f ? 1 : -1, k);
@@ -1419,7 +1437,7 @@ namespace WaterFlow
         public OverlapStats MeasureOverlaps(System.Text.StringBuilder log = null, string tag = "")
         {
             var st = new OverlapStats();
-            float tol = 0.03f * PipeWorld, hoseHalf = HoseClash.HoseR * K;
+            float tol = 0.03f * PipeWorld, hoseHalf = HoseClash.HoseR * PipeSize * K;
             // owners: 0..E-1 elements, E = plumber, E+1 = shared frame
             int E = elems.Count;
             var parts = new List<KeyValuePair<int, Obb>>();
@@ -1627,7 +1645,7 @@ namespace WaterFlow
         /// <summary>Where the plug centre of a connected hose sits: always IN FRONT of the pipe cap, the two wide faces touching,
         /// both collars whole (ref art, Flow Legends). Never on top of the cap.</summary>
         public Vector3 PlugPoint(int h, int e, int p) =>
-            MouthCenter(elems[e], p) + (Vector3)(PortOutward(elems[e], p) * (CapHalf(elems[e], p) + hoses[h].plugHalf - capOverlap * K));
+            MouthCenter(elems[e], p) + (Vector3)(PortOutward(elems[e], p) * (CapHalf(elems[e], p) + hoses[h].plugHalf - capOverlap * PipeSize * K));
 
         /// <summary>Contact point of the pipe cap and the plug.</summary>
         Vector3 JunctionPoint(int e, int p) => MouthCenter(elems[e], p) + (Vector3)(PortOutward(elems[e], p) * CapHalf(elems[e], p));
@@ -1775,13 +1793,11 @@ namespace WaterFlow
 
         bool Pours(Transform end) => end && _leaking.Contains(end);
 
-        /// <summary>Out of time: every customer still without water plays its lose animation. False: nobody has one.</summary>
-        public bool PlayLose()
+        /// <summary>Out of time: every customer still without water plays its lose animation, if it has one.</summary>
+        public void PlayLose()
         {
-            bool any = false;
             foreach (var e in elems)
-                if (e.anim && e.anim.lose.Length > 0 && e.view && e.view.CurrentState != ElementState.Happy) any |= e.anim.Show(CustomerMood.Lose);
-            return any;
+                if (e.anim && e.anim.lose.Length > 0 && e.view && e.view.CurrentState != ElementState.Happy) e.anim.Show(CustomerMood.Lose);
         }
 
         /// <summary>Joint tap: the knob presses in and springs back (ConnectorBlink-style OutCubic/InCubic) with the
