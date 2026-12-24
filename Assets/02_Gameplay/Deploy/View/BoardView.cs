@@ -50,6 +50,47 @@ namespace WaterFlow
         public Sprite[] pipeFills = new Sprite[0];
         [Tooltip("Overlap (board units) of the pipe cap and the hose plug when connected: their outlines merge.")]
         public float capOverlap = 0.012f;
+        [Tooltip("Ref art: the hose plug sits ON the pipe cap and hides it, so a junction shows one collar in the hose's " +
+                 "colour - the same at both ends of the hose. Off: plug in front of the cap, both collars visible.")]
+        public bool plugCoversCap = true;
+
+        [Header("Shadows (ref art)")]
+        [Tooltip("WaterFlow/SpriteShadow2D material: the drop shadow of the pipes. Empty = looked up by shader name.")]
+        public Material pipeShadowMaterial;
+        [Tooltip("Colour of the pipe drop shadow; the same one the hoses use (hose_*.mat _ShadowColor), its alpha is the strength.")]
+        public Color pipeShadowColor = PipeShadow.DefaultColor;
+        [Tooltip("How far (prefab units) the pipe shadow is dropped under the art. The hoses drop theirs by 0.51 hose units.")]
+        public float pipeShadowDrop = 0.085f;
+        [Tooltip("Sorting order of every pipe shadow: under all pipe art (0..8), over the floor (-5).")]
+        public int pipeShadowOrder = -3;
+        [Tooltip("Pipe/Basic/pipe_shade.png: the contact shadow a collar throws on the pipe running into it.")]
+        public Sprite pipeShade;
+        [Tooltip("Strength of that contact shadow (multiplies the art, which is already a soft 11% black).")]
+        [Range(0f, 1f)] public float pipeShadeAlpha = 1f;
+        [Tooltip("Gap (prefab units) between the mouth pivot and the near edge of the contact shadow.")]
+        public float pipeShadeInset = 0.033f;
+
+        Material _shadowMat;
+
+        /// <summary>Shared material of the pipe drop shadows, with the drop scaled to the board.</summary>
+        Material ShadowMat()
+        {
+            if (!_shadowMat)
+            {
+                var src = pipeShadowMaterial;
+                if (!src)
+                {
+                    var sh = Shader.Find("WaterFlow/SpriteShadow2D");
+                    if (!sh) return null;
+                    src = new Material(sh);
+                }
+                _shadowMat = new Material(src) { name = "sprite_shadow (board)", hideFlags = HideFlags.DontSave };
+            }
+            _shadowMat.SetFloat(ShadowDropId, pipeShadowDrop * ElementScale);
+            return _shadowMat;
+        }
+
+        static readonly int ShadowDropId = Shader.PropertyToID("_ShadowDrop");
 
         // prefab geometry: element prefabs at scale 0.55 have 1 board unit = 1.1 world (2 prefab units per cell:
         // pipe d_1 0.4 u = 0.2 cell, joint arms 0.58 u = BoardGeometry.ArmLen 0.29 -> mouth pivots)
@@ -387,7 +428,7 @@ namespace WaterFlow
             _obstacles.Clear();
             foreach (var e in elems)
                 foreach (var r in e.go.GetComponentsInChildren<SpriteRenderer>(false))
-                    if (r.enabled && r.sprite && !(skipHoses && UnderHose(r.transform)) && !IsVfx(r.transform)) _obstacles.Add(new KeyValuePair<int, Bounds>(e.d.id, r.bounds));
+                    if (r.enabled && r.sprite && !(skipHoses && UnderHose(r.transform)) && !IsVfx(r.transform) && !PipeShadow.Is(r)) _obstacles.Add(new KeyValuePair<int, Bounds>(e.d.id, r.bounds));
             foreach (var h in _rigid.Values) if (h.pipe) _obstacles.Add(new KeyValuePair<int, Bounds>(-3, h.pipe.GetComponentInChildren<SpriteRenderer>().bounds));
             if (_plumber)
                 foreach (var r in _plumber.GetComponentsInChildren<SpriteRenderer>(false))
@@ -526,6 +567,9 @@ namespace WaterFlow
             }
             else e.water = new[] { new PipeWater(go, pipeFills) };
             if (d.kind == ElementKinds.Tub) AddTankLiquid(e);
+            // last: the shadows copy the art as it is now (arms already shortened) and no other pass may see them
+            PipeShadow.AddDrop(go, ShadowMat(), pipeShadowColor, pipeShadowOrder);
+            foreach (var m in e.mouth) PipeShadow.AddShade(m, pipeShade, pipeShadeAlpha, pipeShadeInset);
             return e;
         }
 
@@ -863,7 +907,7 @@ namespace WaterFlow
             var box = Rect.MinMaxRect(Mathf.Max(b.min.x - pad, c.x - 0.47f * K), Mathf.Max(b.min.y - pad, c.y - 0.2f * K),
                                       Mathf.Min(b.max.x + pad, c.x + 0.45f * K), Mathf.Min(b.max.y + pad, c.y + 0.4f * K));
             int minOrder = int.MaxValue;
-            foreach (var r in e.go.GetComponentsInChildren<SpriteRenderer>(true)) minOrder = Mathf.Min(minOrder, r.sortingOrder);
+            foreach (var r in e.go.GetComponentsInChildren<SpriteRenderer>(true)) if (!PipeShadow.Is(r)) minOrder = Mathf.Min(minOrder, r.sortingOrder);
             if (minOrder == int.MaxValue) minOrder = 0;
             var holder = new GameObject("MidFrame").transform;
             holder.SetParent(e.go.transform, false);
@@ -972,6 +1016,7 @@ namespace WaterFlow
             sr.drawMode = SpriteDrawMode.Tiled;
             sr.size = new Vector2((p1 - p0).magnitude / ElementScale, src.sprite.bounds.size.y);
             hv.pipeWater = new PipeWater(hv.pipe, pipeFills);
+            PipeShadow.AddDrop(hv.pipe, ShadowMat(), pipeShadowColor, pipeShadowOrder);
             return hv;
         }
 
@@ -1250,7 +1295,7 @@ namespace WaterFlow
             {
                 if (n > 1) Place(e, -90f * r);
                 foreach (var sr in e.go.GetComponentsInChildren<SpriteRenderer>(false))
-                    if (sr.enabled && sr.sprite && !UnderHose(sr.transform) && !IsVfx(sr.transform)) list.Add(sr.bounds);
+                    if (sr.enabled && sr.sprite && !UnderHose(sr.transform) && !IsVfx(sr.transform) && !PipeShadow.Is(sr)) list.Add(sr.bounds);
             }
             if (n > 1) Place(e, keep);
             return list;
@@ -1360,7 +1405,7 @@ namespace WaterFlow
             var tubPipe = new HashSet<int>();   // indices in parts: tub tap pipes (plumber stands behind them)
             for (int i = 0; i < E; i++)
                 foreach (var sr in elems[i].go.GetComponentsInChildren<SpriteRenderer>(false))
-                    if (!UnderHose(sr.transform) && !IsVfx(sr.transform) && !UnderHighlight(sr.transform) && TryObb(sr, out var o))
+                    if (!UnderHose(sr.transform) && !IsVfx(sr.transform) && !UnderHighlight(sr.transform) && !PipeShadow.Is(sr) && TryObb(sr, out var o))
                     {
                         if (elems[i].d.kind == ElementKinds.Tub && IsPipePart(sr)) tubPipe.Add(parts.Count);
                         parts.Add(new KeyValuePair<int, Obb>(i, o));
@@ -1371,7 +1416,7 @@ namespace WaterFlow
             var frame = _root ? _root.Find(ElementKinds.CustomerGroup + "/CustomerFrame") : null;
             if (frame)
                 foreach (var sr in frame.GetComponentsInChildren<SpriteRenderer>(false))
-                    if (sr.name != "Shadow" && TryObb(sr, out var o)) parts.Add(new KeyValuePair<int, Obb>(E + 1, o));
+                    if (!PipeShadow.Is(sr) && TryObb(sr, out var o)) parts.Add(new KeyValuePair<int, Obb>(E + 1, o));
             string Who(int k) => k == E ? "plumber" : k == E + 1 ? "frame" : "e" + elems[k].d.id + ":" + elems[k].d.prefabId;
             bool Exempt(int a, int b, int ia, int ib)
             {
@@ -1473,7 +1518,7 @@ namespace WaterFlow
                 {
                     tubBody = new List<Bounds>();
                     foreach (var sr in e.go.GetComponentsInChildren<SpriteRenderer>(false))
-                        if (sr.enabled && sr.sprite && !IsPipePart(sr) && !IsVfx(sr.transform) && !UnderHose(sr.transform)) tubBody.Add(sr.bounds);
+                        if (sr.enabled && sr.sprite && !IsPipePart(sr) && !IsVfx(sr.transform) && !UnderHose(sr.transform) && !PipeShadow.Is(sr)) tubBody.Add(sr.bounds);
                 }
             for (int i = 0; i < boxes.Count; i++)
                 for (int j = i + 1; j < boxes.Count; j++)
@@ -1558,10 +1603,12 @@ namespace WaterFlow
             var w = sr.transform.TransformPoint(c); w.z = 0f; return w;
         }
 
-        /// <summary>Where the plug centre of a connected hose sits: in front of the pipe cap, the two wide faces touching
-        /// (both caps stay visible, as in Flow Legends).</summary>
+        /// <summary>Where the plug centre of a connected hose sits. <see cref="plugCoversCap"/> (the ref art): right on the
+        /// pipe cap, which is hidden, so a junction shows ONE collar in the hose's colour at either end of the hose.
+        /// Off: in front of the cap, the two wide faces touching (both caps stay visible, as in Flow Legends).</summary>
         public Vector3 PlugPoint(int h, int e, int p) =>
-            MouthCenter(elems[e], p) + (Vector3)(PortOutward(elems[e], p) * (CapHalf(elems[e], p) + hoses[h].plugHalf - capOverlap * K));
+            plugCoversCap ? MouthCenter(elems[e], p)
+                          : MouthCenter(elems[e], p) + (Vector3)(PortOutward(elems[e], p) * (CapHalf(elems[e], p) + hoses[h].plugHalf - capOverlap * K));
 
         /// <summary>Contact point of the pipe cap and the plug.</summary>
         Vector3 JunctionPoint(int e, int p) => MouthCenter(elems[e], p) + (Vector3)(PortOutward(elems[e], p) * CapHalf(elems[e], p));
@@ -2087,11 +2134,22 @@ namespace WaterFlow
                 {
                     var m = e.mouth[p]; if (!m) continue;
                     var sr = m.GetComponent<SpriteRenderer>(); if (!sr) continue;
-                    bool anchor = false;
+                    // hoseCap: a hose clamps its own cap over this port. bare: a rigid pipe runs straight out of it,
+                    // nothing is drawn there at all - and with no collar there is nothing to throw a contact shadow.
+                    bool hoseCap = false, bare = false;
                     foreach (var h in hoses)
-                        if (h.d.Rigid ? h.plugE == e.d.id && h.plugP == p || h.flush && h.d.anchorElement == e.d.id && h.d.anchorPort == p
-                            : h.d.anchorElement == e.d.id && h.d.anchorPort == p) { anchor = true; break; }
-                    sr.enabled = !anchor;
+                    {
+                        if (h.d.Rigid)
+                        {
+                            if (h.plugE == e.d.id && h.plugP == p || h.flush && h.d.anchorElement == e.d.id && h.d.anchorPort == p) { bare = true; break; }
+                        }
+                        else if (h.d.anchorElement == e.d.id && h.d.anchorPort == p) { hoseCap = true; break; }
+                        // a landed plug is drawn over the cap (plugCoversCap): one collar, the hose's colour
+                        else if (plugCoversCap && h.plugE == e.d.id && h.plugP == p && h.landed && !h.dragging) { hoseCap = true; break; }
+                    }
+                    sr.enabled = !(hoseCap || bare);
+                    var shade = m.Find(PipeShadow.ShadeName);
+                    if (shade) shade.gameObject.SetActive(!bare);
                 }
         }
 

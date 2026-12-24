@@ -40,6 +40,7 @@ namespace WaterFlow
         public PipeWater(GameObject root, Sprite[] fills, System.Predicate<SpriteRenderer> mine = null)
         {
             var all = root.GetComponentsInChildren<SpriteRenderer>(true);
+            all = System.Array.FindAll(all, r => !PipeShadow.Is(r));   // the shadows are a copy of the pipe art, not a pipe
             if (mine != null) all = System.Array.FindAll(all, r => r.gameObject.activeInHierarchy && mine(r));
             else foreach (var sr in all) if (sr.sprite && sr.sprite.name.EndsWith("_fill")) Add(sr);
             if (Any) return;
@@ -182,7 +183,7 @@ namespace WaterFlow
         {
             foreach (var sr in root.GetComponentsInChildren<SpriteRenderer>(true))
             {
-                if (!sr.sprite) continue;
+                if (!sr.sprite || PipeShadow.Is(sr)) continue;
                 string n = sr.sprite.name;
                 if (n.StartsWith("pipe_straight")) { if (sr.size.x > 3f * trim) sr.size = new Vector2(sr.size.x - 2f * trim, sr.size.y); }
                 else if (n.StartsWith("pipe_elbow")) sr.sprite = Cut(sr.sprite, trim, true, false, true, false);

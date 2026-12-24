@@ -85,9 +85,17 @@ Shader "WaterFlow/Hose2D"
             {
                 v2f o;
                 float4 p = v.vertex;
-                // TubeShader pass 1: p.y - _ShadowRange in object space (z + _ShadowRangeZ is replaced by sorting order)
-                if (_Hose2DShadow > 0.5) p.y -= _ShadowRange;
-                o.pos = UnityObjectToClipPos(p);
+                // TubeShader pass 1 dropped the shadow by _ShadowRange in OBJECT y (z + _ShadowRangeZ is replaced by
+                // sorting order). The hose root is turned to its anchor port, so object y is any direction on our
+                // board: drop it in WORLD y instead, like the pipes' WaterFlow/SpriteShadow2D, and scale the range
+                // (mesh units) to world with the hose's own uniform scale so both shadows fall equally far.
+                if (_Hose2DShadow > 0.5)
+                {
+                    float3 w = mul(unity_ObjectToWorld, p).xyz;
+                    w.y -= _ShadowRange * length(unity_ObjectToWorld._m00_m10_m20);
+                    o.pos = mul(UNITY_MATRIX_VP, float4(w, 1.0));
+                }
+                else o.pos = UnityObjectToClipPos(p);
                 o.uv = v.uv;
                 o.rh = v.rh;
                 // TubeShader pass 2: s = (ObjectToWorld * outward n).z, not normalized -> carries the object z scale
