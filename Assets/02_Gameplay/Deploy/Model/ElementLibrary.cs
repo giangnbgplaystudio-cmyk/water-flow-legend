@@ -23,6 +23,13 @@ namespace WaterFlow
     {
         public List<ElementDefinition> elements = new List<ElementDefinition>();
         public List<HoseColor> hoseColors = new List<HoseColor>();
+        [Tooltip("Khung tranh khách chọn được. Level Editor tự cập nhật theo thư mục Sprites/Customer/Frame.")]
+        public List<Sprite> customerFrames = new List<Sprite>();
+
+        [Tooltip("Vòi sen ở cuối ống vào của khách (ElementData.inlet = shower).")]
+        public Sprite showerHead;
+
+        public Sprite Frame(string id) => string.IsNullOrEmpty(id) ? null : customerFrames.Find(s => s && s.name == id);
 
         /// <summary>Màu của một vòi. Vòi không chọn màu: tím khi cắm sẵn, xanh lá khi còn rời.</summary>
         public HoseColor ColorOf(string color, bool preplugged)

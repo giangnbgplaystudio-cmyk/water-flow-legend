@@ -18,7 +18,7 @@ namespace WaterFlow
         [Serializable]
         public class StateEntry
         {
-            public string state;
+            public ElementState state;
             public GameObject root;
         }
 
@@ -26,11 +26,11 @@ namespace WaterFlow
 
         [Header("States")]
         public List<StateEntry> states = new List<StateEntry>();
-        [Tooltip("State đang hiển thị. Rỗng = state đầu tiên.")]
-        [SerializeField] private string currentState;
+        [Tooltip("State đang hiển thị. None = state đầu tiên.")]
+        [SerializeField] private ElementState currentState;
 
         [Header("Liquid")]
-        public LiquidDefinition liquid;
+        [LiquidPick] public LiquidDefinition liquid;
         public List<SpriteRenderer> liquidTinted = new List<SpriteRenderer>();
 
         [Header("Rotation")]
@@ -39,7 +39,7 @@ namespace WaterFlow
         public int[] allowedRotations = new int[0];
         public int rotationStep;
 
-        public string CurrentState => string.IsNullOrEmpty(currentState) && states.Count > 0 ? states[0].state : currentState;
+        public ElementState CurrentState => currentState == ElementState.None && states.Count > 0 ? states[0].state : currentState;
         public int RotationCount => allowedRotations != null && allowedRotations.Length > 0 ? allowedRotations.Length : 4;
         public int CurrentAngle
         {
@@ -55,9 +55,9 @@ namespace WaterFlow
             ApplyAll();
         }
 
-        /// <summary>Bật state có tên <paramref name="state"/> (không phân biệt hoa thường), tắt các state khác.
+        /// <summary>Bật state <paramref name="state"/>, tắt các state khác.
         /// Trả về false nếu không có state đó (giữ nguyên hiển thị).</summary>
-        public bool SetState(string state)
+        public bool SetState(ElementState state)
         {
             var entry = FindState(state);
             if (entry == null) return false;
@@ -68,7 +68,11 @@ namespace WaterFlow
             return true;
         }
 
-        public bool HasState(string state) => FindState(state) != null;
+        /// <summary>Theo id chữ (bảng ống, id chất): "open_leaking", "gas".</summary>
+        public bool SetState(string id) => SetState(ElementStates.Of(id));
+
+        public bool HasState(ElementState state) => FindState(state) != null;
+        public bool HasState(string id) => HasState(ElementStates.Of(id));
 
         public void SetLiquid(LiquidDefinition value)
         {
@@ -85,7 +89,7 @@ namespace WaterFlow
             foreach (var sr in liquidTinted) Paint(sr, liquid);
         }
 
-        static readonly int CoreId = Shader.PropertyToID("_CoreColor"), BorderId = Shader.PropertyToID("_BorderColor");
+        static readonly int CoreId = Shader.PropertyToID("_CoreColor"), BorderId = Shader.PropertyToID("_BorderColor"), LookId = Shader.PropertyToID("_Look");
         static MaterialPropertyBlock s_block;
 
         /// <summary>Vẽ chất lỏng lên một sprite "fill": lõi màu color, viền màu colorDark (shader Liquid2D).</summary>
@@ -99,6 +103,7 @@ namespace WaterFlow
             sr.GetPropertyBlock(s_block);
             s_block.SetColor(CoreId, liquid.color);
             s_block.SetColor(BorderId, liquid.colorDark);
+            s_block.SetVector(LookId, liquid.Look);
             sr.SetPropertyBlock(s_block);
         }
 
@@ -124,11 +129,11 @@ namespace WaterFlow
             ApplyRotation();
         }
 
-        private StateEntry FindState(string state)
+        private StateEntry FindState(ElementState state)
         {
-            if (states == null || string.IsNullOrEmpty(state)) return null;
+            if (states == null || state == ElementState.None) return null;
             foreach (var s in states)
-                if (s != null && string.Equals(s.state, state, StringComparison.OrdinalIgnoreCase))
+                if (s != null && s.state == state)
                     return s;
             return null;
         }

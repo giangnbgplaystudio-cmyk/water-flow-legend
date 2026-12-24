@@ -14,9 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WaterFlow.LiquidDefinition
   id: fire
   displayName: "L\u1EEDa"
-  color: {r: 1, g: 0.5411765, b: 0.1607843, a: 1}
-  colorDark: {r: 0.8784314, g: 0.2352941, b: 0.05098039, a: 1}
+  color: {r: 1, g: 0.5411765, b: 0.16078432, a: 1}
+  colorDark: {r: 0.8784314, g: 0.23529412, b: 0.050980393, a: 1}
   material: {fileID: 2100000, guid: 668f48e725017ff409d0b45298836640, type: 2}
+  bubbles: 0.4
+  bubbleAlpha: 0.5
+  bubbleSize: 1
+  item: 0
   icon: {fileID: 21300000, guid: 93e8b4ec67d998f4b8ba3f16d9071314, type: 3}
   label: {fileID: 21300000, guid: d3f9b93a5e435354091ea1c8bc9ef0d2, type: 3}
   leakFxPrefab: {fileID: 5634565934717829818, guid: 3f3970f03b51be64082a06bc7b572d73, type: 3}

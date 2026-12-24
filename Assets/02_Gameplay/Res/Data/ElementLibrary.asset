@@ -24,24 +24,18 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 8a2b55524bb462c4ab642a4adccfd90d, type: 2}
   - {fileID: 11400000, guid: 069b6c2cbd5c4f24c9bb6d7b07388b71, type: 2}
   - {fileID: 11400000, guid: 6978ef46d386c444c8c6ba09259ed29f, type: 2}
+  - {fileID: 11400000, guid: a692a17b7246ed84085379a3c83a88b4, type: 2}
   - {fileID: 11400000, guid: 6c7a51ce30bef234e88bdb3eff473e5f, type: 2}
   - {fileID: 11400000, guid: a2e8132bb3fea1f45ad9a8f0704817a8, type: 2}
   - {fileID: 11400000, guid: 2ff31d476a956f1498347c7fbbdfeeeb, type: 2}
   - {fileID: 11400000, guid: e4dda226988f98a438fb024fa6b860c2, type: 2}
   - {fileID: 11400000, guid: b291ae42da34aef4ca0f62006ffa92f5, type: 2}
   - {fileID: 11400000, guid: 2b8eef681421cd6418b6b842182afcfe, type: 2}
-  - {fileID: 11400000, guid: 97a3b7f31ee39794a90600e143095452, type: 2}
-  - {fileID: 11400000, guid: e090cf929cc22cc44bf89acd2aeb9654, type: 2}
   - {fileID: 11400000, guid: 0426130696f521f469f10665e458e34f, type: 2}
-  - {fileID: 11400000, guid: de4500ff0d7f8874aae5ef1e50b31a91, type: 2}
   - {fileID: 11400000, guid: 210bb3f593ff62549ba048f7d0010ba0, type: 2}
-  - {fileID: 11400000, guid: 21dcd181f379e1c4794c8c885c611057, type: 2}
   - {fileID: 11400000, guid: 47893691c13d65e4894319129d7455e9, type: 2}
   - {fileID: 11400000, guid: b2e4d87a090426e4da6dbbd19b0cb284, type: 2}
   - {fileID: 11400000, guid: 88c0f8f13839df54fa41988242b83a3e, type: 2}
-  - {fileID: 11400000, guid: 18d0b54b1141b7f45a1ab1804f9cd423, type: 2}
-  - {fileID: 11400000, guid: 165e5c13e85fb0e4099bd254eab7105e, type: 2}
-  - {fileID: 11400000, guid: ef603a3bf50b43c478f56901fb91ce2b, type: 2}
   - {fileID: 11400000, guid: f7328bea2db8af649a12c8d4629111ee, type: 2}
   - {fileID: 11400000, guid: bc4539a8bf578234a8340e89c1e70ff1, type: 2}
   - {fileID: 11400000, guid: 58ab483e1bf340342ac49cc313970f66, type: 2}
@@ -112,32 +106,49 @@ MonoBehaviour:
   - {fileID: 11400000, guid: ee3022446e50b7741a529c2280fc164c, type: 2}
   - {fileID: 11400000, guid: 79f2bd9de9fc04647a1ee2e28f4a4379, type: 2}
   - {fileID: 11400000, guid: 53e8a47729a059c42812d51deb12e82c, type: 2}
+  - {fileID: 11400000, guid: 97a3b7f31ee39794a90600e143095452, type: 2}
+  - {fileID: 11400000, guid: e090cf929cc22cc44bf89acd2aeb9654, type: 2}
+  - {fileID: 11400000, guid: de4500ff0d7f8874aae5ef1e50b31a91, type: 2}
+  - {fileID: 11400000, guid: 21dcd181f379e1c4794c8c885c611057, type: 2}
+  - {fileID: 11400000, guid: 18d0b54b1141b7f45a1ab1804f9cd423, type: 2}
+  - {fileID: 11400000, guid: 165e5c13e85fb0e4099bd254eab7105e, type: 2}
+  - {fileID: 11400000, guid: ef603a3bf50b43c478f56901fb91ce2b, type: 2}
+  - {fileID: 11400000, guid: 82673eb9859cece4aa6794edd3b82499, type: 2}
+  - {fileID: 11400000, guid: dcacfef08454d914a8d198dc323ff195, type: 2}
   hoseColors:
   - id: green
-    label: "xanh l\u00e1"
+    label: "xanh l\xE1"
     line: {r: 0.36, g: 0.78, b: 0.3, a: 1}
     prefab: {fileID: 7550610852782565891, guid: 7f6a1bc1b8a7dd14899bc9e92924fe65, type: 3}
   - id: purple
-    label: "t\u00edm"
+    label: "t\xEDm"
     line: {r: 0.66, g: 0.42, b: 0.9, a: 1}
     prefab: {fileID: 4417307253749057731, guid: cff76bb9667a200469fbcdcfb0f1618a, type: 3}
   - id: blue
-    label: "xanh d\u01b0\u01a1ng"
+    label: "xanh d\u01B0\u01A1ng"
     line: {r: 0.33, g: 0.62, b: 0.95, a: 1}
     prefab: {fileID: 4417307253749057731, guid: 76ece1999fc9469f8b833180750e6a73, type: 3}
   - id: red
-    label: "\u0111\u1ecf"
+    label: "\u0111\u1ECF"
     line: {r: 0.92, g: 0.33, b: 0.38, a: 1}
     prefab: {fileID: 4417307253749057731, guid: 4460214b07ee42d08984579dd63928e6, type: 3}
   - id: orange
-    label: "cam"
+    label: cam
     line: {r: 0.98, g: 0.56, b: 0.22, a: 1}
     prefab: {fileID: 4417307253749057731, guid: 75cc17c6abb64fa0944b204aed6ac9fc, type: 3}
   - id: yellow
-    label: "v\u00e0ng"
+    label: "v\xE0ng"
     line: {r: 0.98, g: 0.8, b: 0.22, a: 1}
     prefab: {fileID: 4417307253749057731, guid: 028ca5cfad8046118fbe6531d6eda8c4, type: 3}
   - id: pink
-    label: "h\u1ed3ng"
+    label: "h\u1ED3ng"
     line: {r: 0.95, g: 0.45, b: 0.74, a: 1}
     prefab: {fileID: 4417307253749057731, guid: c5de9cec838b44f08eaf4ba0dadbea94, type: 3}
+  customerFrames:
+  - {fileID: 21300000, guid: a24ecd7fa403e9e45a7b1cb4d72dd632, type: 3}
+  - {fileID: 21300000, guid: ef05c1eb21021ac45945b7b452c03061, type: 3}
+  - {fileID: 21300000, guid: 1fc420c73779a474d87410aabc10372a, type: 3}
+  - {fileID: 21300000, guid: 71acd8ee0cadeaa479bf970a53a72dc1, type: 3}
+  - {fileID: 21300000, guid: b3f5a908613f4de4899f98a6999f62fc, type: 3}
+  - {fileID: 21300000, guid: 3ea9c7fb3299821468da394b155a98a6, type: 3}
+  showerHead: {fileID: 21300000, guid: 896648ccd1883f246b4b9cb364ad919a, type: 3}

@@ -98,6 +98,7 @@ namespace WaterFlow.EditorTools
             EditorSceneManager.activeSceneChangedInEditMode += OnActiveScene;
             RefreshList();
             if (Level == null) Open(_number); else Changed();
+            CustomerFolders.Schedule();
         }
 
         void OnDisable()
@@ -560,11 +561,11 @@ namespace WaterFlow.EditorTools
                 else if (_tab == 3) DrawDecor();
                 else
                 {
-                    var all = LevelPart.Customers;
-                    foreach (var q in ElementIds.Liquids)
-                        if (Array.Exists(all, c => c.recipe.Length == 1 && c.recipe[0] == q)) Group("Cần " + LevelEdit.LiquidName(q), Array.FindAll(all, c => c.recipe.Length == 1 && c.recipe[0] == q));
-                    Group("Cần 2 chất (khách pha)", Array.FindAll(all, c => c.recipe.Length > 1));
-                    Note("Khách kéo đi đâu cũng được. Chất cần, phía có miệng ống và cỡ tranh: chọn khách rồi sửa ở Inspector hoặc mục 3 bên dưới.");
+                    CustomerFolders.DrawIssues();
+                    foreach (var (title, parts) in LevelPart.CustomersByLevel()) Group(title + (title == "Level " + _number ? "  ◄ đang mở" : ""), parts);
+                    Note("Thêm khách: folder ảnh Sprites/Customer/level_N/cust_xxx (picture_waiting.png, picture_happy.png) + prefab Prefabs/Customers/level_N/cust_xxx.prefab. Đủ cả hai là khách tự hiện ở đây.");
+                    if (GUILayout.Button("Tìm khách mới", EditorStyles.miniButton, GUILayout.Width(100f))) { CustomerFolders.Sync(); GUIUtility.ExitGUI(); }
+                    Note("Khách kéo đi đâu cũng được. Chất cần, khung, phía có miệng ống và cỡ tranh: chọn khách rồi sửa ở Inspector hoặc mục 3 bên dưới.");
                 }
             GUILayout.Space(8f);
             LevelWorld.Magnet = EditorGUILayout.ToggleLeft("Hút vào tâm ô khi thả gần", LevelWorld.Magnet);
@@ -679,8 +680,8 @@ namespace WaterFlow.EditorTools
             float s3 = EditorGUILayout.DelayedFloatField("3 sao khi còn ≥", l.star3TimeLeft);
             float s2 = EditorGUILayout.DelayedFloatField("2 sao khi còn ≥", l.star2TimeLeft);
             bool boss = EditorGUILayout.Toggle("Màn trùm", l.boss);
-            string sit = p != null ? EditorGUILayout.DelayedTextField("Tình huống", p.situation) : "";
-            string card = p != null ? EditorGUILayout.DelayedTextField("Thẻ hướng dẫn", p.ftueText) : "";
+            string sit = p != null ? EditorGUILayout.DelayedTextField(new GUIContent("Tình huống", "Hiện trong game, dưới đồng hồ. Viết tiếng Anh."), p.situation) : "";
+            string card = p != null ? EditorGUILayout.DelayedTextField(new GUIContent("Thẻ hướng dẫn", "Hiện trong game. Viết tiếng Anh."), p.ftueText) : "";
             EditorGUIUtility.labelWidth = lw;
             if (!EditorGUI.EndChangeCheck()) return;
             // đổi thời gian thì hai mốc sao đi theo tỉ lệ GDD

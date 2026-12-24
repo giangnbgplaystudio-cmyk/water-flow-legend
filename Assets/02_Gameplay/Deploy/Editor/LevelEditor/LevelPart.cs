@@ -7,7 +7,7 @@ namespace WaterFlow.EditorTools
 {
     /// <summary>
     /// Một loại mảnh chọn được trong Level Editor: dùng cho khay (thả mảnh mới) lẫn chỗ đổi loại mảnh đang chọn. Ống lấy từ
-    /// PipeShapes, bình từ TankShapes + LiquidTable, khách từ CustomerTable: thêm dòng ở đó là khay có thêm nút.
+    /// PipeShapes, bình từ TankShapes + LiquidTable, khách từ CustomerLibrary: thêm dòng ở đó là khay có thêm nút.
     /// </summary>
     public sealed class LevelPart
     {
@@ -70,24 +70,24 @@ namespace WaterFlow.EditorTools
         static LevelPart Tank(string label, string kind, string liquid, string valve = "") => new LevelPart
         {
             label = label, kind = kind, arg = liquid, valve = valve,
-            _icon = "Source/" + kind + "_" + liquid + ".png",
+            _icon = TankArt.SpriteOf(liquid),
             _badge = valve == ElementIds.ValveLocked ? Shut : valve == ElementIds.ValveDecoy ? Open : null,
         };
 
-        static LevelPart Tub(string label, int taps) => new LevelPart { label = label, kind = ElementKinds.Tub, taps = taps, _icon = "Source/tub_body.png" };
+        static LevelPart Tub(string label, int taps) => new LevelPart { label = label, kind = ElementKinds.Tub, taps = taps, _icon = "Source/Tub/tub_body.png" };
 
         const string HoseKind = "hose";
 
-        /// <summary>Vòi mềm, mỗi màu một nút; arg = HoseData.color.</summary>
-        public static LevelPart[] Hoses => SceneBoard.Elements.hoseColors.ConvertAll(c =>
-            new LevelPart { label = "Vòi " + c.label, kind = HoseKind, arg = c.id, _icon = "Hose/hose_" + c.id + ".png" }).ToArray();
+        /// <summary>Vòi mềm, mỗi màu một nút, và ống cứng nối; arg = HoseData.color.</summary>
+        public static LevelPart[] Hoses => Concat(new[] { new LevelPart { label = "Ống nối (cứng)", kind = HoseKind, arg = HoseData.Pipe, _icon = "Pipe/Basic/pipe_straight.png" } }, SceneBoard.Elements.hoseColors.ConvertAll(c =>
+            new LevelPart { label = "Vòi " + c.label, kind = HoseKind, arg = c.id, _icon = "Hose/hose_" + c.id + ".png" }).ToArray());
         public bool IsHose => kind == HoseKind;
 
         public static readonly LevelPart[]
             FixedPipes = Concat(Pipes(false, false), new[] { new LevelPart { label = "Đầu bịt", kind = ElementKinds.Cap, _icon = "Pipe/Basic/end_cap.png" } }),
             TurnPipes = Pipes(true, false),
             ValvePipes = Pipes(false, true),
-            Tubs = { Tub("Bồn 1 vòi", 1), Tub("Bồn 2 vòi", 2) },
+            Tubs = { Tub("Bồn 1 vòi", 1), Tub("Bồn vòi ngang", 0), Tub("Bồn 2 vòi", 2) },
             MidTanks =
             {
                 Tank("Bình giữa tầng gas", ElementKinds.TankMid, ElementIds.Gas), Tank("Bình giữa tầng xăng", ElementKinds.TankMid, ElementIds.Xang),
@@ -95,8 +95,13 @@ namespace WaterFlow.EditorTools
             },
             CornerTanks = Corner("", ""),
             LockedTanks = Corner(ElementIds.ValveLocked, ", van khoá"),
-            DecoyTanks = Corner(ElementIds.ValveDecoy, " mồi"),
-            Customers = AllCustomers();
+            DecoyTanks = Corner(ElementIds.ValveDecoy, " mồi");
+
+        static LevelPart[] s_customers;
+        public static LevelPart[] Customers => s_customers ?? (s_customers = AllCustomers());
+
+        /// <summary>Danh sách khách vừa đổi: dựng lại các nút.</summary>
+        public static void DropCustomers() { s_customers = null; s_byLevel = null; }
 
         static LevelPart[] Corner(string valve, string suffix) => new[]
         {
@@ -104,15 +109,35 @@ namespace WaterFlow.EditorTools
             Tank("Bình góc xà bông" + suffix, ElementKinds.TankCorner, ElementIds.Soap, valve),
         };
 
+        /// <summary>Khách xếp theo level (tên nhóm, khách); khách chưa xếp level ở cuối.</summary>
+        public static List<(string title, LevelPart[] parts)> CustomersByLevel()
+        {
+            if (s_byLevel != null) return s_byLevel;
+            var levels = new SortedSet<int>();
+            foreach (var c in CustomerTable.All) if (c.level > 0) levels.Add(c.level);
+            LevelPart[] In(int level) => Array.FindAll(Customers, p => Array.Find(CustomerTable.All, c => c.id == p.arg).level == level);
+            var l = new List<(string, LevelPart[])>();
+            foreach (int n in levels) l.Add(("Level " + n, In(n)));
+            var rest = In(0);
+            if (rest.Length > 0) l.Add(("Chưa xếp level (hình tạm)", rest));
+            return s_byLevel = l;
+        }
+
+        static List<(string, LevelPart[])> s_byLevel;
+
         static LevelPart[] AllCustomers()
         {
             var l = new List<LevelPart>();
             foreach (var c in CustomerTable.All)
+            {
+                string dir = "Customer/" + c.Folder + c.id + "/";
+                bool art = c.artFrame.Length > 0;   // khách chưa có tranh: thân + mặt tạm
                 l.Add(new LevelPart
                 {
                     label = c.name, kind = ElementKinds.Customer, arg = c.id, recipe = c.recipe,
-                    _icon = "Customer/" + c.id + "/body.png", _face = "Customer/" + c.id + "/face_waiting.png",
+                    _icon = dir + (art ? "picture_waiting.png" : "body.png"), _face = art ? null : dir + "face_waiting.png",
                 });
+            }
             return l.ToArray();
         }
 
@@ -168,7 +193,7 @@ namespace WaterFlow.EditorTools
             {
                 case ElementKinds.Joint: return d.shape == arg && d.rotatable == rotatable && d.valveOpen == open;
                 case ElementKinds.Tank: return d.liquid == arg && d.shape == tank;
-                case ElementKinds.Tub: return d.ports.Count == taps;
+                case ElementKinds.Tub: return (d.prefabId == ElementIds.TubSide ? 0 : d.ports.Count) == taps;
                 case ElementKinds.TankMid: return d.liquid == arg;
                 case ElementKinds.TankCorner: return d.liquid == arg && (d.valve ?? "") == valve;
                 case ElementKinds.Customer: return d.customerId == arg;

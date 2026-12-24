@@ -73,7 +73,7 @@ namespace WaterFlow
                     break;
                 case ElementKinds.Customer when ElementKinds.IsFree(e):
                     Ports(l, e, 0, true);
-                    float hw = e.width * 0.5f, hh = hw * BoardGeometry.CustomerAspect;
+                    float hw = e.width * 0.5f, hh = hw * CustomerTable.AspectOf(e.customerId);
                     Box(l, e.x - hw, e.y - hh, e.x + hw, e.y + hh);
                     break;
                 case ElementKinds.Customer:

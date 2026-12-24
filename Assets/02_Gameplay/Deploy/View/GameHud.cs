@@ -7,14 +7,14 @@ using UnityEngine.UI;
 namespace WaterFlow
 {
     /// <summary>
-    /// In-game HUD (Gui_Screens_InGame): level label, stage items (one per puzzle), timer, title, undo, FTUE card, Oops
+    /// In-game HUD (Gui_Screens_InGame): level label, stage items (one per puzzle), timer, settings, FTUE card, Oops
     /// banner, time-out panel. Also keeps the HUD inside the screen's safe area.
     /// </summary>
     public class GameHud : MonoBehaviour
     {
-        public TMP_Text levelText, timerText, titleText;
+        public TMP_Text levelText, timerText;
         public Transform stagesList;
-        public Button undoButton, homeButton;
+        public Button homeButton, settingsButton;
         [Header("FTUE card")]
         public GameObject cardRoot;
         public TMP_Text cardText;
@@ -29,15 +29,15 @@ namespace WaterFlow
         [Tooltip("Anchored to Screen.safeArea so the HUD stays out of notches and punch-holes.")]
         public RectTransform safeArea;
 
-        public event Action UndoPressed, RetryPressed, HomePressed;
+        public event Action RetryPressed, HomePressed, SettingsPressed;
         Action _cardDismiss;
         float _cardShownAt;
 
         void Awake()
         {
-            if (undoButton) undoButton.onClick.AddListener(() => UndoPressed?.Invoke());
             if (retryButton) retryButton.onClick.AddListener(() => RetryPressed?.Invoke());
             if (homeButton) homeButton.onClick.AddListener(() => HomePressed?.Invoke());
+            if (settingsButton) settingsButton.onClick.AddListener(() => SettingsPressed?.Invoke());
             if (cardButton) cardButton.onClick.AddListener(TryDismissCard);
             HideAll();
             ApplySafeArea();
@@ -82,14 +82,12 @@ namespace WaterFlow
         }
 
         public void SetLevel(int n) { if (levelText) levelText.text = "LEVEL " + n; }
-        public void SetTitle(string t) { if (titleText) titleText.text = t; }
-
         public void SetTime(float sec, bool warn)
         {
             if (!timerText) return;
             int s = Mathf.Max(0, Mathf.CeilToInt(sec - 1e-4f));
             timerText.text = (s / 60).ToString("00") + ":" + (s % 60).ToString("00");
-            timerText.color = warn ? new Color(0.95f, 0.25f, 0.25f) : new Color(0.24f, 0.16f, 0.45f);
+            timerText.color = warn ? new Color(1f, 0.45f, 0.45f) : Color.white;
         }
 
         public void PulseTime()
@@ -107,7 +105,7 @@ namespace WaterFlow
         {
             if (!stagesList || stagesList.childCount == 0) return;
             var template = stagesList.GetChild(0).gameObject;
-            // the pill bar is sized for 3 stages: shrink it for longer levels (boss = 6) so it stays inside the level plate
+            // the pills are sized for 3 stages: shrink them for longer levels (boss = 6) so they stay under the level plate
             if (_stagesBaseScale.x <= 0f) _stagesBaseScale = stagesList.localScale;
             stagesList.localScale = _stagesBaseScale * Mathf.Min(1f, 3f / Mathf.Max(1, count));
             while (stagesList.childCount < count) Instantiate(template, stagesList).name = template.name;

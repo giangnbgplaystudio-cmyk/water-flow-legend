@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using DG.Tweening;
 using UnityEngine;
 
@@ -21,7 +22,7 @@ namespace WaterFlow
         [Tooltip("Snap range of the plug, blinking ports, drain speed.")]
         public HoseConfig hoseConfig;
         HoseConfig Feel => hoseConfig ? hoseConfig : hoseConfig = ScriptableObject.CreateInstance<HoseConfig>();
-        [Tooltip("The three background tiles beside each other behind the board: they show the puzzle's background.")]
+        [Tooltip("The first one shows the puzzle's background over the whole screen, the others are switched off.")]
         public SpriteRenderer[] backgroundTiles = new SpriteRenderer[0];
         [Header("Prefabs")]
         public GameObject socketHighlightPrefab;
@@ -85,6 +86,8 @@ namespace WaterFlow
             public Transform rotRoot, knob, wheel;
             /// <summary>Customer: everything of the picture (ElementPart.Picture), scaled apart from the pipe.</summary>
             public Transform picture;
+            /// <summary>Customer drawn with Spine (null: the two still pictures).</summary>
+            public CustomerAnim anim;
             public Vector3 center, offset0;
             public float angle, scale;
             public Transform[] mouth;
@@ -113,7 +116,13 @@ namespace WaterFlow
         public class Hose
         {
             public HoseData d;
+            /// <summary>null: a rigid pipe (HoseData.Rigid), see pipe.</summary>
             public CorrugatedHose rope;
+            public GameObject pipe;
+            public PipeWater pipeWater;
+            public string liquidId;
+            /// <summary>Rigid pipe between two ports that touch: no cap in between.</summary>
+            public bool flush;
             public Transform endT;
             public int plugE = -1, plugP = -1;
             public bool dragging;
@@ -132,6 +141,7 @@ namespace WaterFlow
             public bool hasGoal;
             public bool reverse, filling;
             public Color core, border;
+            public Vector4 look; public Texture items;
             public int order;
         }
 
@@ -228,10 +238,12 @@ namespace WaterFlow
             BuildCustomerFrame(topCustomers);
             foreach (var d in data.elements) elems.Add(BuildElement(d, topCustomers));
             PlacePlumber();
+            _rigid.Clear();
+            foreach (var d in data.hoses) if (d.Rigid && d.plugElement >= 0) _rigid[d.id] = BuildPipe(d);
             CollectObstacles();
             _hoseRestPts.Clear();
             RestFallbacks = 0; Repicks = 0; _repickWhenSettled = false;
-            for (int i = 0; i < data.hoses.Count; i++) hoses.Add(BuildHose(data.hoses[i], i));
+            for (int i = 0; i < data.hoses.Count; i++) hoses.Add(_rigid.TryGetValue(i, out var link) ? link : BuildHose(data.hoses[i], i));
             Refresh(false);
         }
 
@@ -240,15 +252,28 @@ namespace WaterFlow
         void BuildDecor(PuzzleData data)
         {
             var back = backgroundLibrary ? backgroundLibrary.Find(data.background) : null;
-            if (back) foreach (var t in backgroundTiles) if (t) t.sprite = back;
+            for (int i = 0; back && i < backgroundTiles.Length; i++)
+            {
+                var t = backgroundTiles[i];
+                if (!t) continue;
+                t.gameObject.SetActive(i == 0);
+                if (i > 0) continue;
+                t.sprite = back;
+                t.transform.rotation = Quaternion.identity;   // the scene has it mirrored
+                Vector3 c = cam.transform.position;
+                float s = CoverScale(back.bounds.size, new Vector2(ScreenWorldWidth, cam.orthographicSize * 2f));
+                t.transform.localScale = new Vector3(s / t.transform.parent.lossyScale.x, s / t.transform.parent.lossyScale.y, 1f);
+                t.transform.position = new Vector3(c.x, c.y, t.transform.position.z) - back.bounds.center * s;
+            }
 
             var group = _root.Find(ElementKinds.DecorGroup);
             if (floorPrefab && data.ground.mode != DecorData.Hidden)
             {
                 var f = Instantiate(floorPrefab, group);
                 f.name = "Floor";
-                float half = FitFloor(f, N, K, ElementScale);
-                f.transform.position = B2W(N * 0.5f, FloorTop(data)) - new Vector3(0f, half, 0f);
+                FloorSpan(N, data.elements.Select(e => (e.kind, new Vector2(e.x, e.y))), data.plumber.mode == DecorData.Placed, out float left, out float right);
+                float half = FitFloor(f, right - left, K, ElementScale);
+                f.transform.position = B2W((left + right) * 0.5f, FloorTop(data)) - new Vector3(0f, half, 0f);
             }
             _plumber = null;
             if (plumberPrefab && data.plumber.mode != DecorData.Hidden)
@@ -260,15 +285,34 @@ namespace WaterFlow
             }
         }
 
+        /// <summary>Scale at which art just covers the screen, its shape kept.</summary>
+        public static float CoverScale(Vector2 art, Vector2 screen) => Mathf.Max(screen.x / art.x, screen.y / art.y);
+
         float FloorTop(PuzzleData data) => data.ground.mode == DecorData.Placed ? data.ground.y : floorTopY;
 
-        /// <summary>Sizes a fresh floor strip to an n-wide board (k world units per cell); returns half its height.</summary>
-        public float FitFloor(GameObject f, int n, float k, float elementScale)
+        /// <summary>Both ends (board x) of the floor strip: the whole width, or a short shelf from the tub to its tap when nothing
+        /// else stands down there (ref UI 2026-12-24).</summary>
+        public void FloorSpan(int n, IEnumerable<(string kind, Vector2 at)> elements, bool plumberPlaced, out float left, out float right)
+        {
+            left = -boundLeft - 0.3f; right = n + boundRight + 0.3f;
+            float tub = float.NaN;
+            foreach (var (kind, at) in elements)
+            {
+                if (at.y >= 0f || kind == ElementKinds.Joint) continue;   // pipes hang, they do not stand on it
+                if (kind != ElementKinds.Tub || !float.IsNaN(tub)) return;
+                tub = at.x;
+            }
+            if (float.IsNaN(tub) || plumberPlaced) return;
+            left = tub - 0.82f; right = tub + BoardGeometry.TubOutDx + 0.35f;
+        }
+
+        /// <summary>Sizes a fresh floor strip (width in cells, k world units per cell); returns half its height.</summary>
+        public float FitFloor(GameObject f, float width, float k, float elementScale)
         {
             float s = elementScale * f.transform.localScale.x;
             f.transform.localScale = Vector3.one * s;
             var sr = f.GetComponent<SpriteRenderer>();
-            if (sr && sr.drawMode != SpriteDrawMode.Simple) sr.size = new Vector2((n + boundLeft + boundRight + 0.6f) * k / s, sr.size.y);
+            if (sr && sr.drawMode != SpriteDrawMode.Simple) sr.size = new Vector2(width * k / s, sr.size.y);
             return sr && sr.sprite ? sr.size.y * 0.5f * s : 0.1f * k;
         }
 
@@ -344,6 +388,7 @@ namespace WaterFlow
             foreach (var e in elems)
                 foreach (var r in e.go.GetComponentsInChildren<SpriteRenderer>(false))
                     if (r.enabled && r.sprite && !(skipHoses && UnderHose(r.transform)) && !IsVfx(r.transform)) _obstacles.Add(new KeyValuePair<int, Bounds>(e.d.id, r.bounds));
+            foreach (var h in _rigid.Values) if (h.pipe) _obstacles.Add(new KeyValuePair<int, Bounds>(-3, h.pipe.GetComponentInChildren<SpriteRenderer>().bounds));
             if (_plumber)
                 foreach (var r in _plumber.GetComponentsInChildren<SpriteRenderer>(false))
                     if (r.enabled && r.sprite) _obstacles.Add(new KeyValuePair<int, Bounds>(-2, r.bounds));
@@ -454,7 +499,7 @@ namespace WaterFlow
             e.center = B2W(d.x, d.y);
             e.angle = -90f * Dir.Mod4(d.rot);
             Place(e, e.angle);
-            if (ElementKinds.IsCustomer(d.kind)) FinishCustomer(e, topCustomers, size);
+            if (ElementKinds.IsCustomer(d.kind)) { ShowFrame(go, d, elementLibrary); FinishCustomer(e, topCustomers, size); }
             else if (d.kind == ElementKinds.TankMid) FrameMidTank(e);
 
             ShowNeed(go, d, Liquid);
@@ -513,10 +558,10 @@ namespace WaterFlow
             foreach (var r in e.go.GetComponentsInChildren<SpriteRenderer>(true)) if (r.sortingOrder > body.sortingOrder) r.sortingOrder++;
             var go = new GameObject("TankLiquid");
             go.transform.SetParent(body.transform, false);
-            var inset = new Vector3(0.88f, 0.94f, 1f);   // glass walls left visible
-            Vector3 c = body.sprite.bounds.center;
+            var inset = new Vector3(0.92f, 0.91f, 1f);   // glass walls and bottom left visible; the open top is under the lid
+            var b = body.sprite.bounds;
             go.transform.localScale = inset;
-            go.transform.localPosition = Vector3.Scale(c, Vector3.one - inset);
+            go.transform.localPosition = Vector3.Scale(new Vector3(b.center.x, b.max.y, 0f), Vector3.one - inset);
             var sr = e.tank = go.AddComponent<SpriteRenderer>();
             sr.sprite = body.sprite;
             sr.sortingLayerID = body.sortingLayerID; sr.sortingOrder = body.sortingOrder + 1;
@@ -572,7 +617,7 @@ namespace WaterFlow
         }
 
         /// <summary>Shows a tank's own liquid. The valve prefabs carry one corner-tank body (valve_lock: gas, valve_open_decoy:
-        /// soap), so they borrow the body sprite of tank_corner's state for that liquid.</summary>
+        /// soap), so they borrow the look of tank_corner's state for that liquid.</summary>
         public static void ShowTankLiquid(ElementView view, ElementData d, ElementLibrary lib)
         {
             if (d.kind != ElementKinds.TankCorner && d.kind != ElementKinds.TankMid) return;
@@ -583,22 +628,42 @@ namespace WaterFlow
             var src = tank.prefab2D.transform.Find("RotationRoot/" + d.liquid + "/" + ElementPart.CornerTankBody + d.liquid);
             Transform dst = null, parts = view.transform.Find("RotationRoot/Base");
             if (parts) foreach (Transform t in parts) if (t.name.StartsWith(ElementPart.CornerTankBody)) { dst = t; break; }
-            var ss = src ? src.GetComponent<SpriteRenderer>() : null;
+            if (!src || !dst) return;
+            CopyLook(src, dst);
+            foreach (Transform s in src) CopyLook(s, dst.Find(s.name));   // Liquid, Label
+        }
+
+        static void CopyLook(Transform src, Transform dst)
+        {
+            var ss = src.GetComponent<SpriteRenderer>();
             var ds = dst ? dst.GetComponent<SpriteRenderer>() : null;
-            if (ss && ds && ds.sprite != ss.sprite) ds.sprite = ss.sprite;
+            if (!ss || !ds || (ds.sprite == ss.sprite && ds.sharedMaterial == ss.sharedMaterial)) return;
+            ds.sprite = ss.sprite;
+            ds.sharedMaterial = ss.sharedMaterial;
+            dst.localPosition = src.localPosition; dst.localScale = src.localScale;
         }
 
         // ------------------------------------------------------------------ ref layout: shared customer frame, mid frames
 
         public static bool IsPipePart(Renderer r) => r.name.StartsWith(ElementPart.AnyPipe);
 
-        /// <summary>World rect around the pictures of all customers (their pipes left out): what the PERFECT card shows.</summary>
+        /// <summary>Share of a customer's short side taken by its own frame, rounded inner corners included.</summary>
+        const float CustomerFrameInset = 0.12f;
+
+        /// <summary>World rect around the pictures of all customers, inside their own frames: the white frame of the PERFECT card
+        /// closes in to exactly this and so covers the customers' frames.</summary>
         public bool TryCustomerBounds(out Bounds b)
         {
             b = default; bool any = false;
             foreach (var e in elems)
             {
-                if (!ElementKinds.IsCustomer(e.d.kind) || !e.go || !TryBounds(e.go, out var c, r => IsPipePart(r) || IsVfx(r.transform))) continue;
+                if (!ElementKinds.IsCustomer(e.d.kind) || !e.go) continue;
+                var pic = PictureOf(e.go);
+                var frame = pic ? pic.Find(ElementPart.CustomerFrame) : null;
+                Bounds c;
+                if (frame && frame.TryGetComponent<SpriteRenderer>(out var sr) && sr.sprite) c = sr.bounds;
+                else if (!TryBounds(e.go, out c, r => IsPipePart(r) || IsVfx(r.transform))) continue;
+                c.Expand(new Vector3(-2f, -2f, 0f) * (CustomerFrameInset * Mathf.Min(c.size.x, c.size.y)));
                 if (!any) { b = c; any = true; } else b.Encapsulate(c);
             }
             return any;
@@ -613,7 +678,9 @@ namespace WaterFlow
             if (usual == null || ElementIds.RecipeMask(d.recipe) == ElementIds.RecipeMask(new List<string>(usual.recipe))) return;
             var pic = PictureOf(go);
             if (!pic) return;
-            const float size = 0.42f;   // prefab units, the picture is 2 x 1.5
+            const float size = 0.42f;   // prefab units: the picture is 2 x 1.5, an upright one 1.5 x 2
+            bool tall = usual.aspect > 1f;
+            var corner = new Vector3(tall ? -0.47f : -0.72f, tall ? -0.72f : -0.47f, 0f);
             for (int i = 0; i < d.recipe.Count; i++)
             {
                 var liq = find(d.recipe[i]);
@@ -625,7 +692,7 @@ namespace WaterFlow
                 sr.sortingOrder = 12;
                 float s = size / Mathf.Max(1e-4f, Mathf.Max(liq.icon.bounds.size.x, liq.icon.bounds.size.y));
                 o.transform.localScale = Vector3.one * s;
-                o.transform.localPosition = new Vector3(-0.72f + i * (size + 0.04f), -0.47f, 0f) - liq.icon.bounds.center * s;
+                o.transform.localPosition = corner + new Vector3(i * (size + 0.04f), 0f, 0f) - liq.icon.bounds.center * s;
             }
         }
 
@@ -639,7 +706,7 @@ namespace WaterFlow
         /// <summary>Picture (centre, width) of an old fixed customer in board cells, offset from (d.x, d.y): where this view draws it.</summary>
         public Vector3 FixedPicture(ElementData d, int n, float aspect, int count)
         {
-            const float a = BoardGeometry.CustomerAspect;
+            float a = ElementKinds.InFrame(d) ? CustomerTable.AspectOf(d.customerId) : BoardGeometry.CustomerAspect;
             if (!ElementKinds.InFrame(d))
             {
                 float top = d.ports[0].dy - 0.08f, mw = Mathf.Min(1.08f, (top + 0.42f) / a);
@@ -683,7 +750,7 @@ namespace WaterFlow
             else if (ElementKinds.IsFree(e.d))
             {
                 var c = B2W(e.d.x, e.d.y);
-                var half = new Vector2(e.d.width, e.d.width * BoardGeometry.CustomerAspect) * (0.5f * K);
+                var half = new Vector2(e.d.width, e.d.width * CustomerTable.AspectOf(e.d.customerId)) * (0.5f * K);
                 box = Rect.MinMaxRect(c.x - half.x, c.y - half.y, c.x + half.x, c.y + half.y);
             }
             else
@@ -695,6 +762,7 @@ namespace WaterFlow
             go.transform.position = Vector3.zero;
             e.rotRoot.localRotation = Quaternion.identity;
             e.picture = PictureOf(go);
+            e.anim = go.GetComponent<CustomerAnim>();
             // customer_mid: picture right under the inlet, top edge just below the port
             if (!FitPicture(go, box, size, e.d.kind == ElementKinds.CustomerMid, out var b)) return;
             e.scale = ElementScale; e.center = go.transform.position; e.offset0 = Vector3.zero; e.angle = 0f;
@@ -702,6 +770,21 @@ namespace WaterFlow
             Vector2 start = PipeStart(b, port, dir, K);
             if (ElementKinds.InFrame(e.d)) start.y = FrameBottomW + 0.03f * K;   // out of the shared frame
             LayPipe(go, e.mouth.Length > 0 ? e.mouth[0] : null, port, dir, start);
+            if (e.d.HasShower) LayShower(go, e.mouth[0], port, b, elementLibrary);
+        }
+
+        /// <summary>Puts the frame picked for this customer (ElementData.frame) in place of the art's own one, stretched to the same size.
+        /// Call before FitPicture.</summary>
+        public static void ShowFrame(GameObject go, ElementData d, ElementLibrary lib)
+        {
+            var frame = lib ? lib.Frame(d.frame) : null;
+            var pic = frame ? PictureOf(go) : null;
+            var t = pic ? pic.Find(ElementPart.CustomerFrame) : null;
+            var sr = t ? t.GetComponent<SpriteRenderer>() : null;
+            if (!sr || !sr.sprite || sr.sprite == frame) return;
+            Vector3 was = sr.sprite.bounds.size, now = frame.bounds.size, s = t.localScale;
+            sr.sprite = frame;
+            t.localScale = new Vector3(s.x * was.x / now.x, s.y * was.y / now.y, s.z);
         }
 
         /// <summary>The object that holds everything of a customer's picture; its scale is the picture scale.</summary>
@@ -729,7 +812,7 @@ namespace WaterFlow
             return true;
         }
 
-        /// <summary>Where the inlet pipe leaves the picture: a little under its edge, so no gap opens while the picture bounces. k: world size of a cell.</summary>
+        /// <summary>Where the inlet pipe leaves the picture: a little under its edge. k: world size of a cell.</summary>
         public static Vector2 PipeStart(Bounds b, Vector2 port, Vector2 dir, float k)
         {
             float half = dir.x != 0f ? b.extents.x : b.extents.y, reach = half * 0.9f - 0.03f * k;
@@ -754,6 +837,21 @@ namespace WaterFlow
             arm.transform.SetPositionAndRotation(new Vector3(at.x, at.y, arm.transform.position.z), look);
             if (arm.drawMode != SpriteDrawMode.Simple) arm.size = new Vector2(len / Mathf.Max(1e-4f, arm.transform.lossyScale.x), arm.size.y);
             arm.sortingOrder = Mathf.Min(arm.sortingOrder, -1);   // its water is drawn one above it: still behind the picture
+        }
+
+        /// <summary>Inlet that comes down over the top edge of the picture (b) and ends in a shower head, in front of the picture.</summary>
+        public static void LayShower(GameObject go, Transform mouth, Vector2 port, Bounds b, ElementLibrary lib)
+        {
+            var end = new Vector2(port.x, b.max.y - 0.2f * b.size.y);
+            LayPipe(go, mouth, port, Vector2.up, end);
+            foreach (var r in go.GetComponentsInChildren<SpriteRenderer>(false)) if (ElementPart.Is(r.name, ElementPart.Straight)) r.sortingOrder = 14;
+            if (!lib || !lib.showerHead) return;
+            var head = new GameObject(ElementPart.AnyPipe + "_shower") { hideFlags = go.hideFlags };
+            head.transform.SetParent(go.transform, false);
+            var sr = head.AddComponent<SpriteRenderer>();
+            sr.sprite = lib.showerHead;
+            sr.sortingOrder = 17;   // over the pipe and its water
+            head.transform.position = new Vector3(end.x, end.y - 0.35f * lib.showerHead.bounds.size.y * go.transform.lossyScale.y, 0f);
         }
 
         /// <summary>tank_mid in the ref layout: the bottle sits in a dark-blue framed box (its pipe runs out of the box).</summary>
@@ -844,6 +942,44 @@ namespace WaterFlow
             var q = Quaternion.Euler(0f, 0f, angle);
             e.go.transform.position = e.center + q * e.offset0;
             e.rotRoot.localRotation = q;
+        }
+
+        readonly Dictionary<int, Hose> _rigid = new Dictionary<int, Hose>();
+
+        /// <summary>Rigid pipe (HoseData.Rigid): the straight pipe art from mouth to mouth. One cap stays, at the anchor.</summary>
+        Hose BuildPipe(HoseData d)
+        {
+            Elem a = elems[d.anchorElement], b = elems[d.plugElement];
+            var hv = new Hose { d = d, plugE = d.plugElement, plugP = d.plugPort, landed = true };
+            Engine.GetPortPosition(d.anchorElement, d.anchorPort, out float ax, out float ay);
+            Engine.GetPortPosition(d.plugElement, d.plugPort, out float bx, out float by);
+            hv.flush = BoardGeometry.Dist(ax, ay, bx, by) < 0.15f;
+            var def = Def("joint_i_fixed");
+            SpriteRenderer src = null;
+            if (def != null && def.prefab2D)
+                foreach (var r in def.prefab2D.GetComponentsInChildren<SpriteRenderer>(true)) if (!src && ElementPart.Is(r.name, ElementPart.Straight)) src = r;
+            if (!src) { Debug.LogError("[BoardView] no straight pipe art"); return hv; }
+            Vector2 p0 = a.mouth[d.anchorPort].position, p1 = b.mouth[d.plugPort].position, dir = (p1 - p0).normalized;
+            hv.pipe = new GameObject("Pipe" + d.id);
+            hv.pipe.transform.SetParent(_root.Find(ElementKinds.PipeGroup), false);
+            var go = new GameObject(ElementPart.Straight);
+            go.transform.SetParent(hv.pipe.transform, false);
+            go.transform.localScale = Vector3.one * ElementScale;
+            go.transform.SetPositionAndRotation((p0 + p1) * 0.5f, Quaternion.Euler(0f, 0f, Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg));
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = src.sprite; sr.sharedMaterial = src.sharedMaterial;
+            sr.sortingLayerID = src.sortingLayerID; sr.sortingOrder = src.sortingOrder;
+            sr.drawMode = SpriteDrawMode.Tiled;
+            sr.size = new Vector2((p1 - p0).magnitude / ElementScale, src.sprite.bounds.size.y);
+            hv.pipeWater = new PipeWater(hv.pipe, pipeFills);
+            return hv;
+        }
+
+        void ShowPipeWater(Hose hv)
+        {
+            if (hv.fill <= 0f) { hv.pipeWater.Hide(); return; }
+            var from = hv.reverse ? elems[hv.plugE].mouth[hv.plugP] : elems[hv.d.anchorElement].mouth[hv.d.anchorPort];
+            hv.pipeWater.Show(Liquid(hv.liquidId), from.position, hv.fill, null, hv.tail);
         }
 
         /// <summary>Closest the plug may be dragged to the hose's own fixed end (pipe widths): any closer and the hose folds.</summary>
@@ -1485,8 +1621,8 @@ namespace WaterFlow
                 if (d.kind == ElementKinds.TankCorner && !string.IsNullOrEmpty(d.valve))
                 {
                     bool open = st.valveOpen[d.id];
-                    if (d.valve == ElementIds.ValveDecoy) v.SetState(open ? "open_leaking" : "locked");
-                    else v.SetState(open ? "open" : "locked");
+                    if (d.valve == ElementIds.ValveDecoy) v.SetState(open ? ElementState.OpenLeaking : ElementState.Locked);
+                    else v.SetState(open ? ElementState.Open : ElementState.Locked);
                 }
                 ShowPipeState(v, d, st.valveOpen[d.id]);
             }
@@ -1573,19 +1709,13 @@ namespace WaterFlow
 
         bool Pours(Transform end) => end && _leaking.Contains(end);
 
-        /// <summary>Puzzle cleared: every customer bounces once more (with the win sound).</summary>
-        public void PlayClearBurst()
+        /// <summary>Out of time: every customer still without water plays its lose animation. False: nobody has one.</summary>
+        public bool PlayLose()
         {
+            bool any = false;
             foreach (var e in elems)
-            {
-                if (!ElementKinds.IsCustomer(e.d.kind)) continue;
-                if (e.picture)
-                {
-                    var t = e.picture;
-                    t.DOKill(true);
-                    t.DOPunchScale(new Vector3(0f, 0.18f * t.localScale.y, 0f), 0.5f, 5, 0.5f).SetLink(t.gameObject);
-                }
-            }
+                if (e.anim && e.anim.lose.Length > 0 && e.view && e.view.CurrentState != ElementState.Happy) any |= e.anim.Show(CustomerMood.Lose);
+            return any;
         }
 
         /// <summary>Joint tap: the knob presses in and springs back (ConnectorBlink-style OutCubic/InCubic) with the
@@ -1686,6 +1816,7 @@ namespace WaterFlow
         {
             // fill time = FlowLength / WaterSpeed; FlowLength is mesh-local, so the hose scale
             // cancels out and a hose fills in the same time at any board scale
+            if (hv.pipeWater != null) return Mathf.Max(0.02f, hv.pipeWater.Length / (ElementScale / HoseArtScale) * 0.45f / HoseSettings.WaterSpeed);
             float len = hv.rope ? hv.rope.FlowLength : 1f;
             return Mathf.Max(0.12f, len / HoseSettings.WaterSpeed);
         }
@@ -1785,7 +1916,10 @@ namespace WaterFlow
                     int other = fromAnchor ? eye : a, port = fromAnchor ? st.eyePort[h] : hv.d.anchorPort;
                     _hReached[h] = true;
                     string lid = ElementIds.LiquidOfBit(flow.hoseLiquid[h] & -flow.hoseLiquid[h]);
+                    hv.liquidId = lid;
                     LiquidColors(lid, out var core, out hv.border);
+                    var liq = Liquid(lid);
+                    if (liq) { hv.look = liq.Look; hv.items = liq.material ? liq.material.GetTexture(ItemTexId) : null; }
                     // FillPipe: a new input, or a hose already running dry, fills anew from that end; a full hose just goes on
                     bool turned = hv.inputElem != e || hv.reverse == fromAnchor;
                     if (hv.tail > 0f || (turned && (hv.fill < 1f || hv.core != core))) hv.fill = 0f;
@@ -1802,7 +1936,7 @@ namespace WaterFlow
                         if (hv.fill < 1f) continue;
                         float rest = (hv.fill - 1f) * FlowDuration(hv);
                         hv.fill = 1f;
-                        if (fx && dt < 1f) fx.PlayPipeFilled();   // RECOVERED tube_full_up_01..05 per filled pipe
+                        if (fx && dt < 1f && hv.rope) fx.PlayPipeFilled();   // RECOVERED tube_full_up_01..05 per filled pipe
                         if (other >= 0) Enter(other, port, rest);
                     }
                     else if (other >= 0) Enter(other, port, budget);
@@ -1915,43 +2049,33 @@ namespace WaterFlow
                 bool holds = System.Array.Exists(e.fill, f => f > 0f);
                 if (ElementKinds.IsCustomer(d.kind))
                 {
-                    bool was = v && v.CurrentState == "happy";
+                    bool was = v && v.CurrentState == ElementState.Happy;
                     // cut off from the source, the customer stays happy until the water in its pipe is gone
                     bool fed = (reached && flow.fedCustomers.Contains(d.id)) || (was && holds && flow.elementLiquid[d.id] == 0);
-                    if (v) v.SetState(fed ? "happy" : "waiting");
-                    if (e.badge) e.badge.SetState(fed ? "done" : "waiting_one");
-                    if (fed && !was && live) PlayCustomerHappy(e);
+                    if (v) v.SetState(fed ? ElementState.Happy : ElementState.Waiting);
+                    if (e.anim) e.anim.Show(fed ? CustomerMood.Win : CustomerMood.Idle);
+                    if (e.badge) e.badge.SetState(fed ? ElementState.Done : ElementState.WaitingOne);
+                    if (fed && !was && live) HappyCount++;
                 }
                 else if (d.kind == ElementKinds.Joint && v)
                 {
                     int m = 0;
                     for (int l = 0; l < e.fill.Length; l++) if (e.fill[l] > 0f) m |= e.liquid[l];
                     if (e.shape?.wetStates != null) v.SetState(e.shape.wetStates[Mathf.Min(2, LiquidFlow.BitCount(m))]);
-                    else if (!v.HasState("filled")) { }
+                    else if (!v.HasState(ElementState.Filled)) { }
                     else if (m != 0)
                     {
                         var liq = Liquid(ElementIds.LiquidOfBit(m & -m));
                         if (liq) { v.liquid = liq; ApplyTint(v, liq); }
-                        v.SetState("filled");
+                        v.SetState(ElementState.Filled);
                     }
-                    else v.SetState("empty");
+                    else v.SetState(ElementState.Empty);
                 }
             }
             UpdateLeaks(flow);
         }
 
-        /// <summary>Customer served when the front reaches it: a happy punch of the picture, the pipe stays on its hose.</summary>
-        void PlayCustomerHappy(Elem e)
-        {
-            if (e.picture)
-            {
-                var t = e.picture;
-                t.DOKill(true);
-                t.DOPunchScale(new Vector3(0f, 0.12f * t.localScale.y, 0f), 0.45f, 6, 0.6f).SetLink(t.gameObject);   // vertical: never into the neighbour panel
-            }
-            HappyCount++;
-        }
-
+        /// <summary>Customers served so far (the front reached them).</summary>
         public int HappyCount { get; private set; }
 
         /// <summary>The fixed end of a hose has its own clamp, so the pipe cap under it is hidden. A plugged port keeps its cap:
@@ -1964,7 +2088,9 @@ namespace WaterFlow
                     var m = e.mouth[p]; if (!m) continue;
                     var sr = m.GetComponent<SpriteRenderer>(); if (!sr) continue;
                     bool anchor = false;
-                    foreach (var h in hoses) if (h.d.anchorElement == e.d.id && h.d.anchorPort == p) { anchor = true; break; }
+                    foreach (var h in hoses)
+                        if (h.d.Rigid ? h.plugE == e.d.id && h.plugP == p || h.flush && h.d.anchorElement == e.d.id && h.d.anchorPort == p
+                            : h.d.anchorElement == e.d.id && h.d.anchorPort == p) { anchor = true; break; }
                     sr.enabled = !anchor;
                 }
         }
@@ -1974,6 +2100,8 @@ namespace WaterFlow
             if (v.liquidTinted == null) return;
             foreach (var sr in v.liquidTinted) ElementView.Paint(sr, liq);
         }
+
+        static readonly int ItemTexId = Shader.PropertyToID("_ItemTex");
 
         void LiquidColors(string id, out Color core, out Color border)
         {
@@ -2054,6 +2182,7 @@ namespace WaterFlow
             FollowFinger(Time.deltaTime);
             foreach (var hv in hoses)
             {
+                if (hv.pipeWater != null) ShowPipeWater(hv);
                 if (!hv.rope) continue;
                 hv.rope.showLiquid = hv.fill > 0f;
                 hv.rope.liquidFill = hv.fill;
@@ -2061,6 +2190,8 @@ namespace WaterFlow
                 hv.rope.liquidReverse = hv.reverse;
                 hv.rope.liquidCore = hv.core;
                 hv.rope.liquidBorder = hv.border;
+                hv.rope.liquidLook = hv.look;
+                hv.rope.liquidItems = hv.items;
             }
         }
 

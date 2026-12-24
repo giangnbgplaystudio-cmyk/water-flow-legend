@@ -80,13 +80,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WaterFlow.ElementView
   elementId: joint_overpass
   states:
-  - state: empty
+  - state: 4
     root: {fileID: 3324743480378245297}
-  - state: horizontal_only
+  - state: 20
     root: {fileID: 8507062946733875759}
-  - state: two_liquids
+  - state: 8
     root: {fileID: 313940258611363537}
-  currentState: empty
+  currentState: 4
   liquid: {fileID: 11400000, guid: d0769da05c8f0334ca1450e493a7b58c, type: 2}
   liquidTinted:
   - {fileID: 7878901271988367328}

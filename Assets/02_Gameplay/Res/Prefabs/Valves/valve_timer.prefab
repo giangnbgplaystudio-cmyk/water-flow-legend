@@ -47,11 +47,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WaterFlow.ElementView
   elementId: valve_timer
   states:
-  - state: open
+  - state: 11
     root: {fileID: 4909794044372292374}
-  - state: locked
+  - state: 10
     root: {fileID: 7312975947835238067}
-  currentState: open
+  currentState: 11
   liquid: {fileID: 0}
   liquidTinted: []
   rotationRoot: {fileID: 443945154473904687}

@@ -14,9 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WaterFlow.LiquidDefinition
   id: honey
   displayName: "M\u1EADt"
-  color: {r: 1, g: 0.6901961, b: 0.227451, a: 1}
-  colorDark: {r: 0.8862745, g: 0.4784314, b: 0.04705882, a: 1}
+  color: {r: 1, g: 0.6745098, b: 0.03137255, a: 1}
+  colorDark: {r: 0.96862745, g: 0.6117647, b: 0, a: 1}
   material: {fileID: 2100000, guid: 668f48e725017ff409d0b45298836640, type: 2}
+  bubbles: 0.8
+  bubbleAlpha: 0.4
+  bubbleSize: 1.05
+  item: 0
   icon: {fileID: 21300000, guid: c0fa3c795224efc4fb12963cbd498be2, type: 3}
   label: {fileID: 21300000, guid: 61fadab079bca6d469f82b0769803d33, type: 3}
   leakFxPrefab: {fileID: 1302539904681843083, guid: d53cf9a3abb909b48902ac0497ac74db, type: 3}

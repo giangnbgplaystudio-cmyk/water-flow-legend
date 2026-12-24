@@ -47,9 +47,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WaterFlow.ElementView
   elementId: tank_liquid_paint_3out
   states:
-  - state: default
+  - state: 1
     root: {fileID: 3183413380447342850}
-  currentState: default
+  currentState: 1
   liquid: {fileID: 11400000, guid: b71452822ef420f43935958db83f7cfe, type: 2}
   liquidTinted: []
   rotationRoot: {fileID: 7547494193124792239}
@@ -170,7 +170,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6730770161375244061, guid: d5257e1869e7e644f9d854e7f00cfd46, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0
+      value: -0.772
       objectReference: {fileID: 0}
     - target: {fileID: 6730770161375244061, guid: d5257e1869e7e644f9d854e7f00cfd46, type: 3}
       propertyPath: m_LocalPosition.z
@@ -224,11 +224,11 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 2698467362357964639, guid: 74c684fe5a2488a4cae7dfdb83975b67, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -0.0176
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 2698467362357964639, guid: 74c684fe5a2488a4cae7dfdb83975b67, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -0.7257
+      value: -0.744
       objectReference: {fileID: 0}
     - target: {fileID: 2698467362357964639, guid: 74c684fe5a2488a4cae7dfdb83975b67, type: 3}
       propertyPath: m_LocalPosition.z

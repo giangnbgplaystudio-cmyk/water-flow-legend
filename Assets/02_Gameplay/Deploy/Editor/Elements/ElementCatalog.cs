@@ -40,19 +40,19 @@ namespace WaterFlow.EditorTools
         {
             new LiquidSpec("water", "Nước", "#3FA9F5", "#17E1FD", "#1694F9"),
             new LiquidSpec("fire", "Lửa", "#F0563A", "#FF8A29", "#E03C0D"),
-            new LiquidSpec("air", "Khí", "#DDEBF7", "#F3F9FF", "#B4CDE6"),
-            new LiquidSpec("oil", "Dầu", "#F2B81B", "#FFD93B", "#F0A100"),
-            new LiquidSpec("honey", "Mật", "#F59A2C", "#FFB03A", "#E27A0C"),
-            new LiquidSpec("cold", "Lạnh", "#9FB4F5", "#C4D4FF", "#86A0F2"),
+            new LiquidSpec("air", "Khí", "#86B8E6", "#86B8E6", "#78AADB"),
+            new LiquidSpec("oil", "Dầu", "#6B3A14", "#6B3A14", "#4E270B"),
+            new LiquidSpec("honey", "Mật", "#FFAC08", "#FFAC08", "#F79C00"),
+            new LiquidSpec("cold", "Lạnh", "#35BFF9", "#35BFF9", "#22A8F0"),
             new LiquidSpec("foam", "Bọt", "#F7A1D6", "#FFF3FF", "#AF7EDD"),
-            new LiquidSpec("hotwater", "Nước nóng", "#F2607A", "#FF8FA3", "#E8435F"),
-            new LiquidSpec("milk", "Sữa", "#F5F0E1", "#FFFDF4", "#E3D3B0"),
-            new LiquidSpec("paint", "Sơn", "#2EC4A6", "#45E6C4", "#149C84"),
-            new LiquidSpec("soda", "Soda", "#7BD64A", "#9BF04F", "#45AE1E"),
-            new LiquidSpec("chocolate", "Sô-cô-la", "#8B5A3C", "#9A5A38", "#5C2F1C"),
-            new LiquidSpec("gas", "Gas", "#E8412E", "#FF5B45", "#C21F14"),
-            new LiquidSpec("xang", "Xăng", "#6B4A2B", "#B5802F", "#734A12"),
-            new LiquidSpec("soap", "Xà bông", "#F7A1D6", "#FFC4E8", "#EE7CC4"),
+            new LiquidSpec("hotwater", "Nước nóng", "#FE666C", "#FE666C", "#F4535B"),
+            new LiquidSpec("milk", "Sữa", "#FCEFDF", "#FCEFDF", "#F3E3CE"),
+            new LiquidSpec("paint", "Sơn", "#14B8AB", "#14B8AB", "#0FA598"),
+            new LiquidSpec("soda", "Soda", "#6FD8C1", "#6FD8C1", "#5CCBB3"),
+            new LiquidSpec("chocolate", "Sô-cô-la", "#7A4030", "#7A4030", "#5E2A1A"),
+            new LiquidSpec("gas", "Gas", "#FFBE26", "#FFBE26", "#F7AC17"),
+            new LiquidSpec("xang", "Xăng", "#A04B14", "#A04B14", "#86380A"),
+            new LiquidSpec("soap", "Xà bông", "#FF7BAE", "#FF7BAE", "#F7649D"),
         };
 
         // Chuẩn hoá kích thước: 1 thẻ lớn trong ảnh tham chiếu = CardWorldSize unit.
@@ -88,6 +88,7 @@ namespace WaterFlow.EditorTools
             l.Add(E("hose_spring_preplugged", "Ống cắm sẵn", H, G, 1, R0, "idle", "wet")
                 .N("HoseData.wrongPreplug = ống cắm nhầm sẵn (GDD: từ màn 5)."));
             l.Add(E("tub_1tap", "Bồn bác thợ 1 vòi", S, G, 1, R0, "default").Lq("water"));
+            l.Add(E("tub_side", "Bồn vòi ngang", S, G, 1, R0, "default").Lq("water"));
             l.Add(E("tub_2tap", "Bồn 2 vòi", S, G, 4, R0, "default").Lq("water"));
             l.Add(E("tank_corner", "Bình góc phải", S, G, 3, R0, "gas", "xang", "soap").PL().Lq("gas", "xang", "soap")
                 .N("Biến thể theo chất = state gas / xang / soap (SetLiquid bật state). Bình có van: valve_lock / valve_open_decoy."));
@@ -97,18 +98,12 @@ namespace WaterFlow.EditorTools
             l.Add(E("valve_open_decoy", "Bình mồi (van mở sẵn)", Va, G, 5, R0, "open_leaking", "locked"));
             l.Add(E("customer_mid", "Khách giữa tầng", C, G, 3, R0, "waiting", "happy"));
 
-            l.Add(Cu("cust_fishtank", "Bể cá", 1, "water"));
-            l.Add(Cu("cust_plant", "Chậu cây", 0, "water"));
+            // khách đã có tranh thật (picture_waiting / picture_happy / frame) thì prefab do CustomerFolders dựng, không nằm ở đây
             l.Add(Cu("cust_bathtub", "Bồn tắm", 0, "water"));
-            l.Add(Cu("cust_hotpot", "Bếp lẩu", 0, "gas"));
             l.Add(Cu("cust_cake", "Bánh sinh nhật", 0, "gas"));
-            l.Add(Cu("cust_grill", "Bếp nướng", 0, "gas"));
             l.Add(Cu("cust_motorbike", "Xe máy", 0, "xang"));
             l.Add(Cu("cust_oillamp", "Đèn dầu", 0, "xang"));
             l.Add(Cu("cust_fryer", "Chảo chiên", 0, "xang"));
-            l.Add(Cu("cust_dog", "Cún", 0, "soap"));
-            l.Add(Cu("cust_dishes", "Chồng bát", 0, "soap"));
-            l.Add(Cu("cust_washer", "Máy giặt", 0, "soap"));
             l.Add(Cu("cust_bubblemachine", "Máy thổi bong bóng", 6, "water", "soap"));
             l.Add(Cu("cust_teapot", "Ấm trà", 6, "water", "gas"));
             l.Add(Cu("cust_fireworks", "Pháo hoa", 6, "gas", "xang"));
@@ -162,6 +157,7 @@ namespace WaterFlow.EditorTools
             l.Add(E("tub_roof_1tap", "Bồn mái 1 vòi", S, V, 0, R0, "default").Lq("water"));
             l.Add(E("tub_roof_2tap", "Bồn mái 2 vòi", S, V, 0, R0, "default").Lq("water"));
             for (int i = from9; i < l.Count; i++) l[i].cardPx = CardPx9;
+            l.RemoveAll(s => CustomerTable.ArtFrameOf(s.id).Length > 0);   // có tranh thật rồi thì không dựng đè hình tạm
             return l;
         }
 

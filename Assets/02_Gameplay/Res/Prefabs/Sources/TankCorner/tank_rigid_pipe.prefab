@@ -115,11 +115,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WaterFlow.ElementView
   elementId: tank_rigid_pipe
   states:
-  - state: empty
+  - state: 4
     root: {fileID: 9060364427916221361}
-  - state: filled
+  - state: 5
     root: {fileID: 7728348666617908461}
-  currentState: empty
+  currentState: 4
   liquid: {fileID: 11400000, guid: d0769da05c8f0334ca1450e493a7b58c, type: 2}
   liquidTinted:
   - {fileID: 4128466125845668982}
@@ -227,7 +227,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5354419362123539287, guid: dc834c510112f234cb9f048efc055a49, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 1.0214
+      value: 1.0153
       objectReference: {fileID: 0}
     - target: {fileID: 5354419362123539287, guid: dc834c510112f234cb9f048efc055a49, type: 3}
       propertyPath: m_LocalPosition.z
@@ -290,7 +290,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 516990957726041584, guid: 5c48104ca45fbfc499d7747972265997, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 1.0214
+      value: 1.0153
       objectReference: {fileID: 0}
     - target: {fileID: 516990957726041584, guid: 5c48104ca45fbfc499d7747972265997, type: 3}
       propertyPath: m_LocalPosition.z
@@ -360,7 +360,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8839239339984618550, guid: c47d2efed1cfcb34297657ec8ad83f9b, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0
+      value: -0.73
       objectReference: {fileID: 0}
     - target: {fileID: 8839239339984618550, guid: c47d2efed1cfcb34297657ec8ad83f9b, type: 3}
       propertyPath: m_LocalPosition.z
@@ -422,7 +422,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6938219154509019563, guid: 4612fe17dfb40e941839753f3f2e6651, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 1.2714
+      value: 1.2653
       objectReference: {fileID: 0}
     - target: {fileID: 6938219154509019563, guid: 4612fe17dfb40e941839753f3f2e6651, type: 3}
       propertyPath: m_LocalPosition.z

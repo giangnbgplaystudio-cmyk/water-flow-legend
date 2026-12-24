@@ -81,11 +81,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WaterFlow.ElementView
   elementId: joint_t_valve
   states:
-  - state: locked
+  - state: 10
     root: {fileID: 6699192055024315760}
-  - state: open
+  - state: 11
     root: {fileID: 3087805444665364122}
-  currentState: locked
+  currentState: 10
   liquid: {fileID: 0}
   liquidTinted: []
   rotationRoot: {fileID: 4276740773033447530}

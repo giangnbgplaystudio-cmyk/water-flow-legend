@@ -27,6 +27,8 @@ namespace WaterFlow.EditorTools
         public const float CustomerWidth = 1.4f, MinScale = 0.5f, MaxScale = 3f;
         /// <summary>Tâm hai mảnh trong lưới gần hơn mức này (ô) là chồng lên nhau.</summary>
         const float MinGap = 0.6f;
+        /// <summary>Ống được đặt cao hơn lưới chừng này (chạy vòng qua đầu tranh khách); thấp nhất là ngang bồn nước.</summary>
+        const float AboveGrid = 2.6f;
 
         // ------------------------------------------------------------------ mảnh
 
@@ -103,11 +105,11 @@ namespace WaterFlow.EditorTools
             return i >= 0 ? i : now.FindIndex(x => x.dir == was[port].dir && !was.Exists(y => Same(x, y)));
         }
 
-        /// <summary>Bồn nước 1 hoặc 2 vòi.</summary>
+        /// <summary>Bồn nước 1 hoặc 2 vòi, 0 = vòi ngang.</summary>
         public static void SetTub(ElementData e, int taps)
         {
             e.liquid = ElementIds.Water;
-            e.prefabId = taps >= 2 ? ElementIds.Tub2 : ElementIds.Tub1;
+            e.prefabId = taps >= 2 ? ElementIds.Tub2 : taps == 0 ? ElementIds.TubSide : ElementIds.Tub1;
             e.ports = BoardGeometry.DefaultPorts(ElementKinds.Tub, "", taps);
         }
 
@@ -133,10 +135,22 @@ namespace WaterFlow.EditorTools
         {
             var c = Array.Find(CustomerTable.All, x => x.id == custId);
             if (c == null) return;
+            bool free = ElementKinds.IsFree(e);
+            int dir = 0; float along = 0f, stub = 0f;
+            if (free) Mouth(e, out dir, out along, out stub);
+            if (e.customerId != c.id) e.frame = "";   // khách khác, khung gốc khác
             e.customerId = c.id;
             e.prefabId = e.kind == ElementKinds.CustomerMid ? ElementIds.CustomerMid : c.id;
             SetNeed(e, LiquidTable.TypeOf(c.recipe[0]), c.recipe.Length > 1 ? LiquidTable.TypeOf(c.recipe[1]) : LiquidType.None);
+            if (!free) return;
+            float max = MaxAlong(e, dir == Dir.E || dir == Dir.W);   // tranh ngang đổi sang dọc: miệng ống theo mép mới
+            e.ports = BoardGeometry.CustomerPorts(e.width, dir, Clamp(along, -max, max), stub, c.aspect);
         }
+
+        /// <summary>Đổi khung tranh. Chọn lại khung gốc bên art thì file level để trống.</summary>
+        public static void SetFrame(ElementData e, string frame) => e.frame = frame == CustomerTable.ArtFrameOf(e.customerId) ? "" : frame;
+
+        static float Aspect(ElementData e) => CustomerTable.AspectOf(e.customerId);
 
         /// <summary>Khách nhận chất nào thì xong. mix: chất thứ hai của khách pha, None = chỉ cần một chất.</summary>
         public static void SetNeed(ElementData e, LiquidType need, LiquidType mix = LiquidType.None)
@@ -152,7 +166,7 @@ namespace WaterFlow.EditorTools
         public static void SetCustomerShape(ElementData e, float width, int dir)
         {
             e.width = Width(width);
-            e.ports = BoardGeometry.CustomerPorts(e.width, dir);
+            e.ports = BoardGeometry.CustomerPorts(e.width, dir, 0f, BoardGeometry.CustomerStub, Aspect(e));
         }
 
         /// <summary>Đổi scale tranh = scale của object Picture. Miệng ống và ống vào giữ nguyên cỡ, chỉ chạy theo mép tranh.</summary>
@@ -161,22 +175,22 @@ namespace WaterFlow.EditorTools
             Mouth(e, out int dir, out float along, out float stub);
             float was = e.width;
             e.width = Width(scale);
-            float max = MaxAlong(e.width, dir == Dir.E || dir == Dir.W);
-            e.ports = BoardGeometry.CustomerPorts(e.width, dir, Clamp(along * e.width / was, -max, max), stub);
+            float max = MaxAlong(e, dir == Dir.E || dir == Dir.W);
+            e.ports = BoardGeometry.CustomerPorts(e.width, dir, Clamp(along * e.width / was, -max, max), stub, Aspect(e));
         }
 
         /// <summary>Miệng ống được lệch khỏi giữa mép bao nhiêu mà ống (cỡ cố định) chưa lòi ra góc tranh. side: mép trái / phải.</summary>
-        static float MaxAlong(float width, bool side) => Math.Max(0f, width * 0.5f * (side ? BoardGeometry.CustomerAspect : 1f) - 0.15f);
+        static float MaxAlong(ElementData e, bool side) => Math.Max(0f, e.width * 0.5f * (side ? Aspect(e) : 1f) - 0.15f);
 
         /// <summary>Kéo miệng ống tới (x, y) tính từ tâm tranh: chạy quanh bốn mép, không vào trong tranh, gần giữa mép thì hút vào giữa.</summary>
         public static void DragMouth(ElementData e, float x, float y)
         {
             const float MinStub = 0.12f, MaxStub = 1.5f, Middle = 0.05f;
-            float hw = e.width * 0.5f, hh = hw * BoardGeometry.CustomerAspect, ox = Math.Abs(x) - hw, oy = Math.Abs(y) - hh;
+            float hw = e.width * 0.5f, hh = hw * Aspect(e), ox = Math.Abs(x) - hw, oy = Math.Abs(y) - hh;
             bool side = ox > oy;
-            float along = side ? y : x, max = MaxAlong(e.width, side);
+            float along = side ? y : x, max = MaxAlong(e, side);
             along = Math.Abs(along) < Middle ? 0f : Clamp(along, -max, max);
-            e.ports = BoardGeometry.CustomerPorts(e.width, side ? (x > 0f ? Dir.E : Dir.W) : y > 0f ? Dir.N : Dir.S, along, Clamp(side ? ox : oy, MinStub, MaxStub));
+            e.ports = BoardGeometry.CustomerPorts(e.width, side ? (x > 0f ? Dir.E : Dir.W) : y > 0f ? Dir.N : Dir.S, along, Clamp(side ? ox : oy, MinStub, MaxStub), Aspect(e));
         }
 
         /// <summary>Miệng ống đang ở đúng chỗ có sẵn (giữa mép, ống vào dài chuẩn), chưa kéo tay.</summary>
@@ -192,7 +206,7 @@ namespace WaterFlow.EditorTools
             dir = p.dir;
             bool side = dir == Dir.E || dir == Dir.W;
             along = side ? p.dy : p.dx;
-            stub = Math.Abs(side ? p.dx : p.dy) - e.width * 0.5f * (side ? 1f : BoardGeometry.CustomerAspect);
+            stub = Math.Abs(side ? p.dx : p.dy) - e.width * 0.5f * (side ? 1f : Aspect(e));
         }
 
         static float Width(float scale) => (float)Math.Round(Clamp(scale, MinScale, MaxScale), 3);
@@ -284,7 +298,7 @@ namespace WaterFlow.EditorTools
                 if (e.id != i) l.Add("Mảnh " + i + " có id " + e.id + " (phải bằng thứ tự).");
                 if (e.ports == null || e.ports.Count == 0) l.Add("Mảnh " + i + " không có miệng ống.");
                 if (!IsGrid(e.kind)) continue;
-                if (e.x < 0f || e.y < 0f || e.x > p.gridSize || e.y > p.gridSize) l.Add(NameOf(e) + " nằm ngoài lưới.");
+                if (e.x < 0f || e.y < BoardGeometry.BottomY || e.x > p.gridSize || e.y > p.gridSize + AboveGrid) l.Add(NameOf(e) + " nằm ngoài lưới.");
                 for (int k = 0; k < i; k++)
                     if (IsGrid(p.elements[k].kind) && BoardGeometry.Dist(e.x, e.y, p.elements[k].x, p.elements[k].y) < MinGap)
                         l.Add(NameOf(e) + " chồng lên " + NameOf(p.elements[k]) + ".");
@@ -301,6 +315,8 @@ namespace WaterFlow.EditorTools
                 if (!Port(h.anchorElement, h.anchorPort)) { l.Add("Vòi " + (i + 1) + " gắn vào miệng không tồn tại."); continue; }
                 if (ElementKinds.IsTerminal(p.elements[h.anchorElement].kind)) l.Add("Vòi " + (i + 1) + " có gốc gắn vào khách / đầu bịt.");
                 if (!anchors.Add(h.anchorElement * 100 + h.anchorPort)) l.Add("Hai vòi chung một gốc ở " + NameOf(p.elements[h.anchorElement]) + ".");
+                if (h.Rigid && (h.plugElement < 0 || p.elements[h.anchorElement].rotatable || Port(h.plugElement, h.plugPort) && p.elements[h.plugElement].rotatable))
+                    l.Add("Ống nối " + (i + 1) + " phải nối hai miệng của ống đứng yên.");
                 if (h.plugElement >= 0 && !Port(h.plugElement, h.plugPort)) l.Add("Vòi " + (i + 1) + " cắm sẵn vào miệng không tồn tại.");
                 if (h.solvedPlugElement >= 0 && !Port(h.solvedPlugElement, h.solvedPlugPort)) l.Add("Vòi " + (i + 1) + " có đích không tồn tại.");
             }
@@ -341,6 +357,7 @@ namespace WaterFlow.EditorTools
                 for (int q = 0; q < e.ports.Count; q++)
                 {
                     BoardGeometry.PortPosition(e, q, e.rot, out float x, out float y);
+                    if (p.hoses.Exists(h => h.Rigid && (h.anchorElement == e.id && h.anchorPort == q || h.plugElement == e.id && h.plugPort == q))) continue;
                     if (x < -0.05f || y < -0.3f || x > p.gridSize + 0.05f || y > p.gridSize + 0.3f) outside = true;
                 }
                 if (outside) r.warnings.Add(NameOf(e) + " có miệng thò ra ngoài lưới.");
@@ -348,12 +365,12 @@ namespace WaterFlow.EditorTools
             foreach (var c in p.elements)
             {
                 if (!ElementKinds.IsFree(c)) continue;
-                float hw = c.width * 0.5f, hh = hw * BoardGeometry.CustomerAspect;
+                float hw = c.width * 0.5f, hh = hw * Aspect(c);
                 foreach (var e in p.elements)
                 {
                     bool two = ElementKinds.IsFree(e);
                     if (e == c || (two && e.id < c.id) || !(two || IsGrid(e.kind))) continue;
-                    float w = two ? e.width * 0.5f : 0.25f, h = two ? w * BoardGeometry.CustomerAspect : 0.25f;
+                    float w = two ? e.width * 0.5f : 0.25f, h = two ? w * Aspect(e) : 0.25f;
                     if (Math.Abs(e.x - c.x) < hw + w - 0.02f && Math.Abs(e.y - c.y) < hh + h - 0.02f) r.warnings.Add(NameOf(c) + " che " + NameOf(e) + ".");
                 }
             }
@@ -414,7 +431,7 @@ namespace WaterFlow.EditorTools
                 case ElementKinds.Joint:
                 case ElementKinds.Tank: return e.prefabId;
                 case ElementKinds.Cap: return "end_cap";
-                case ElementKinds.Tub: return "tub_" + e.ports.Count + "tap";
+                case ElementKinds.Tub: return e.prefabId;
                 case ElementKinds.TankCorner:
                 case ElementKinds.TankMid: return e.kind + "_" + e.liquid + (string.IsNullOrEmpty(e.valve) ? "" : "_" + e.valve);
                 default: return string.IsNullOrEmpty(e.customerId) ? e.kind : e.customerId;
@@ -430,7 +447,7 @@ namespace WaterFlow.EditorTools
                     return s == null ? "Ống " + e.shape : s.FullName + (e.rotatable && !s.slide ? " xoay" : "");
                 case ElementKinds.Tank: return (TankShapes.Of(e)?.label ?? "Bình " + e.shape) + ", " + LiquidName(e.liquid);
                 case ElementKinds.Cap: return "Đầu bịt";
-                case ElementKinds.Tub: return "Bồn nước " + e.ports.Count + " vòi";
+                case ElementKinds.Tub: return e.prefabId == ElementIds.TubSide ? "Bồn nước vòi ngang" : "Bồn nước " + e.ports.Count + " vòi";
                 case ElementKinds.TankCorner: return "Bình góc " + LiquidName(e.liquid);
                 case ElementKinds.TankMid: return "Bình " + LiquidName(e.liquid);
                 default:

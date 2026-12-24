@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using UnityEditor;
 using UnityEngine;
 
@@ -59,18 +60,21 @@ namespace WaterFlow.EditorTools
         public static void Refresh(Transform root, int n, BoardView look)
         {
             LevelDecor floor = null, man = null;
+            var auto = Get(root, false);
+            look.FloorSpan(n, SceneBoard.Pieces(root).Select(o => (o.data.kind, o.Pos)), auto && auto.placed, out float floorLeft, out float floorRight);
+            float floorX = (floorLeft + floorRight) * 0.5f;
             foreach (var d in root.GetComponentsInChildren<LevelDecor>(true))
             {
                 if (d.isFloor ? floor : man) { UnityEngine.Object.DestroyImmediate(d.gameObject); continue; }   // mỗi câu chỉ một kĩ sư, một sàn
                 if (d.isFloor) floor = d; else man = d;
                 SceneBoard.PutIn(d.transform, SceneBoard.Group(root, ElementKinds.DecorGroup));
-                Dress(d, n, look);
+                Dress(d, floorRight - floorLeft, look);
             }
             if (floor)
             {
-                Settle(floor, new Vector3(n * 0.5f, look.floorTopY, 0f), Vector3.one);
-                // sàn chỉ lên xuống, luôn phủ hết bề ngang
-                floor.transform.localPosition = new Vector3(n * 0.5f, floor.transform.localPosition.y, 0f);
+                Settle(floor, new Vector3(floorX, look.floorTopY, 0f), Vector3.one);
+                // sàn chỉ lên xuống, bề ngang do BoardView.FloorSpan quyết định
+                floor.transform.localPosition = new Vector3(floorX, floor.transform.localPosition.y, 0f);
                 floor.transform.localRotation = Quaternion.identity;
                 floor.transform.localScale = Vector3.one;
             }
@@ -111,20 +115,20 @@ namespace WaterFlow.EditorTools
         static float ArtWidth(LevelDecor d, GameObject art) =>
             BoardView.TryBounds(art, out var b) ? b.size.x / Mathf.Max(1e-4f, Mathf.Abs(d.transform.lossyScale.x)) : 0f;
 
-        static void Dress(LevelDecor d, int n, BoardView look)
+        static void Dress(LevelDecor d, float floorWidth, BoardView look)
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(d.isFloor ? FloorPath : PlumberPath);
             if (!prefab) return;
             var t = d.transform;
             float size = ArtScale * prefab.transform.localScale.x * (d.isFloor ? 1f : look.plumberScale);
             var old = t.childCount == 1 ? t.GetChild(0) : null;
-            string key = prefab.name + " " + n;
+            string key = d.isFloor ? prefab.name + " " + floorWidth.ToString("0.###") : prefab.name;
             if (old && old.name == key && Mathf.Approximately(old.localScale.x, size) && PrefabUtility.IsAnyPrefabInstanceRoot(old.gameObject)) return;
             SceneBoard.Clear(t);
             var go = SceneBoard.Spawn(prefab, t);
             go.name = key;
             go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
-            if (d.isFloor) go.transform.position = new Vector3(0f, -look.FitFloor(go, n, K, ArtScale), 0f);
+            if (d.isFloor) go.transform.position = new Vector3(0f, -look.FitFloor(go, floorWidth, K, ArtScale), 0f);
             else
             {
                 go.transform.localScale = Vector3.one * size;

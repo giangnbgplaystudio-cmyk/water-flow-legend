@@ -147,11 +147,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WaterFlow.ElementView
   elementId: cust_bathtub
   states:
-  - state: waiting
+  - state: 2
     root: {fileID: 6227836233582632841}
-  - state: happy
+  - state: 3
     root: {fileID: 7746593954972491053}
-  currentState: waiting
+  currentState: 2
   liquid: {fileID: 11400000, guid: d0769da05c8f0334ca1450e493a7b58c, type: 2}
   liquidTinted: []
   rotationRoot: {fileID: 8650175581963935946}

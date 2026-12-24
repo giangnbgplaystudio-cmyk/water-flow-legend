@@ -25,7 +25,7 @@ namespace WaterFlow
         public RectTransform fxRoot;
         [Header("Picture size (canvas px)")]
         public Vector2 maxView = new Vector2(800f, 650f);
-        public Vector2 aspectRange = new Vector2(0.75f, 1.9f);
+        public Vector2 aspectRange = new Vector2(0.6f, 1.9f);
         [Header("Effects")]
         public Sprite[] emojis;
         [Tooltip("Left rocket, right rocket.")] public Sprite[] rockets;
@@ -64,6 +64,9 @@ namespace WaterFlow
         float _camSize, _aspect, _pxPerUnit;
         Vector2 _shot, _screen;
         HoleImage _ring;
+        SpriteRenderer _room;   // the puzzle's background
+        Vector3 _roomScale;
+        Bounds _roomBounds;
 
         static readonly Color[] ConfettiColors =
         {
@@ -88,8 +91,8 @@ namespace WaterFlow
             continueButton.onClick.AddListener(OnContinue);
             if (!board || !board.cam || !board.TryCustomerBounds(out var b)) { window.gameObject.SetActive(false); return; }
 
-            // the shot keeps the customers' shape; a very wide or tall group gets some room around it instead
-            Vector2 shot = (Vector2)b.size * 1.04f;
+            // the hole of the white frame is the picture itself: the customer's own frame ends up under it. A very wide or tall group gets some room around it instead
+            Vector2 shot = b.size;
             float a = Mathf.Clamp(shot.x / Mathf.Max(0.01f, shot.y), aspectRange.x, aspectRange.y);
             shot = new Vector2(Mathf.Max(shot.x, shot.y * a), Mathf.Max(shot.y, shot.x / a));
             float w = Mathf.Min(maxView.x, maxView.y * a);
@@ -104,6 +107,8 @@ namespace WaterFlow
             _screen = ((RectTransform)transform).rect.size;
             _pxPerUnit = size.x / shot.x;
             _game = board.cam; _camPos = _game.transform.position; _camSize = _game.orthographicSize;
+            _room = Array.Find(board.backgroundTiles, t => t && t.enabled && t.gameObject.activeInHierarchy);
+            if (_room) { _roomScale = _room.transform.localScale; _roomBounds = _room.bounds; }
             _ring = new GameObject("Ring", typeof(RectTransform)) { layer = frame.gameObject.layer }.AddComponent<HoleImage>();
             _ring.raycastTarget = false;
             var ring = _ring.rectTransform;
@@ -134,6 +139,16 @@ namespace WaterFlow
             Vector2 from = (Vector2)(_shotCenter - _camPos) * px0, q = Vector2.Lerp(from, to, k);
             _game.orthographicSize = _screen.y / (2f * px);
             _game.transform.position = new Vector3(_shotCenter.x - q.x / px, _shotCenter.y - q.y / px, _camPos.z);
+            CoverView();
+        }
+
+        /// <summary>The background is just as large as the screen: it grows as far as the moving camera would look past its edge.</summary>
+        void CoverView()
+        {
+            if (!_room) return;
+            Vector2 off = _game.transform.position - _roomBounds.center, half = _roomBounds.extents;
+            float h = _game.orthographicSize, w = h * _game.aspect;
+            _room.transform.localScale = _roomScale * Mathf.Max(1f, (Mathf.Abs(off.x) + w) / half.x, (Mathf.Abs(off.y) + h) / half.y);
         }
 
         /// <summary>Gives the game its camera back; from here on a camera of its own draws the picture.</summary>
@@ -155,6 +170,7 @@ namespace WaterFlow
             if (!_game) return;
             _game.orthographicSize = _camSize;
             _game.transform.position = _camPos;
+            if (_room) _room.transform.localScale = _roomScale;
         }
 
         void OpenView()

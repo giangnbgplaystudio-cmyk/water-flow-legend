@@ -106,7 +106,7 @@ namespace WaterFlow
 
         public ActionResult Unplug(int h)
         {
-            if (h < 0 || h >= Board.HoseCount || State.eyeElement[h] < 0) return Fail("ống " + h + " chưa cắm");
+            if (h < 0 || h >= Board.HoseCount || State.eyeElement[h] < 0 || Data.hoses[h].Rigid) return Fail("ống " + h + " chưa cắm");
             var before = Begin();
             State.eyeElement[h] = -1; State.eyePort[h] = -1;
             return Finish(before, new ActionResult());

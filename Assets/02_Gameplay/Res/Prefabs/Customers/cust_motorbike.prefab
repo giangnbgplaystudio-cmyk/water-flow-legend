@@ -210,11 +210,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WaterFlow.ElementView
   elementId: cust_motorbike
   states:
-  - state: waiting
+  - state: 2
     root: {fileID: 1400198269297294906}
-  - state: happy
+  - state: 3
     root: {fileID: 782161985916432163}
-  currentState: waiting
+  currentState: 2
   liquid: {fileID: 11400000, guid: 5a1967c9ac6b60e4495b00ecbdc37dce, type: 2}
   liquidTinted: []
   rotationRoot: {fileID: 3447943295279879206}

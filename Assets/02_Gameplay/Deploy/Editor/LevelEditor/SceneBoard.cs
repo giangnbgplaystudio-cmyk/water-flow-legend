@@ -148,7 +148,7 @@ namespace WaterFlow.EditorTools
             if (!Untouched(o)) return d;
             if (o.oldCount > 0 && System.Array.FindAll(all, x => x.oldCount > 0 && Untouched(x)).Length != o.oldCount) return d;
             var was = Clone(o.old);
-            was.customerId = d.customerId; was.recipe = d.recipe;
+            was.customerId = d.customerId; was.recipe = d.recipe; was.frame = d.frame;
             was.prefabId = was.kind == ElementKinds.CustomerMid ? ElementIds.CustomerMid : d.prefabId;
             was.badgePrefabId = was.kind == ElementKinds.CustomerMid ? "" : d.badgePrefabId;
             return was;
@@ -322,7 +322,7 @@ namespace WaterFlow.EditorTools
         {
             var d = o.data;
             string id = BoardView.PrefabIdOf(d, Elements);
-            string key = id + (string.IsNullOrEmpty(d.liquid) ? "" : " " + d.liquid) + (d.kind == ElementKinds.Joint && d.valveOpen ? " open" : "") + (ElementKinds.IsCustomer(d.kind) ? " " + d.width + " mouth " + d.ports[0].dir + " " + d.ports[0].dx + " " + d.ports[0].dy + " " + string.Join("+", d.recipe) : "");
+            string key = id + (string.IsNullOrEmpty(d.liquid) ? "" : " " + d.liquid) + (d.kind == ElementKinds.Joint && d.valveOpen ? " open" : "") + (ElementKinds.IsCustomer(d.kind) ? d.inlet + " " + d.width + " mouth " + d.ports[0].dir + " " + d.ports[0].dx + " " + d.ports[0].dy + " " + string.Join("+", d.recipe) + " " + d.frame : "");
             var def = Elements ? Elements.Find(id) : null;
             bool art = def != null && def.prefab2D;
             float size = art ? BoardView.SizeOf(def.prefab2D) : 1f;
@@ -352,6 +352,8 @@ namespace WaterFlow.EditorTools
             Vector3 shift = BoardView.MatchMouths(go, d, 1f, mouth);
             if (ElementKinds.IsCustomer(d.kind)) {
                 BoardView.ShowNeed(go, d, Liquids.Find);
+                BoardView.ShowFrame(go, d, Elements);
+                if (go.TryGetComponent<CustomerAnim>(out var anim)) anim.Show(CustomerMood.Idle);
                 FitCustomer(go, d, mouth[0], size);
             }
             else
@@ -368,9 +370,10 @@ namespace WaterFlow.EditorTools
         {
             var port = new Vector2(d.ports[0].dx, d.ports[0].dy);
             var dir = new Vector2(Dir.Dx(d.ports[0].dir), Dir.Dy(d.ports[0].dir));
-            float w = d.width, h = w * BoardGeometry.CustomerAspect;
+            float w = d.width, h = w * CustomerTable.AspectOf(d.customerId);
             if (!BoardView.FitPicture(go, new Rect(-w * 0.5f, -h * 0.5f, w, h), size, false, out var b)) return;
             BoardView.LayPipe(go, mouth, port, dir, BoardView.PipeStart(b, port, dir, 1f));
+            if (d.HasShower) BoardView.LayShower(go, mouth, port, b, Elements);
         }
 
         // ------------------------------------------------------------------ vòi: hình
@@ -381,6 +384,13 @@ namespace WaterFlow.EditorTools
         public static void DrawHose(LevelHose h, LevelHose.End a, LevelHose.End b)
         {
             Vector2 p0 = a.Pos, p3 = b.Pos;
+            if (h.color == HoseData.Pipe)
+            {
+                if (h.transform.childCount > 0) Clear(h.transform);
+                s_rope.Clear(); s_rope.Add(p0); s_rope.Add(p3);
+                Line(h.gameObject, 2, PipeW, new Color(0.31f, 0.7f, 0.95f), s_rope);
+                return;
+            }
             var color = Elements.ColorOf(h.color, h.preplugged);
             var rope = color.prefab;
             float pipe = PipeW * BoardView.HoseSizeOf(Elements, h.preplugged, rope);
@@ -491,7 +501,7 @@ namespace WaterFlow.EditorTools
                 LevelHose.End a = h.anchor, b = h.plug, s = h.solved;
                 if (!CanAnchor(a) && CanAnchor(b)) { s = a; a = h.plug; b = h.anchor; }   // kéo ngược từ khách về ống
                 if (!CanAnchor(a)) { loose++; continue; }
-                var d = new HoseData { id = p.hoses.Count, preplugged = h.preplugged && b.Attached, reach = h.reach, color = h.color, minLength = h.minLength, maxLength = h.maxLength };
+                var d = new HoseData { id = p.hoses.Count, preplugged = (h.preplugged || h.color == HoseData.Pipe) && b.Attached, reach = h.reach, color = h.color, minLength = h.minLength, maxLength = h.maxLength };
                 d.prefabId = d.preplugged ? ElementIds.HosePreplugged : ElementIds.HoseSpring;
                 Set(a, out d.anchorElement, out d.anchorPort);
                 Set(s, out d.solvedPlugElement, out d.solvedPlugPort);

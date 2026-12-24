@@ -300,40 +300,6 @@
       "perLiquid": false
     },
     {
-      "id": "cust_fishtank",
-      "category": "Customers",
-      "displayName": "Bể cá",
-      "rules": "gdd",
-      "fromLevel": 1,
-      "states": [
-        {
-          "state": "waiting"
-        },
-        {
-          "state": "happy"
-        }
-      ],
-      "rotations": [],
-      "perLiquid": false
-    },
-    {
-      "id": "cust_plant",
-      "category": "Customers",
-      "displayName": "Chậu cây",
-      "rules": "gdd",
-      "fromLevel": 1,
-      "states": [
-        {
-          "state": "waiting"
-        },
-        {
-          "state": "happy"
-        }
-      ],
-      "rotations": [],
-      "perLiquid": false
-    },
-    {
       "id": "cust_bathtub",
       "category": "Customers",
       "displayName": "Bồn tắm",
@@ -351,43 +317,9 @@
       "perLiquid": false
     },
     {
-      "id": "cust_hotpot",
-      "category": "Customers",
-      "displayName": "Nồi lẩu",
-      "rules": "gdd",
-      "fromLevel": 1,
-      "states": [
-        {
-          "state": "waiting"
-        },
-        {
-          "state": "happy"
-        }
-      ],
-      "rotations": [],
-      "perLiquid": false
-    },
-    {
       "id": "cust_cake",
       "category": "Customers",
       "displayName": "Lò nướng bánh",
-      "rules": "gdd",
-      "fromLevel": 1,
-      "states": [
-        {
-          "state": "waiting"
-        },
-        {
-          "state": "happy"
-        }
-      ],
-      "rotations": [],
-      "perLiquid": false
-    },
-    {
-      "id": "cust_grill",
-      "category": "Customers",
-      "displayName": "Bếp nướng",
       "rules": "gdd",
       "fromLevel": 1,
       "states": [
@@ -439,57 +371,6 @@
       "id": "cust_fryer",
       "category": "Customers",
       "displayName": "Chảo chiên",
-      "rules": "gdd",
-      "fromLevel": 1,
-      "states": [
-        {
-          "state": "waiting"
-        },
-        {
-          "state": "happy"
-        }
-      ],
-      "rotations": [],
-      "perLiquid": false
-    },
-    {
-      "id": "cust_dog",
-      "category": "Customers",
-      "displayName": "Tắm chó",
-      "rules": "gdd",
-      "fromLevel": 1,
-      "states": [
-        {
-          "state": "waiting"
-        },
-        {
-          "state": "happy"
-        }
-      ],
-      "rotations": [],
-      "perLiquid": false
-    },
-    {
-      "id": "cust_dishes",
-      "category": "Customers",
-      "displayName": "Rửa bát",
-      "rules": "gdd",
-      "fromLevel": 1,
-      "states": [
-        {
-          "state": "waiting"
-        },
-        {
-          "state": "happy"
-        }
-      ],
-      "rotations": [],
-      "perLiquid": false
-    },
-    {
-      "id": "cust_washer",
-      "category": "Customers",
-      "displayName": "Máy giặt",
       "rules": "gdd",
       "fromLevel": 1,
       "states": [
@@ -1703,13 +1584,13 @@
       "sprite": "Pipe/Basic/pipe_mouth.png",
       "drawMode": "simple",
       "pivot": [
-        0.12,
-        0.5125
+        0.131,
+        0.493
       ],
       "tint": "none",
       "sizePx": [
-        48,
-        80
+        44,
+        72
       ],
       "anchors": {
         "pipe": [
@@ -1743,13 +1624,13 @@
       "sprite": "Pipe/Basic/end_cap.png",
       "drawMode": "simple",
       "pivot": [
-        0.4844,
-        0.5078
+        0.4886,
+        0.5139
       ],
       "tint": "none",
       "sizePx": [
-        32,
-        64
+        44,
+        72
       ],
       "anchors": {
         "pipe": [
@@ -1829,7 +1710,7 @@
     {
       "id": "TankBody_water",
       "group": "Sources/TankWater",
-      "sprite": "Source/tank_water.png",
+      "sprite": "Source/TankWater/tank_water.png",
       "drawMode": "simple",
       "pivot": [
         0.5,
@@ -1851,7 +1732,7 @@
     {
       "id": "TankBody_fire",
       "group": "Sources/TankFire",
-      "sprite": "Source/tank_fire.png",
+      "sprite": "Source/TankFire/tank_fire.png",
       "drawMode": "simple",
       "pivot": [
         0.5,
@@ -1873,95 +1754,99 @@
     {
       "id": "TankBody_air",
       "group": "Sources/TankAir",
-      "sprite": "Source/tank_air.png",
+      "sprite": "Source/TankAir/tank_air.png",
       "drawMode": "simple",
       "pivot": [
-        0.5,
-        0.5
+        0.4167,
+        0.0116
       ],
       "tint": "none",
       "sizePx": [
-        122,
-        160
+        168,
+        172
       ],
       "anchors": {
         "outlet": [
-          0.0005,
-          -0.7438
+          0.0,
+          0.028
         ]
       },
-      "note": "Jar + neck stub; outlet = where the outlet pipe starts (pipe runs -Y from here)."
+      "note": "Designer art (empty container). Children Liquid (tank_*_fill.png) and Label (tank_*_label.png) are added by TankArt. Pivot = bottom centre of the base.",
+      "ppu": 140.0
     },
     {
       "id": "TankBody_oil",
       "group": "Sources/TankOil",
-      "sprite": "Source/tank_oil.png",
+      "sprite": "Source/TankOil/tank_oil.png",
       "drawMode": "simple",
       "pivot": [
-        0.5,
-        0.5
+        0.4865,
+        0.046
       ],
       "tint": "none",
       "sizePx": [
-        118,
-        160
+        148,
+        174
       ],
       "anchors": {
         "outlet": [
-          -0.0176,
-          -0.7438
+          0.0,
+          0.028
         ]
       },
-      "note": "Jar + neck stub; outlet = where the outlet pipe starts (pipe runs -Y from here)."
+      "note": "Designer art (empty container). Children Liquid (tank_*_fill.png) and Label (tank_*_label.png) are added by TankArt. Pivot = bottom centre of the base.",
+      "ppu": 140.0
     },
     {
       "id": "TankBody_honey",
       "group": "Sources/TankHoney",
-      "sprite": "Source/tank_honey.png",
+      "sprite": "Source/TankHoney/tank_honey.png",
       "drawMode": "simple",
       "pivot": [
         0.5,
-        0.5
+        0.017
       ],
       "tint": "none",
       "sizePx": [
-        122,
-        156
+        136,
+        176
       ],
       "anchors": {
         "outlet": [
-          0.0005,
-          -0.7257
+          0.0,
+          0.028
         ]
       },
-      "note": "Jar + neck stub; outlet = where the outlet pipe starts (pipe runs -Y from here)."
+      "note": "Designer art (empty container). Children Liquid (tank_*_fill.png) and Label (tank_*_label.png) are added by TankArt. Pivot = bottom centre of the base.",
+      "ppu": 140.0
     },
     {
       "id": "TankBody_cold",
       "group": "Sources/TankCold",
-      "sprite": "Source/tank_cold.png",
+      "sprite": "Source/TankCold/tank_cold.png",
       "drawMode": "simple",
       "pivot": [
-        0.5,
-        0.5
+        0.4844,
+        0.0046
       ],
       "tint": "none",
       "sizePx": [
-        118,
-        156
+        128,
+        216
       ],
       "anchors": {
         "outlet": [
-          -0.0176,
-          -0.7257
+          0.0,
+          0.028
         ]
       },
-      "note": "Jar + neck stub; outlet = where the outlet pipe starts (pipe runs -Y from here)."
+      "note": "Designer art (empty container). Children Liquid (tank_*_fill.png) and Label (tank_*_label.png) are added by TankArt. Pivot = bottom centre of the base.",
+      "ppu": 140.0
     },
     {
       "id": "TankBody_foam",
       "group": "Sources/TankFoam",
-      "sprite": "Source/tank_foam.png",
+      "sprite": "Source/TankFoam/tank_foam.png",
       "drawMode": "simple",
       "pivot": [
         0.5,
@@ -1983,183 +1868,191 @@
     {
       "id": "TankBody_hotwater",
       "group": "Sources/TankHotwater",
-      "sprite": "Source/tank_hotwater.png",
+      "sprite": "Source/TankHotwater/tank_hotwater.png",
       "drawMode": "simple",
       "pivot": [
-        0.5,
-        0.5
+        0.4189,
+        0.0114
       ],
       "tint": "none",
       "sizePx": [
-        118,
-        156
+        148,
+        176
       ],
       "anchors": {
         "outlet": [
-          -0.0176,
-          -0.7257
+          0.0,
+          0.028
         ]
       },
-      "note": "Jar + neck stub; outlet = where the outlet pipe starts (pipe runs -Y from here)."
+      "note": "Designer art (empty container). Children Liquid (tank_*_fill.png) and Label (tank_*_label.png) are added by TankArt. Pivot = bottom centre of the base.",
+      "ppu": 140.0
     },
     {
       "id": "TankBody_milk",
       "group": "Sources/TankMilk",
-      "sprite": "Source/tank_milk.png",
+      "sprite": "Source/TankMilk/tank_milk.png",
       "drawMode": "simple",
       "pivot": [
-        0.5,
-        0.5
+        0.4924,
+        0.0156
       ],
       "tint": "none",
       "sizePx": [
-        122,
-        156
+        132,
+        192
       ],
       "anchors": {
         "outlet": [
-          0.0005,
-          -0.7257
+          0.0,
+          0.028
         ]
       },
-      "note": "Jar + neck stub; outlet = where the outlet pipe starts (pipe runs -Y from here)."
+      "note": "Designer art (empty container). Children Liquid (tank_*_fill.png) and Label (tank_*_label.png) are added by TankArt. Pivot = bottom centre of the base.",
+      "ppu": 140.0
     },
     {
       "id": "TankBody_paint",
       "group": "Sources/TankPaint",
-      "sprite": "Source/tank_paint.png",
+      "sprite": "Source/TankPaint/tank_paint.png",
       "drawMode": "simple",
       "pivot": [
-        0.5,
-        0.5
+        0.4926,
+        0.0128
       ],
       "tint": "none",
       "sizePx": [
-        118,
+        136,
         156
       ],
       "anchors": {
         "outlet": [
-          -0.0176,
-          -0.7257
+          0.0,
+          0.028
         ]
       },
-      "note": "Jar + neck stub; outlet = where the outlet pipe starts (pipe runs -Y from here)."
+      "note": "Designer art (empty container). Children Liquid (tank_*_fill.png) and Label (tank_*_label.png) are added by TankArt. Pivot = bottom centre of the base.",
+      "ppu": 140.0
     },
     {
       "id": "TankBody_soda",
       "group": "Sources/TankSoda",
-      "sprite": "Source/tank_soda.png",
+      "sprite": "Source/TankSoda/tank_soda.png",
       "drawMode": "simple",
       "pivot": [
-        0.5,
-        0.5
+        0.4821,
+        0.0
       ],
       "tint": "none",
       "sizePx": [
-        122,
-        156
+        112,
+        220
       ],
       "anchors": {
         "outlet": [
-          0.0005,
-          -0.7257
+          0.0,
+          0.028
         ]
       },
-      "note": "Jar + neck stub; outlet = where the outlet pipe starts (pipe runs -Y from here)."
+      "note": "Designer art (empty container). Children Liquid (tank_*_fill.png) and Label (tank_*_label.png) are added by TankArt. Pivot = bottom centre of the base.",
+      "ppu": 140.0
     },
     {
       "id": "TankBody_chocolate",
       "group": "Sources/TankChocolate",
-      "sprite": "Source/tank_chocolate.png",
+      "sprite": "Source/TankChocolate/tank_chocolate.png",
       "drawMode": "simple",
       "pivot": [
-        0.5,
-        0.5
+        0.4865,
+        0.0119
       ],
       "tint": "none",
       "sizePx": [
-        118,
-        156
+        148,
+        168
       ],
       "anchors": {
         "outlet": [
-          -0.0176,
-          -0.7257
+          0.0,
+          0.028
         ]
       },
-      "note": "Jar + neck stub; outlet = where the outlet pipe starts (pipe runs -Y from here)."
+      "note": "Designer art (empty container). Children Liquid (tank_*_fill.png) and Label (tank_*_label.png) are added by TankArt. Pivot = bottom centre of the base.",
+      "ppu": 140.0
     },
     {
       "id": "TankBody_gas",
       "group": "Sources/TankGas",
-      "sprite": "Source/tank_gas.png",
+      "sprite": "Source/TankGas/tank_gas.png",
       "drawMode": "simple",
       "pivot": [
         0.5,
-        0.5
+        0.0093
       ],
       "tint": "none",
       "sizePx": [
-        122,
-        160
+        124,
+        216
       ],
       "anchors": {
         "outlet": [
-          0.0005,
-          -0.7438
+          0.0,
+          0.028
         ]
       },
-      "note": "Built from TankBody_water recoloured + drawn icon/label (no art in 9.png)."
+      "note": "Designer art (empty container). Children Liquid (tank_*_fill.png) and Label (tank_*_label.png) are added by TankArt. Pivot = bottom centre of the base.",
+      "ppu": 140.0
     },
     {
       "id": "TankBody_xang",
       "group": "Sources/TankXang",
-      "sprite": "Source/tank_xang.png",
+      "sprite": "Source/TankXang/tank_xang.png",
       "drawMode": "simple",
       "pivot": [
-        0.5,
-        0.5
+        0.4167,
+        0.0046
       ],
       "tint": "none",
       "sizePx": [
-        122,
-        160
+        180,
+        216
       ],
       "anchors": {
         "outlet": [
-          0.0005,
-          -0.7438
+          0.0,
+          0.028
         ]
       },
-      "note": "Built from TankBody_water recoloured + drawn icon/label (no art in 9.png)."
+      "note": "Designer art (empty container). Children Liquid (tank_*_fill.png) and Label (tank_*_label.png) are added by TankArt. Pivot = bottom centre of the base.",
+      "ppu": 140.0
     },
     {
       "id": "TankBody_soap",
       "group": "Sources/TankSoap",
-      "sprite": "Source/tank_soap.png",
+      "sprite": "Source/TankSoap/tank_soap.png",
       "drawMode": "simple",
       "pivot": [
-        0.5,
-        0.5
+        0.4714,
+        0.0163
       ],
       "tint": "none",
       "sizePx": [
-        122,
-        160
+        140,
+        184
       ],
       "anchors": {
         "outlet": [
-          0.0005,
-          -0.7438
+          0.0,
+          0.028
         ]
       },
-      "note": "Built from TankBody_water recoloured + drawn icon/label (no art in 9.png)."
+      "note": "Designer art (empty container). Children Liquid (tank_*_fill.png) and Label (tank_*_label.png) are added by TankArt. Pivot = bottom centre of the base.",
+      "ppu": 140.0
     },
     {
       "id": "RoofTubBody",
       "group": "Sources/Tub",
-      "sprite": "Source/tub_roof_body.png",
+      "sprite": "Source/Tub/tub_roof_body.png",
       "drawMode": "simple",
       "pivot": [
         0.5,
@@ -2180,7 +2073,7 @@
     {
       "id": "TubBody",
       "group": "Sources/Tub",
-      "sprite": "Source/tub_body.png",
+      "sprite": "Source/Tub/tub_body.png",
       "drawMode": "simple",
       "pivot": [
         0.5,
@@ -2188,148 +2081,151 @@
       ],
       "tint": "none",
       "sizePx": [
-        196,
-        248
+        236,
+        148
       ],
       "anchors": {
         "outlet": [
-          0.65,
-          -0.4714
+          0.7,
+          0.0315
         ],
         "lid": [
           0.0,
-          0.8357
+          0.7143
         ]
       },
-      "note": "Designer bình nước_2 (tub body). lid = where bình nước_1 sits (from the .cor files), outlet = right side, low.",
+      "note": "Designer bồn nước_1 (tub body, 2026-12-24). lid = where bồn nước_2 sits (from the .cor files), outlet = right side.",
       "ppu": 140.0,
       "order": 4
     },
     {
       "id": "CornerTankBody_gas",
       "group": "Sources/TankCorner",
-      "sprite": "Source/tank_corner_gas.png",
+      "sprite": "Source/TankGas/tank_gas.png",
       "drawMode": "simple",
       "pivot": [
         0.5,
-        0.5
+        0.0093
       ],
       "tint": "none",
       "sizePx": [
-        160,
-        228
+        124,
+        216
       ],
       "anchors": {
         "rigidPipe": [
           0.0,
-          0.7714
+          1.4883
         ]
       },
-      "note": "Designer gas.png. rigidPipe = top of the bolted cap.",
+      "note": "Designer art (empty container). Children Liquid (tank_*_fill.png) and Label (tank_*_label.png) are added by TankArt. Pivot = bottom centre of the base.",
       "ppu": 140.0,
       "order": 4
     },
     {
       "id": "CornerTankBody_xang",
       "group": "Sources/TankCorner",
-      "sprite": "Source/tank_corner_xang.png",
+      "sprite": "Source/TankXang/tank_xang.png",
       "drawMode": "simple",
       "pivot": [
-        0.5,
-        0.5
+        0.4167,
+        0.0046
       ],
       "tint": "none",
       "sizePx": [
-        160,
-        228
+        180,
+        216
       ],
       "anchors": {
         "rigidPipe": [
           0.0,
-          0.7714
+          1.4953
         ]
       },
-      "note": "Designer xăng.png. rigidPipe = top of the bolted cap.",
+      "note": "Designer art (empty container). Children Liquid (tank_*_fill.png) and Label (tank_*_label.png) are added by TankArt. Pivot = bottom centre of the base.",
       "ppu": 140.0,
       "order": 4
     },
     {
       "id": "CornerTankBody_soap",
       "group": "Sources/TankCorner",
-      "sprite": "Source/tank_corner_soap.png",
+      "sprite": "Source/TankSoap/tank_soap.png",
       "drawMode": "simple",
       "pivot": [
-        0.5,
-        0.5
+        0.4714,
+        0.0163
       ],
       "tint": "none",
       "sizePx": [
-        152,
-        228
+        140,
+        184
       ],
       "anchors": {
         "rigidPipe": [
           0.0,
-          0.7714
+          1.2588
         ]
       },
-      "note": "Designer xà bông.png. rigidPipe = top of the bolted cap.",
+      "note": "Designer art (empty container). Children Liquid (tank_*_fill.png) and Label (tank_*_label.png) are added by TankArt. Pivot = bottom centre of the base.",
       "ppu": 140.0,
       "order": 4
     },
     {
       "id": "MidTankBody_gas",
       "group": "Sources/TankMid",
-      "sprite": "Source/tank_mid_gas.png",
+      "sprite": "Source/TankGas/tank_gas.png",
       "drawMode": "simple",
       "pivot": [
         0.5,
-        0.5
+        0.0093
       ],
       "tint": "none",
       "sizePx": [
-        160,
-        228
+        124,
+        216
       ],
-      "note": "Designer gas.png (same art as the corner tank).",
+      "note": "Designer art (empty container). Children Liquid (tank_*_fill.png) and Label (tank_*_label.png) are added by TankArt. Pivot = bottom centre of the base.",
       "ppu": 140.0,
-      "order": 4
+      "order": 4,
+      "anchors": {}
     },
     {
       "id": "MidTankBody_xang",
       "group": "Sources/TankMid",
-      "sprite": "Source/tank_mid_xang.png",
+      "sprite": "Source/TankXang/tank_xang.png",
       "drawMode": "simple",
       "pivot": [
-        0.5,
-        0.5
+        0.4167,
+        0.0046
       ],
       "tint": "none",
       "sizePx": [
-        160,
-        228
+        180,
+        216
       ],
-      "note": "Designer xăng.png (same art as the corner tank).",
+      "note": "Designer art (empty container). Children Liquid (tank_*_fill.png) and Label (tank_*_label.png) are added by TankArt. Pivot = bottom centre of the base.",
       "ppu": 140.0,
-      "order": 4
+      "order": 4,
+      "anchors": {}
     },
     {
       "id": "MidTankBody_soap",
       "group": "Sources/TankMid",
-      "sprite": "Source/tank_mid_soap.png",
+      "sprite": "Source/TankSoap/tank_soap.png",
       "drawMode": "simple",
       "pivot": [
-        0.5,
-        0.5
+        0.4714,
+        0.0163
       ],
       "tint": "none",
       "sizePx": [
-        152,
-        228
+        140,
+        184
       ],
-      "note": "Designer xà bông.png (same art as the corner tank).",
+      "note": "Designer art (empty container). Children Liquid (tank_*_fill.png) and Label (tank_*_label.png) are added by TankArt. Pivot = bottom centre of the base.",
       "ppu": 140.0,
-      "order": 4
+      "order": 4,
+      "anchors": {}
     },
     {
       "id": "CustomerFrame",
@@ -2408,114 +2304,6 @@
       "note": "Shared face; place at local (0,-0.2) on the customer."
     },
     {
-      "id": "CustomerBody_cust_fishtank",
-      "group": "Customers/Parts",
-      "sprite": "Customer/cust_fishtank/body.png",
-      "drawMode": "simple",
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "tint": "none",
-      "sizePx": [
-        200,
-        150
-      ],
-      "anchors": {
-        "inlet": [
-          0.0,
-          -0.75
-        ]
-      },
-      "note": "Placeholder art; no frame, no face."
-    },
-    {
-      "id": "CustomerFace_waiting_cust_fishtank",
-      "group": "Customers/Parts",
-      "sprite": "Customer/cust_fishtank/face_waiting.png",
-      "drawMode": "simple",
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "tint": "none",
-      "sizePx": [
-        56,
-        56
-      ],
-      "note": "Shared face; place at local (0,-0.2) on the customer."
-    },
-    {
-      "id": "CustomerFace_happy_cust_fishtank",
-      "group": "Customers/Parts",
-      "sprite": "Customer/cust_fishtank/face_happy.png",
-      "drawMode": "simple",
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "tint": "none",
-      "sizePx": [
-        56,
-        56
-      ],
-      "note": "Shared face; place at local (0,-0.2) on the customer."
-    },
-    {
-      "id": "CustomerBody_cust_plant",
-      "group": "Customers/Parts",
-      "sprite": "Customer/cust_plant/body.png",
-      "drawMode": "simple",
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "tint": "none",
-      "sizePx": [
-        200,
-        150
-      ],
-      "anchors": {
-        "inlet": [
-          0.0,
-          -0.75
-        ]
-      },
-      "note": "Placeholder art; no frame, no face."
-    },
-    {
-      "id": "CustomerFace_waiting_cust_plant",
-      "group": "Customers/Parts",
-      "sprite": "Customer/cust_plant/face_waiting.png",
-      "drawMode": "simple",
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "tint": "none",
-      "sizePx": [
-        56,
-        56
-      ],
-      "note": "Shared face; place at local (0,-0.2) on the customer."
-    },
-    {
-      "id": "CustomerFace_happy_cust_plant",
-      "group": "Customers/Parts",
-      "sprite": "Customer/cust_plant/face_happy.png",
-      "drawMode": "simple",
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "tint": "none",
-      "sizePx": [
-        56,
-        56
-      ],
-      "note": "Shared face; place at local (0,-0.2) on the customer."
-    },
-    {
       "id": "CustomerBody_cust_bathtub",
       "group": "Customers/Parts",
       "sprite": "Customer/cust_bathtub/body.png",
@@ -2570,60 +2358,6 @@
       "note": "Shared face; place at local (0,-0.2) on the customer."
     },
     {
-      "id": "CustomerBody_cust_hotpot",
-      "group": "Customers/Parts",
-      "sprite": "Customer/cust_hotpot/body.png",
-      "drawMode": "simple",
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "tint": "none",
-      "sizePx": [
-        200,
-        150
-      ],
-      "anchors": {
-        "inlet": [
-          0.0,
-          -0.75
-        ]
-      },
-      "note": "Placeholder art; no frame, no face."
-    },
-    {
-      "id": "CustomerFace_waiting_cust_hotpot",
-      "group": "Customers/Parts",
-      "sprite": "Customer/cust_hotpot/face_waiting.png",
-      "drawMode": "simple",
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "tint": "none",
-      "sizePx": [
-        56,
-        56
-      ],
-      "note": "Shared face; place at local (0,-0.2) on the customer."
-    },
-    {
-      "id": "CustomerFace_happy_cust_hotpot",
-      "group": "Customers/Parts",
-      "sprite": "Customer/cust_hotpot/face_happy.png",
-      "drawMode": "simple",
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "tint": "none",
-      "sizePx": [
-        56,
-        56
-      ],
-      "note": "Shared face; place at local (0,-0.2) on the customer."
-    },
-    {
       "id": "CustomerBody_cust_cake",
       "group": "Customers/Parts",
       "sprite": "Customer/cust_cake/body.png",
@@ -2665,60 +2399,6 @@
       "id": "CustomerFace_happy_cust_cake",
       "group": "Customers/Parts",
       "sprite": "Customer/cust_cake/face_happy.png",
-      "drawMode": "simple",
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "tint": "none",
-      "sizePx": [
-        56,
-        56
-      ],
-      "note": "Shared face; place at local (0,-0.2) on the customer."
-    },
-    {
-      "id": "CustomerBody_cust_grill",
-      "group": "Customers/Parts",
-      "sprite": "Customer/cust_grill/body.png",
-      "drawMode": "simple",
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "tint": "none",
-      "sizePx": [
-        200,
-        150
-      ],
-      "anchors": {
-        "inlet": [
-          0.0,
-          -0.75
-        ]
-      },
-      "note": "Placeholder art; no frame, no face."
-    },
-    {
-      "id": "CustomerFace_waiting_cust_grill",
-      "group": "Customers/Parts",
-      "sprite": "Customer/cust_grill/face_waiting.png",
-      "drawMode": "simple",
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "tint": "none",
-      "sizePx": [
-        56,
-        56
-      ],
-      "note": "Shared face; place at local (0,-0.2) on the customer."
-    },
-    {
-      "id": "CustomerFace_happy_cust_grill",
-      "group": "Customers/Parts",
-      "sprite": "Customer/cust_grill/face_happy.png",
       "drawMode": "simple",
       "pivot": [
         0.5,
@@ -2881,168 +2561,6 @@
       "id": "CustomerFace_happy_cust_fryer",
       "group": "Customers/Parts",
       "sprite": "Customer/cust_fryer/face_happy.png",
-      "drawMode": "simple",
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "tint": "none",
-      "sizePx": [
-        56,
-        56
-      ],
-      "note": "Shared face; place at local (0,-0.2) on the customer."
-    },
-    {
-      "id": "CustomerBody_cust_dog",
-      "group": "Customers/Parts",
-      "sprite": "Customer/cust_dog/body.png",
-      "drawMode": "simple",
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "tint": "none",
-      "sizePx": [
-        200,
-        150
-      ],
-      "anchors": {
-        "inlet": [
-          0.0,
-          -0.75
-        ]
-      },
-      "note": "Placeholder art; no frame, no face."
-    },
-    {
-      "id": "CustomerFace_waiting_cust_dog",
-      "group": "Customers/Parts",
-      "sprite": "Customer/cust_dog/face_waiting.png",
-      "drawMode": "simple",
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "tint": "none",
-      "sizePx": [
-        56,
-        56
-      ],
-      "note": "Shared face; place at local (0,-0.2) on the customer."
-    },
-    {
-      "id": "CustomerFace_happy_cust_dog",
-      "group": "Customers/Parts",
-      "sprite": "Customer/cust_dog/face_happy.png",
-      "drawMode": "simple",
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "tint": "none",
-      "sizePx": [
-        56,
-        56
-      ],
-      "note": "Shared face; place at local (0,-0.2) on the customer."
-    },
-    {
-      "id": "CustomerBody_cust_dishes",
-      "group": "Customers/Parts",
-      "sprite": "Customer/cust_dishes/body.png",
-      "drawMode": "simple",
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "tint": "none",
-      "sizePx": [
-        200,
-        150
-      ],
-      "anchors": {
-        "inlet": [
-          0.0,
-          -0.75
-        ]
-      },
-      "note": "Placeholder art; no frame, no face."
-    },
-    {
-      "id": "CustomerFace_waiting_cust_dishes",
-      "group": "Customers/Parts",
-      "sprite": "Customer/cust_dishes/face_waiting.png",
-      "drawMode": "simple",
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "tint": "none",
-      "sizePx": [
-        56,
-        56
-      ],
-      "note": "Shared face; place at local (0,-0.2) on the customer."
-    },
-    {
-      "id": "CustomerFace_happy_cust_dishes",
-      "group": "Customers/Parts",
-      "sprite": "Customer/cust_dishes/face_happy.png",
-      "drawMode": "simple",
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "tint": "none",
-      "sizePx": [
-        56,
-        56
-      ],
-      "note": "Shared face; place at local (0,-0.2) on the customer."
-    },
-    {
-      "id": "CustomerBody_cust_washer",
-      "group": "Customers/Parts",
-      "sprite": "Customer/cust_washer/body.png",
-      "drawMode": "simple",
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "tint": "none",
-      "sizePx": [
-        200,
-        150
-      ],
-      "anchors": {
-        "inlet": [
-          0.0,
-          -0.75
-        ]
-      },
-      "note": "Placeholder art; no frame, no face."
-    },
-    {
-      "id": "CustomerFace_waiting_cust_washer",
-      "group": "Customers/Parts",
-      "sprite": "Customer/cust_washer/face_waiting.png",
-      "drawMode": "simple",
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "tint": "none",
-      "sizePx": [
-        56,
-        56
-      ],
-      "note": "Shared face; place at local (0,-0.2) on the customer."
-    },
-    {
-      "id": "CustomerFace_happy_cust_washer",
-      "group": "Customers/Parts",
-      "sprite": "Customer/cust_washer/face_happy.png",
       "drawMode": "simple",
       "pivot": [
         0.5,
@@ -3330,12 +2848,12 @@
       "drawMode": "simple",
       "pivot": [
         0.5,
-        0.5
+        0.5714
       ],
       "tint": "none",
       "sizePx": [
-        48,
-        48
+        56,
+        56
       ],
       "ppu": 140.0,
       "note": "Designer \"!\" warning icon."
@@ -3346,13 +2864,13 @@
       "sprite": "Pipe/Basic/pipe_flange.png",
       "drawMode": "simple",
       "pivot": [
-        0.4844,
-        0.5078
+        0.4773,
+        0.493
       ],
       "tint": "none",
       "sizePx": [
-        32,
-        64
+        44,
+        72
       ],
       "ppu": 140.0,
       "anchors": {
@@ -3558,13 +3076,13 @@
       "sprite": "Hose/plug_green.png",
       "drawMode": "simple",
       "pivot": [
-        0.8846,
-        0.5062
+        0.8333,
+        0.5069
       ],
       "tint": "none",
       "sizePx": [
-        52,
-        80
+        36,
+        72
       ],
       "ppu": 140.0,
       "order": 3,
@@ -3576,13 +3094,13 @@
       "sprite": "Hose/plug_purple.png",
       "drawMode": "simple",
       "pivot": [
-        0.9167,
-        0.5
+        0.8333,
+        0.5069
       ],
       "tint": "none",
       "sizePx": [
-        48,
-        80
+        36,
+        72
       ],
       "ppu": 140.0,
       "order": 3,
@@ -3594,13 +3112,13 @@
       "sprite": "FX/socket_highlight.png",
       "drawMode": "simple",
       "pivot": [
-        0.4875,
-        0.4954
+        0.4868,
+        0.4952
       ],
       "tint": "none",
       "sizePx": [
-        80,
-        108
+        76,
+        104
       ],
       "ppu": 140.0,
       "order": 4,
@@ -3609,7 +3127,7 @@
     {
       "id": "TubLid",
       "group": "Sources/Tub",
-      "sprite": "Source/tub_lid.png",
+      "sprite": "Source/Tub/tub_lid.png",
       "drawMode": "simple",
       "pivot": [
         0.5,
@@ -3617,12 +3135,12 @@
       ],
       "tint": "none",
       "sizePx": [
-        216,
-        72
+        264,
+        56
       ],
       "ppu": 140.0,
       "order": 5,
-      "note": "Designer bình nước_1 (tub lid)."
+      "note": "Designer bồn nước_2 (tub lid, 2026-12-24)."
     },
     {
       "id": "PlumberBody",
@@ -3677,8 +3195,14 @@
       ],
       "tint": "none",
       "sizePx": [
-        1220,
-        52
+        732,
+        60
+      ],
+      "borderPx": [
+        110,
+        0,
+        127,
+        0
       ],
       "ppu": 140.0,
       "order": -5,

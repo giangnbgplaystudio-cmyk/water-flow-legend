@@ -111,11 +111,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WaterFlow.ElementView
   elementId: pipe_cross_floor
   states:
-  - state: empty
+  - state: 4
     root: {fileID: 1333306776708435986}
-  - state: filled
+  - state: 5
     root: {fileID: 723449525560941268}
-  currentState: empty
+  currentState: 4
   liquid: {fileID: 0}
   liquidTinted: []
   rotationRoot: {fileID: 4969362495602833010}

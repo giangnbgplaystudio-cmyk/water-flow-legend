@@ -113,11 +113,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WaterFlow.ElementView
   elementId: valve_corner
   states:
-  - state: locked
+  - state: 10
     root: {fileID: 8855136020336387104}
-  - state: open
+  - state: 11
     root: {fileID: 642634079220222775}
-  currentState: locked
+  currentState: 10
   liquid: {fileID: 0}
   liquidTinted: []
   rotationRoot: {fileID: 116845094495967637}

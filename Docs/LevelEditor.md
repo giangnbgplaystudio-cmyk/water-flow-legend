@@ -9,8 +9,8 @@ Mỗi màn là một file `Assets/Resources/Levels/Level_{số}.txt` (đánh s�
 2. **Khay mảnh**, bốn thẻ. Bấm một hình là mảnh hiện ra trong tab Scene.
    - **Ống**: ống cố định, ống bấm được (xoay hoặc trượt), ống có van (mỗi trạng thái van một nút), vòi mềm (mỗi màu một nút).
    - **Bình + van**: xếp theo 15 chất. Bồn 1 / 2 vòi, bình giữa tầng, bình góc (không van, van khoá sẵn, mồi), bình treo 1 / 2 / 3 cửa ra, bồn mái.
-   - **Khách**: bấm khách rồi kéo đi đâu cũng được. Khách xếp theo chất thường cần; hình giọt nhỏ ở góc nút là chất đó.
-   - **Kĩ sư + nền**: chọn / ẩn / hiện kĩ sư và sàn rồi kéo trong tab Scene; chọn hình nền cho cả level hoặc riêng câu đang mở. Chưa kéo thì kĩ sư tự đứng cạnh bồn. Nền mới: thả PNG vào `Res/Sprites/Background` rồi bấm **Tìm nền mới**.
+   - **Khách**: bấm khách rồi kéo đi đâu cũng được. Khách xếp theo level (level đang mở có dấu ◄), khách hình tạm ở cuối; hình giọt nhỏ ở góc nút là chất thường cần.
+   - **Kĩ sư + nền**: chọn / ẩn / hiện kĩ sư và sàn rồi kéo trong tab Scene; chọn hình nền cho cả level hoặc riêng câu đang mở. Chưa kéo thì kĩ sư tự đứng cạnh bồn. Nền mới (1080×1920, phủ kín màn hình): thả PNG vào `Res/Sprites/Background` rồi bấm **Tìm nền mới**.
 3. **Mảnh đang chọn**: chọn mảnh trong tab Scene rồi bấm hình khác để đổi loại (Inspector cũng có các nút này). Viền vàng là loại đang dùng. Mảnh giữ nguyên chỗ và góc xoay. Vòi ở miệng còn trùng hướng được giữ, vòi ở miệng không còn thì rời ra (chấm cam), kéo lại vào miệng khác. Chọn nhiều mảnh cùng nhóm thì đổi một lượt. Ctrl+Z hoàn tác được.
 
 Kéo vạch chia giữa các mục để đổi cỡ từng mục, bấm đúp vào vạch để về cỡ gốc. Cỡ được nhớ cho lần mở sau.
@@ -39,7 +39,8 @@ Sửa xong bấm **Lưu**, hoặc **▶ Chơi thử** để xem trong game (tự
 - **Hút vào tâm ô**: bật thì mảnh thả gần tâm ô sẽ vào đúng tâm; tắt để đặt tự do.
 - **Khách**: chọn khách, ở Inspector (hoặc mục 3 của cửa sổ) có:
   - **Nhận chất (đủ là xong)**: đưa đúng chất này tới là khách xong; mọi khách xong là thắng. Khác chất thường cần thì tranh khách hiện icon chất đó.
-  - **Pha thêm chất**: chất thứ hai của khách pha, **Không** = chỉ cần một chất.
+  - **Pha thêm chất**: chất thứ hai của khách pha, **None** = chỉ cần một chất.
+  - **Khung**: bấm để đổi khung tranh. Khung có nhãn xanh **GỐC (art)** là khung theo ảnh bên art đưa, nút **Về khung gốc** trả lại khung đó. Lưu theo từng khách trong file level. Thêm khung: thả PNG vào `Res/Sprites/Customer/Frame/` rồi bấm **Tìm khung mới**.
   - **Miệng ống**: dưới, trên, trái, phải. Muốn đặt chỗ khác thì chọn khách rồi kéo **ô vuông vàng** cạnh miệng ống trong tab Scene: miệng chạy quanh mép tranh, kéo ra xa thì ống vào dài thêm. **Scale tranh**: scale của object `Picture` trong prefab khách (1 = tranh rộng một ô, khách mới là 1.4); ống và miệng ống nằm ở object `Pipe` nên giữ nguyên cỡ.
 - Level cũ có khung kem chung cho khách phía trên. Chưa dời khách nào trong khung thì lưu lại y như cũ; dời một khách là cả khung thành khách tự do và khung kem mất.
 - **Độ dài vòi**: chọn vòi rồi chỉnh ở mục 3 hoặc Inspector, tính bằng ô, đo giữa hai đầu vòi (chọn nhiều vòi thì đổi một lượt). **Ngắn nhất** = độ dài lúc vòi rời nằm nghỉ, kéo cũng không ngắn hơn. **Dài nhất** = kéo ra tới đó là hết, chỉ cắm được vào miệng trong tầm đó. Bỏ tích **Tự động** để đặt tay. Hai vòng tròn quanh đầu gốc là hai mức này. Đặt dài nhất ngắn hơn khoảng cách tới đích thì dòng kiểm tra báo không giải được.
@@ -55,5 +56,5 @@ Sửa xong bấm **Lưu**, hoặc **▶ Chơi thử** để xem trong game (tự
 - Luật của các ống và van mới là tạm đặt, chờ GD chốt (`Docs/GhiChu_VanDe.md`, mục 6.29).
 - `pipe_cross_floor` (ống xuyên tầng) không có trong khay vì chưa có luật nối hai tầng. 11 chất mới đã có bình nhưng chưa có khách riêng: chọn một khách rồi đổi chất cần.
 - Thêm / sửa / xoá loại ống, bình, chất, khách: `Docs/ThemElement.md`.
-- Game tự đếm số màn theo file có trong thư mục (hiện có màn 1 và 2); quá màn cuối thì chơi lặp 10 màn cuối. Muốn thêm màn: nhân bản một file thành `Level_3.txt` rồi sửa trong editor.
+- Game tự đếm số màn theo file có trong thư mục (hiện có màn 1 đến 4, ống đang là ống tạm); quá màn cuối thì chơi lặp 10 màn cuối. Muốn thêm màn: nhân bản một file thành `Level_5.txt` rồi sửa trong editor.
 - Menu **Water Flow > Regenerate Existing Levels (from LevelPlan)** sinh lại các màn đang có file, **mất hết chỉnh sửa tay** (có hỏi trước khi chạy).

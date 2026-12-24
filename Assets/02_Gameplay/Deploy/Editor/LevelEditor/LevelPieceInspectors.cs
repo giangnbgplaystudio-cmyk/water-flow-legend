@@ -23,8 +23,15 @@ namespace WaterFlow.EditorTools
                 if (LevelEdit.CanTurn(d) && LevelWorld.Current && GUILayout.Button("Xoay 90°", EditorStyles.miniButton, GUILayout.Width(70f))) LevelWorld.Current.TurnSelected();
                 GUILayout.FlexibleSpace();
             }
-            if (ElementKinds.IsFree(d)) DrawCustomer(pieces);
-            var to = LevelPart.Grid(width, LevelPart.ChoicesFor(d), d);
+            if (ElementKinds.IsFree(d)) DrawCustomer(pieces, width);
+            LevelPart to = null;
+            if (ElementKinds.IsCustomer(d.kind))
+                foreach (var (title, parts) in LevelPart.CustomersByLevel())
+                {
+                    GUILayout.Label("Đổi khách: " + title, EditorStyles.miniBoldLabel);
+                    to = LevelPart.Grid(width, parts, d) ?? to;
+                }
+            else to = LevelPart.Grid(width, LevelPart.ChoicesFor(d), d);
             if (to != null) { LevelWorld.Change(pieces, to); GUIUtility.ExitGUI(); }
         }
 
@@ -32,7 +39,7 @@ namespace WaterFlow.EditorTools
         static readonly int[] SideDirs = { Dir.S, Dir.N, Dir.W, Dir.E };
 
         /// <summary>Chất khách cần, phía có miệng ống, cỡ tranh. Áp cho mọi khách đang chọn.</summary>
-        static void DrawCustomer(List<LevelPiece> pieces)
+        static void DrawCustomer(List<LevelPiece> pieces, float width)
         {
             var o = pieces[0];
             pieces = pieces.FindAll(x => ElementKinds.IsFree(x.data));
@@ -56,6 +63,17 @@ namespace WaterFlow.EditorTools
             EditorGUI.BeginChangeCheck();
             float scale = EditorGUILayout.Slider("Scale tranh", o.PictureScale, LevelEdit.MinScale, LevelEdit.MaxScale);
             if (EditorGUI.EndChangeCheck()) Set("Đổi scale tranh", x => LevelEdit.SetPictureScale(x, scale));
+
+            using (new EditorGUI.DisabledScope(o.data.ports[0].dir != Dir.N))
+            {
+                EditorGUI.BeginChangeCheck();
+                bool shower = EditorGUILayout.Toggle(new GUIContent("Vòi sen", "Ống đi xuống qua mép trên tranh, cuối ống là vòi sen. Cần miệng ống ở phía Trên."), o.data.HasShower);
+                if (EditorGUI.EndChangeCheck()) Set("Vòi sen", x => x.inlet = shower ? ElementData.Shower : "");
+            }
+
+            string frame = FramePicker.Draw(o.data, width);
+            if (frame != null) Set("Đổi khung tranh", x => { if (FramePicker.Fits(x, frame)) LevelEdit.SetFrame(x, frame); });
+            CustomerFolders.DrawEntry(o.data);
         }
     }
 
@@ -125,7 +143,7 @@ namespace WaterFlow.EditorTools
             else if (color == "") color = SceneBoard.Elements.ColorOf("", h.preplugged).id;
             var hit = LevelPart.Grid(width, LevelPart.Hoses, x => x.arg == color);
             if (hit != null) color = hit.arg;
-            if (color != h.color) Set(h, "Đổi màu vòi", o => o.color = color);
+            if (color != h.color) Set(h, "Đổi màu vòi", o => { o.color = color; o.preplugged |= color == HoseData.Pipe; });
         }
 
         static string NameOf(LevelHose.End e) => e.Attached ? LevelEdit.NameOf(e.piece.data) : "(chưa gắn)";

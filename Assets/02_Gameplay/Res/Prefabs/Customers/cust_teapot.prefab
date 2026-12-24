@@ -244,11 +244,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WaterFlow.ElementView
   elementId: cust_teapot
   states:
-  - state: waiting
+  - state: 2
     root: {fileID: 583583913513838489}
-  - state: happy
+  - state: 3
     root: {fileID: 3363943177798093477}
-  currentState: waiting
+  currentState: 2
   liquid: {fileID: 0}
   liquidTinted: []
   rotationRoot: {fileID: 7550446459706235977}

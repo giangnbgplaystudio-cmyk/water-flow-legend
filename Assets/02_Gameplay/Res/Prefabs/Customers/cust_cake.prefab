@@ -47,11 +47,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WaterFlow.ElementView
   elementId: cust_cake
   states:
-  - state: waiting
+  - state: 2
     root: {fileID: 3048778279665502442}
-  - state: happy
+  - state: 3
     root: {fileID: 6486036697317136746}
-  currentState: waiting
+  currentState: 2
   liquid: {fileID: 11400000, guid: 80db540509eb4dc48a95c3a7b0c5dca3, type: 2}
   liquidTinted: []
   rotationRoot: {fileID: 8811647789182515710}

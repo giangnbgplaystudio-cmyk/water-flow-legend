@@ -14,9 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WaterFlow.LiquidDefinition
   id: water
   displayName: "N\u01B0\u1EDBc"
-  color: {r: 0.09019608, g: 0.8823529, b: 0.9921569, a: 1}
+  color: {r: 0.09019608, g: 0.88235295, b: 0.99215686, a: 1}
   colorDark: {r: 0.08627451, g: 0.5803922, b: 0.9764706, a: 1}
   material: {fileID: 2100000, guid: 668f48e725017ff409d0b45298836640, type: 2}
+  bubbles: 0.75
+  bubbleAlpha: 0.9
+  bubbleSize: 1
+  item: 0
   icon: {fileID: 21300000, guid: 502f9f1cbe98a024096e1e713bd809dd, type: 3}
   label: {fileID: 21300000, guid: 2cf506f9e8b505a47b5a8c95195a6fa0, type: 3}
   leakFxPrefab: {fileID: 5112480357514837932, guid: 85e27103707ce704da87a779a9bbe546, type: 3}

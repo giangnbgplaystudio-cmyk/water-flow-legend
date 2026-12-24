@@ -82,13 +82,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WaterFlow.ElementView
   elementId: mix_bulb
   states:
-  - state: empty
+  - state: 4
     root: {fileID: 6161558219247662183}
-  - state: one_liquid
+  - state: 7
     root: {fileID: 8780393828275581000}
-  - state: mixed
+  - state: 9
     root: {fileID: 8808965814839766584}
-  currentState: empty
+  currentState: 4
   liquid: {fileID: 0}
   liquidTinted: []
   rotationRoot: {fileID: 7236207904377247019}

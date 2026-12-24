@@ -12,7 +12,7 @@ Nguồn số liệu: `Assets/GDD/Plumber-Rush-Master-Design.xlsx`, các sheet Le
 - Muốn chơi màn n: đặt `PlayerPrefs CURRENT_LEVEL = n` rồi Play (hoặc trong lúc Play gọi `LevelController.StartLevel(n)`).
 - Thao tác: chạm núm vàng để xoay khớp, chạm vô-lăng để đóng/mở van, kéo đầu ống mềm để cắm vào miệng ống, kéo ra chỗ trống để rút. Nút ↶ (góc phải) là Undo, nút nhà là Home. Thẻ hướng dẫn (chạm để tiếp tục, đồng hồ dừng khi thẻ hiện) chỉ hiện khi bật `LevelController.showTutorialCards`; mặc định đang tắt.
 - Thắng màn: màn hình "LEVEL COMPLETED!" (sao + xu), tiến trình đã lưu màn + 1; bấm "No, thanks" / nút thưởng thì vào màn kế. Hết giờ: bảng "Hết giờ!" + nút chơi lại.
-- Số màn = số file `Level_1`, `Level_2`... liền nhau (`LevelController.LevelCount`, tự đếm; từ 23/12/2026 chỉ còn màn 1 và 2). Quá màn cuối: chơi lặp 10 màn cuối (`FileForLevel`), câu đố đầu báo "Màn mới sắp ra mắt!" nếu bật thẻ hướng dẫn.
+- Số màn = số file `Level_1`, `Level_2`... liền nhau (`LevelController.LevelCount`, tự đếm; hiện có màn 1 đến 4). Quá màn cuối: chơi lặp 10 màn cuối (`FileForLevel`), câu đố đầu báo "Màn mới sắp ra mắt!" nếu bật thẻ hướng dẫn.
 - Kiểm thử trong Play (menu `Water Flow/`, chạy ở autoMode, không đổi tiến trình):
 
 | Menu | Báo cáo |

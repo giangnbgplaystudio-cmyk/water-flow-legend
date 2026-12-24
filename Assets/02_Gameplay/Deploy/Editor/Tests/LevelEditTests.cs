@@ -72,6 +72,15 @@ namespace WaterFlow.EditorTools.Tests
         }
 
         [Test]
+        public void ShippedLevels_PlayerTextIsEnglish()
+        {
+            for (int n = 1; n <= LevelController.LevelCount; n++)
+                foreach (var b in Load(n).buildings) foreach (var f in b.floors) foreach (var p in f.puzzles)
+                    foreach (char c in p.situation + p.ftueText)
+                        Assert.Less(c, 128, "màn " + n + ": chữ hiện trong game phải là tiếng Anh: " + p.situation + " " + p.ftueText);
+        }
+
+        [Test]
         public void Scene_BuildThenCollect_KeepsEveryPuzzle()
         {
             for (int n = 1; n <= LevelController.LevelCount; n++)
@@ -331,6 +340,28 @@ namespace WaterFlow.EditorTools.Tests
         {
             foreach (var id in ElementRegister.CustomerIds())
                 Assert.IsNull(ElementRegister.CustomerIssue(id), id);
+        }
+
+        [Test]
+        public void Customer_FramePicked_SavedAndArtOneRemembered()
+        {
+            var basis = Simple(out _);
+            var fish = SceneBoard.Pieces(_root)[1];
+            SpriteRenderer Shown() => fish.transform.GetChild(0).Find("RotationRoot/Picture/" + ElementPart.CustomerFrame).GetComponent<SpriteRenderer>();
+            string art = CustomerTable.ArtFrameOf("cust_fishtank");
+            Assert.AreEqual(art, Shown().sprite.name);
+            var size = Shown().bounds.size;
+            LevelEdit.SetFrame(fish.data, "frame_wide_pink");
+            Read(basis);   // dựng lại hình
+            Assert.AreEqual("frame_wide_pink", Shown().sprite.name);
+            Assert.Less((Shown().bounds.size - size).magnitude, 1e-3f, "khung nào cũng cùng cỡ với khung gốc");
+            Assert.AreEqual("frame_wide_pink", Read(basis).elements[1].frame);
+            Assert.IsFalse(FramePicker.Fits(fish.data, "frame_tall_blue"), "tranh ngang không dùng khung dọc");
+            LevelEdit.SetFrame(fish.data, art);
+            Assert.AreEqual("", fish.data.frame, "khung gốc thì không ghi vào file");
+            LevelEdit.SetFrame(fish.data, "frame_wide_pink");
+            SceneBoard.Change(fish, Part(fish, "Chậu cây"));
+            Assert.AreEqual("", fish.data.frame, "đổi khách thì về khung gốc của khách mới");
         }
 
         [Test]

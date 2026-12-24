@@ -367,6 +367,8 @@ namespace WaterFlow.EditorTools
                 sr.sortingOrder = spec.order;
                 // Part lá không có con (xoá rác nếu có).
                 for (int i = root.transform.childCount - 1; i >= 0; i--) Object.DestroyImmediate(root.transform.GetChild(i).gameObject);
+                var tank = TankArt.IdOf(spec.id);
+                if (tank != null) TankArt.Dress(root, tank);
             });
             if (prefab == null) { ctx.log.AppendLine("  ! failed to save part prefab " + path); return; }
             ctx.partPrefabs[spec.id] = prefab;
@@ -455,7 +457,12 @@ namespace WaterFlow.EditorTools
                     var items = resolved.FindAll(r => (string.IsNullOrEmpty(r.p.group) ? BaseGroup : r.p.group) == gname);
                     SyncChildren(ctx, g, items, tinted);
                     if (gname == BaseGroup || !layout.states.Contains(gname)) g.gameObject.SetActive(true);
-                    else entries.Add(new ElementView.StateEntry { state = gname, root = g.gameObject });
+                    else
+                    {
+                        var st = ElementStates.Of(gname);
+                        if (st == ElementState.None) Debug.LogError("[Elements] " + spec.id + ": state \"" + gname + "\" chưa có trong enum ElementState.");
+                        entries.Add(new ElementView.StateEntry { state = st, root = g.gameObject });
+                    }
                 }
                 foreach (var holder in new[] { rr, layout.picture ? HolderOf(rr, layout, BaseGroup) : rr })
                     for (int i = holder.childCount - 1; i >= 0; i--)
@@ -798,7 +805,7 @@ namespace WaterFlow.EditorTools
                     if (view == null || rr == null) { noPrefab.Add(spec.id + " (no ElementView / RotationRoot)"); continue; }
                     foreach (var st in spec.states)
                     {
-                        var e = view.states?.Find(x => x != null && x.state == st);
+                        var e = view.states?.Find(x => x != null && x.state == ElementStates.Of(st));
                         if (e == null || e.root == null) noStates.Add(spec.id + "." + st);
                     }
                     foreach (var p in ctx.layouts[spec.id].items)

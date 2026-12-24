@@ -172,8 +172,10 @@ namespace WaterFlow
             var hd = Data.hoses[h];
             if (e == hd.anchorElement) return false;
             if (AnchoredAt[e][p] >= 0) return false;
+            if (hd.Rigid && (e != hd.plugElement || p != hd.plugPort)) return false;
             for (int o = 0; o < HoseCount; o++)
                 if (o != h && s.eyeElement[o] == e && s.eyePort[o] == p) return false;
+            if (hd.Rigid) return true;
             AnchorPosition(h, s, out float ax, out float ay);
             PortPosition(e, p, s, out float bx, out float by);
             return BoardGeometry.Dist(ax, ay, bx, by) <= hd.Reach + BoardGeometry.ReachEps;

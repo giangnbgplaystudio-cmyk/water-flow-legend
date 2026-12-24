@@ -113,11 +113,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WaterFlow.ElementView
   elementId: joint_l_fixed
   states:
-  - state: empty
+  - state: 4
     root: {fileID: 8383562575099212640}
-  - state: filled
+  - state: 5
     root: {fileID: 1161355730918437967}
-  currentState: empty
+  currentState: 4
   liquid: {fileID: 11400000, guid: d0769da05c8f0334ca1450e493a7b58c, type: 2}
   liquidTinted:
   - {fileID: 715746473774469907}
@@ -277,7 +277,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7562861261331742932, guid: 1eee2bf40b34451094f9b3c3f5481c51, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 0
+      value: -0.00000004371139
       objectReference: {fileID: 0}
     - target: {fileID: 7562861261331742932, guid: 1eee2bf40b34451094f9b3c3f5481c51, type: 3}
       propertyPath: m_LocalRotation.x
@@ -397,7 +397,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6726337136370053091, guid: e5dbd413807c46e2a770a62139e615f0, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 0
+      value: -0.00000004371139
       objectReference: {fileID: 0}
     - target: {fileID: 6726337136370053091, guid: e5dbd413807c46e2a770a62139e615f0, type: 3}
       propertyPath: m_LocalRotation.x

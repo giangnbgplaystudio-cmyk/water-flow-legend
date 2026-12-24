@@ -14,9 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WaterFlow.LiquidDefinition
   id: oil
   displayName: "D\u1EA7u"
-  color: {r: 1, g: 0.8509804, b: 0.2313725, a: 1}
-  colorDark: {r: 0.9411765, g: 0.6313725, b: 0, a: 1}
+  color: {r: 0.41960785, g: 0.22745098, b: 0.078431375, a: 1}
+  colorDark: {r: 0.30588236, g: 0.15294118, b: 0.043137256, a: 1}
   material: {fileID: 2100000, guid: 668f48e725017ff409d0b45298836640, type: 2}
+  bubbles: 0.35
+  bubbleAlpha: 0.6
+  bubbleSize: 0.7
+  item: 0
   icon: {fileID: 21300000, guid: f849f8d79717cbd47811e587be866e70, type: 3}
   label: {fileID: 21300000, guid: 0cc31088aecd3e1448654187b3285a5b, type: 3}
   leakFxPrefab: {fileID: 307452680465129147, guid: ffa839d78b96fef4a9985ba28bade784, type: 3}

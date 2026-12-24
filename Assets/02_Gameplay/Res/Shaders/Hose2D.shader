@@ -33,6 +33,9 @@ Shader "WaterFlow/Hose2D"
         _EmptyColor ("Empty Color", Color) = (0.16,0.3,0.69,1)
         _WaterColor ("Water Color", Color) = (0.2,0.8,1,1)
         _WaterBorderColor ("Water Border Color", Color) = (0.1,0.5,1,1)
+        [NoScaleOffset] _ItemTex ("Items in the liquid", 2D) = "black" {}
+        _Look ("Bubble share, alpha, item, size (per liquid)", Vector) = (0, 0, 0, 1)
+        _Flow ("Flow direction (per renderer)", Float) = 1
         _WaveColor ("Wave Color", Color) = (1,1,1,1)
         _WaterStart ("Water Start", Float) = 0
         _WaterEnd ("Water End", Float) = 0
@@ -64,6 +67,7 @@ Shader "WaterFlow/Hose2D"
             #pragma fragment frag
             #pragma target 3.0
             #include "UnityCG.cginc"
+            #include "LiquidItems.cginc"
 
             sampler2D _DisolveTexture;
             half4 _TintColor; float _ShadingValue; float _ColorLerp; half4 _Color1; half4 _Color2;
@@ -72,7 +76,7 @@ Shader "WaterFlow/Hose2D"
             float _VisiblePart;
             float _WaterEnd; float _WaterStart; half4 _WaterColor; half4 _WaterBorderColor; half4 _EmptyColor; half4 _WaveColor;
             int _ShouldUseMultipleColors; int _IsFilling; int _IsEmptying; float4 _WaterColors[6];
-            float _CoreRadius; float _Hose2DShadow; float _SkinOn; sampler2D _SkinTex; float _SkinTileLen; float4 _SkinV;
+            float4 _Look; float _Flow; float _CoreRadius; float _Hose2DShadow; float _SkinOn; sampler2D _SkinTex; float _SkinTileLen; float4 _SkinV;
 
             struct appdata { float4 vertex : POSITION; float2 uv : TEXCOORD0; float2 rh : TEXCOORD1; };
             struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float2 rh : TEXCOORD1; float sz : TEXCOORD2; };
@@ -155,6 +159,8 @@ Shader "WaterFlow/Hose2D"
                     {
                         float nz3 = nz * nz * nz;
                         core = nz3 * (_WaterColor.xyz - _WaterBorderColor.xyz) + _WaterBorderColor.xyz;
+                        // same bubbles / ice / clouds as in the pipes, travelling with the liquid
+                        core = PipeItems(core, float2(tSkin * _VisiblePart * 50.0 * _Flow, y), _CoreRadius * 0.85, aa, _Look, 9);
                     }
                 }
                 else core = (nz * 0.699999988 + 0.300000012) * _EmptyColor.xyz;

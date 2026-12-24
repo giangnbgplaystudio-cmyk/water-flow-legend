@@ -325,7 +325,21 @@ public abstract class BaseBox : MonoBehaviour
         if (popupCanvas == null || !isPopup)
             return;
         if (popupCanvas.worldCamera == null || !popupCanvas.worldCamera.isActiveAndEnabled)
-            popupCanvas.worldCamera = Camera.main;
+            popupCanvas.worldCamera = _FindUICamera();
+    }
+
+    /// <summary>Camera.main nếu nó vẽ layer của popup; không thì camera trên cùng có vẽ (GamePlay dùng UICamera riêng cho UI).</summary>
+    private Camera _FindUICamera()
+    {
+        int mask = 1 << popupCanvas.gameObject.layer;
+        var best = Camera.main;
+        if (best != null && (best.cullingMask & mask) != 0)
+            return best;
+        Camera found = null;
+        foreach (var cam in Camera.allCameras)
+            if ((cam.cullingMask & mask) != 0 && (found == null || cam.depth > found.depth))
+                found = cam;
+        return found != null ? found : best;
     }
 
     private void _SetInteractable(bool isInteractable)

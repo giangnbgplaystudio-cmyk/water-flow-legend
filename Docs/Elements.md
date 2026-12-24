@@ -105,18 +105,18 @@ Cấu trúc một **element prefab**, đặt ở `Prefabs/<Category>/<id>.prefab
 
 | id | Tên | Chất cần | Từ màn | Prefab |
 |---|---|---|---|---|
-| cust_fishtank | Bể cá | water | 1 | Customers/cust_fishtank.prefab |
-| cust_plant | Chậu cây | water | 1 | Customers/cust_plant.prefab |
+| cust_fishtank | Bể cá | water | 1 | Customers/level_1/cust_fishtank.prefab |
+| cust_plant | Chậu cây | water | 1 | Customers/level_1/cust_plant.prefab |
 | cust_bathtub | Bồn tắm | water | 1 | Customers/cust_bathtub.prefab |
-| cust_hotpot | Nồi lẩu | gas | 1 | Customers/cust_hotpot.prefab |
+| cust_hotpot | Nồi lẩu | gas | 1 | Customers/level_2/cust_hotpot.prefab |
 | cust_cake | Lò nướng bánh | gas | 1 | Customers/cust_cake.prefab |
-| cust_grill | Bếp nướng | gas | 1 | Customers/cust_grill.prefab |
+| cust_grill | Bếp nướng | gas | 1 | Customers/level_3/cust_grill.prefab |
 | cust_motorbike | Xe máy | xang | 1 | Customers/cust_motorbike.prefab |
 | cust_oillamp | Đèn dầu | xang | 1 | Customers/cust_oillamp.prefab |
 | cust_fryer | Chảo chiên | xang | 1 | Customers/cust_fryer.prefab |
-| cust_dog | Tắm chó | soap | 1 | Customers/cust_dog.prefab |
-| cust_dishes | Rửa bát | soap | 1 | Customers/cust_dishes.prefab |
-| cust_washer | Máy giặt | soap | 1 | Customers/cust_washer.prefab |
+| cust_dog | Tắm chó | soap | 1 | Customers/level_2/cust_dog.prefab |
+| cust_dishes | Rửa bát | soap | 1 | Customers/level_3/cust_dishes.prefab |
+| cust_washer | Máy giặt | soap | 1 | Customers/level_3/cust_washer.prefab |
 | cust_bubblemachine | Máy bong bóng | water + soap | 1 | Customers/cust_bubblemachine.prefab |
 | cust_teapot | Ấm trà | water + gas | 1 | Customers/cust_teapot.prefab |
 | cust_fireworks | Pháo hoa | gas + xang | 1 | Customers/cust_fireworks.prefab |
@@ -156,7 +156,7 @@ GD đã chốt: các khớp và van này **không dùng trong 30 màn đầu** m
 - `<chất>` là một trong **15 chất** (mục 3).
 - Tổng cộng có **45 bình**. Ví dụ: `tank_liquid_hotwater_2out` có prefab `Sources/TankHotwater/tank_liquid_hotwater_2out.prefab`.
 - Mỗi bình = `TankBody_<chất>` (ở gốc) + `TankOutlet_<n>` (gắn ở anchor `outlet` của thân).
-  - Thay `Source/tank_water.png` thì 3 bình nước đổi theo.
+  - Thay `Source/TankWater/tank_water.png` thì 3 bình nước đổi theo.
   - Sửa `part_tank_outlet_2` thì 15 bình 2 cửa và `tub_roof_2tap` đổi theo.
 
 ### 2.5 Ống mềm trong màn chơi
@@ -217,8 +217,8 @@ PNG tính từ `Assets/02_Gameplay/Res/Sprites/`. Kích thước canvas, PPU và
 | Hoses/Parts/SocketHighlight | FX/socket_highlight.png | o_line | Viền sáng ổ cắm hợp lệ |
 | FX/Parts/FX_Oops | FX/warning_mark.png | ! | |
 | UI/TutorialHand | UI/tutorial_hand.png | hand | Pivot ở đầu ngón tay |
-| Sources/Tub/TubBody, TubLid | Source/tub_body.png, tub_lid.png | bình nước_2, bình nước_1 | Nắp gắn ở anchor `lid` |
-| Sources/TankCorner/CornerTankBody_*, MidTankBody_* | Source/tank_corner_<chất>.png, tank_mid_<chất>.png | gas, xăng, xà bông | Anchor `rigidPipe` của bình góc ở nắp trên |
+| Sources/Tub/TubBody, TubLid | Source/Tub/tub_body.png, tub_lid.png | bình nước_2, bình nước_1 | Nắp gắn ở anchor `lid` |
+| Sources/TankCorner/CornerTankBody_*, MidTankBody_* | Source/Tank<Chất>/tank_<chất>.png | gas, xăng, xà bông | Anchor `rigidPipe` của bình góc ở nắp trên |
 | Decor/PlumberBody, PlumberHands | Character/plumber_body.png, plumber_hands.png | man_1, man_2 | Ghép thành `Decor/part_plumber`; tay ở order 12, trên đồ đang cầm |
 | Decor/Floor | Floor/floor.png | bệ | Lát theo X |
 
@@ -228,7 +228,7 @@ Part còn dùng art tạm (PPU 100): `Arrow`, `TimerRing`, `MixBulb_*`, `CrossFl
 
 Element được ghép từ **part dùng chung**. **Thay PNG của một part thì mọi element dùng part đó đổi theo**, không phải sửa từng element. Ví dụ:
 - Thay `Pipe/Basic/pipe_straight.png` thì đổi mọi đoạn ống thẳng của khớp, van, ống chia dưới bình và ống cứng của bình.
-- Thay `Source/tank_water.png` thì đổi 3 bình nước.
+- Thay `Source/TankWater/tank_water.png` thì đổi 3 bình nước.
 
 #### Cách thay
 

@@ -101,8 +101,12 @@ namespace WaterFlow.EditorTools
         public const float ArmLen = BoardGeometry.ArmLen * UnitsPerBoard;
         /// <summary>End cap mouth distance (BoardGeometry.CapPortLen 0.21 board).</summary>
         public const float CapArm = BoardGeometry.CapPortLen * UnitsPerBoard;
-        /// <summary>Scale of the source bodies (tub, corner tank, valve tank) so they fit the floor band under the grid.</summary>
-        public const float SourceBodyScale = 0.7f;
+        /// <summary>Drawn height (unit) of the source bodies: corner / valve tanks fit the floor band under the grid, mid tanks
+        /// stay inside their cell. The pivot of a drawn body is the bottom centre of its base.</summary>
+        public const float CornerBodyHeight = 1.14f, MidBodyHeight = 0.977f;
+        /// <summary>Bottom of the bodies hanging over an outlet pipe (drawn 1:1, their outlet anchor is just inside the base).</summary>
+        public const float HangingBodyBottom = -0.772f;
+        static float BodyScale(string liquid, float height) => height * ArtPpu / (liquid == "soap" ? 181 : 214);   // drawn height, px
         // Thân chữ thập d_3: trái CW, phải CE, lên CN, xuống CS.
         public const float CW = 91f / ArtPpu, CE = 89f / ArtPpu, CN = 97f / ArtPpu, CS = 95f / ArtPpu;
 
@@ -204,14 +208,13 @@ namespace WaterFlow.EditorTools
             return p;
         }
 
-        /// <summary>Khách -> chất chính (chỉ dùng cho màu placeholder). customer_mid = khách giữa tầng.</summary>
+        /// <summary>Khách -> chất chính (chỉ dùng cho màu placeholder). customer_mid = khách giữa tầng. Khách đã có tranh thật không nằm ở đây.</summary>
         public static readonly Dictionary<string, string> Customers = new Dictionary<string, string>
         {
             { "customer_mid", "" },
-            { "cust_fishtank", "water" }, { "cust_plant", "water" }, { "cust_bathtub", "water" },
-            { "cust_hotpot", "gas" }, { "cust_cake", "gas" }, { "cust_grill", "gas" },
+            { "cust_bathtub", "water" },
+            { "cust_cake", "gas" },
             { "cust_motorbike", "xang" }, { "cust_oillamp", "xang" }, { "cust_fryer", "xang" },
-            { "cust_dog", "soap" }, { "cust_dishes", "soap" }, { "cust_washer", "soap" },
             { "cust_bubblemachine", "soap" }, { "cust_teapot", "gas" }, { "cust_fireworks", "xang" },
         };
 
@@ -359,37 +362,38 @@ namespace WaterFlow.EditorTools
 
             // --- nguồn 6.png: ống cứng đi lên từ nắp bình (anchor rigidPipe), đầu ống = mặt bích c_1 ---
             d["tank_rigid_pipe"] = new LB().States("empty", "filled")
-                .Part("CornerTankBody_xang", 0, 0).Named("body")
+                .Part("CornerTankBody_xang", 0, -0.73f).Named("body")
                 .Rel("body", "rigidPipe").Arm(0, 0, 90, 0.5f, "filled").Part("PipeFlange", 0, 0.5f, 90).Build();
             var corner = new LB().States(CornerLiquids);
-            foreach (var lid in CornerLiquids) corner.G(lid).Part("CornerTankBody_" + lid, 0, 0).Scaled(SourceBodyScale).Named("body_" + lid);
+            foreach (var lid in CornerLiquids) corner.G(lid).Part("CornerTankBody_" + lid, 0, -CornerBodyHeight / 2).Scaled(BodyScale(lid, CornerBodyHeight)).Named("body_" + lid);
             d["tank_corner"] = corner.G("").Rel("body_gas", "rigidPipe").Arm(0, 0, 90, 0.5f).Part("PipeFlange", 0, 0.5f, 90).Build();
             // designer art only: the liquid bottle (gas / xăng / xà bông) with a rigid pipe out of its base to the
             // south mouth at ArmLen (BoardGeometry: tank_mid port S, 0.36 board). No frame (MidTankFrame has no art).
-            // bottle at 0.6 so it stays inside its cell (top ≤ 0.4 cell above the centre)
+            // the bottle stays inside its cell (top ≤ 0.4 cell above the centre)
             var mid = new LB().States(CornerLiquids).Arm(0, -0.05f, -90, ArmLen - 0.05f).Mouth(0, -ArmLen, -90);
-            foreach (var lid in CornerLiquids) mid.G(lid).Part("MidTankBody_" + lid, 0, 0.36f).Scaled(0.6f);
+            foreach (var lid in CornerLiquids) mid.G(lid).Part("MidTankBody_" + lid, 0, 0.36f - MidBodyHeight / 2).Scaled(BodyScale(lid, MidBodyHeight));
             d["tank_mid"] = mid.G("").Build();
             d["valve_lock"] = Valved(new LB().States("locked", "open")
-                .Part("CornerTankBody_gas", 0, 0).Scaled(SourceBodyScale).Named("body")
+                .Part("CornerTankBody_gas", 0, -CornerBodyHeight / 2).Scaled(BodyScale("gas", CornerBodyHeight)).Named("body")
                 .Rel("body", "rigidPipe").Arm(0, 0, 90, 0.62f).Part("PipeFlange", 0, 0.62f, 90),
                 0, 0.3f, 0.7f, 0.5f, "locked", "open").Build();
             d["valve_open_decoy"] = Valved(new LB().States("open_leaking", "locked")
-                .Part("CornerTankBody_soap", 0, 0).Scaled(SourceBodyScale).Named("body")
+                .Part("CornerTankBody_soap", 0, -CornerBodyHeight / 2).Scaled(BodyScale("soap", CornerBodyHeight)).Named("body")
                 .Rel("body", "rigidPipe").Arm(0, 0, 90, 0.62f).Part("PipeFlange", 0, 0.62f, 90),
                 0, 0.3f, 0.7f, 0.5f, "locked", "open_leaking").Build();   // spray = leak VFX at the flange (view)
-            // Bồn nước: thân bình nước_2 + nắp bình nước_1 (anchor "lid"), vòi ra ở anchor "outlet" bên phải.
+            // Bồn nước: thân bồn nước_1 + nắp bồn nước_2 (anchor "lid"), vòi ra ở anchor "outlet" bên phải.
             // Ref layout (2026-12): the tap is a rigid pipe going RIGHT along the floor (behind the plumber) then UP, mouth
             // facing North. Mouth offsets from the body centre match BoardGeometry tub ports × UnitsPerBoard:
             // tap 0 (TubOutDx, TubOutDy) - (0, TubBodyDy), tap 1 (0, TubTopDy) - (0, TubBodyDy).
             d["tub_1tap"] = TubLayout(false);
             d["tub_2tap"] = TubLayout(true);
+            d["tub_side"] = TubLayout(false, true);
 
             // --- bình theo chất 9.png (45 = 15 chất x 3): thân theo chất + ống chia n cửa ở anchor "outlet" ---
             foreach (var lq in Liquids)
                 for (int n = 1; n <= 3; n++)
                     d["tank_liquid_" + lq.id + "_" + n + "out"] = new LB().States("default")
-                        .Part("TankBody_" + lq.id, 0, 0).Named("body").Rel("body", "outlet").Part("TankOutlet_" + n, 0, 0).Build();
+                        .Part("TankBody_" + lq.id, 0, TankArt.IdOf("TankBody_" + lq.id) != null ? HangingBodyBottom : 0).Named("body").Rel("body", "outlet").Part("TankOutlet_" + n, 0, 0).Build();
             for (int n = 1; n <= 2; n++)
                 d["tub_roof_" + n + "tap"] = new LB().States("default")
                     .Part("RoofTubBody", 0, 0).Named("body").Rel("body", "outlet").Part("TankOutlet_" + n, 0, 0).Build();
@@ -412,18 +416,24 @@ namespace WaterFlow.EditorTools
             return d;
         }
 
-        /// <summary>Tub body centre above BoardGeometry's tub centre (board): body bottom on the floor strip (board y -0.95).</summary>
+        /// <summary>Origin of the tub prefabs above BoardGeometry's tub centre (board).</summary>
         public const float TubBodyDy = 0.36f;
 
-        /// <summary>Tub (bình nước_2 + nắp) with the ref tap: rigid pipe from the body outlet to the right then up, mouth N at
+        /// <summary>Tub (bồn nước_1 + nắp bồn nước_2) with the ref tap: rigid pipe from the body outlet to the right then up, mouth N at
         /// BoardGeometry (TubOutDx, TubOutDy); 2-tap tub adds a pipe straight up out of the lid to (0, TubTopDy).</summary>
-        private static ElementLayout TubLayout(bool twoTaps)
+        private static ElementLayout TubLayout(bool twoTaps, bool side = false)
         {
-            float ox = 0.73f * SourceBodyScale, oy = -0.315f * SourceBodyScale;              // body outlet anchor (scaled body)
+            // glass left of the tap (ref UI 2026-12-24); with a second tap the lid has to stay under it, so the body moves less
+            float bx = twoTaps ? -0.4f : -0.6f, by = -0.252f, oy = -0.2205f, sx = bx + 0.7f;   // sx: the pipe starts behind the glass
             float mx = BoardGeometry.TubOutDx * UnitsPerBoard, my = (BoardGeometry.TubOutDy - TubBodyDy) * UnitsPerBoard;
             var b = new LB().States("default")
-                .Part("TubBody", 0, 0).Scaled(SourceBodyScale).Named("body").Rel("body", "lid").Part("TubLid", 0, 0).Scaled(SourceBodyScale)
-                .Abs().G("").Arm(ox - 0.1f, oy, 0, mx - 0.55f - ox + 0.1f)     // ends just under the elbow leg (0.58)
+                .Part("TubBody", bx, by).Named("body").Rel("body", "lid").Part("TubLid", 0, 0);
+            if (side)
+            {
+                float end = BoardGeometry.TubSideDx * UnitsPerBoard, y = (BoardGeometry.TubSideDy - TubBodyDy) * UnitsPerBoard;
+                return b.Abs().G("").Arm(sx, y, 0, end - sx).Mouth(end, y, 0).Build();
+            }
+            b.Abs().G("").Arm(sx, oy, 0, mx - 0.55f - sx)     // ends just under the elbow leg (0.58)
                 .Part("PipeElbowShort", mx, oy, -90).Mouth(mx, my, 90);
             if (twoTaps)
             {

@@ -56,7 +56,7 @@ namespace WaterFlow
         public const string ValvePipe = "pipe";
 
         public const string HoseSpring = "hose_spring", HosePreplugged = "hose_spring_preplugged";
-        public const string EndCap = "end_cap", Tub1 = "tub_1tap", Tub2 = "tub_2tap";
+        public const string EndCap = "end_cap", Tub1 = "tub_1tap", Tub2 = "tub_2tap", TubSide = "tub_side";
         public const string TankCorner = "tank_corner", TankMid = "tank_mid", CustomerMid = "customer_mid";
         public const string ValveLock = "valve_lock", ValveOpenDecoy = "valve_open_decoy", MixBadge = "customer_mix_badge";
 
@@ -118,6 +118,8 @@ namespace WaterFlow
         public const float TubOutDx = 1.35f, TubOutDy = 0.55f;
         /// <summary>Tub tap 1 (2-tap tub): straight up out of the lid, mouth facing North.</summary>
         public const float TubTopDy = 0.8f;
+        /// <summary>tub_side: the pipe runs out to the right only, mouth facing East.</summary>
+        public const float TubSideDx = 1.25f, TubSideDy = 0.25f;
         public const float CornerPortY = -0.2f;
         public const float ValveY = -0.5f;
         /// <summary>Vị trí nghỉ của đầu mắt khi chưa cắm: cổng neo + hướng cổng × EyeRestLen.</summary>
@@ -143,7 +145,7 @@ namespace WaterFlow
             foreach (var d in from) to.Add(new PortData { dir = d.dir, dx = d.dx, dy = d.dy });
         }
 
-        /// <summary>Cổng ở rot 0 cho từng loại phần tử (tub: 1 hoặc 2 vòi). shape: loại ống trong PipeShapes, loại bình trong TankShapes.</summary>
+        /// <summary>Cổng ở rot 0 cho từng loại phần tử (tub: 1 hoặc 2 vòi, 0 = vòi ngang). shape: loại ống trong PipeShapes, loại bình trong TankShapes.</summary>
         public static List<PortData> DefaultPorts(string kind, string shape, int taps = 1)
         {
             var l = new List<PortData>();
@@ -171,6 +173,9 @@ namespace WaterFlow
                 case ElementKinds.TankCorner:
                     l.Add(new PortData { dir = Dir.N, dx = 0f, dy = CornerPortY - BottomY });
                     break;
+                case ElementKinds.Tub when taps == 0:
+                    l.Add(new PortData { dir = Dir.E, dx = TubSideDx, dy = TubSideDy });
+                    break;
                 case ElementKinds.Tub:
                     l.Add(new PortData { dir = Dir.N, dx = TubOutDx, dy = TubOutDy });
                     if (taps >= 2) l.Add(new PortData { dir = Dir.N, dx = 0f, dy = TubTopDy });
@@ -179,15 +184,15 @@ namespace WaterFlow
             return l;
         }
 
-        /// <summary>Tranh khách: cao / ngang. Ống vào dài CustomerStub từ mép tranh tới miệng.</summary>
+        /// <summary>Tranh khách ngang: cao / ngang (tranh dọc: CustomerTable.AspectOf). Ống vào dài CustomerStub từ mép tranh tới miệng.</summary>
         public const float CustomerAspect = 0.75f, CustomerStub = 0.2f;
 
         /// <summary>Miệng của khách đặt tự do, ở một mép tranh: dir = mép nào, along = lệch khỏi giữa mép (ô), stub = cách mép (ô).</summary>
-        public static List<PortData> CustomerPorts(float width, int dir, float along = 0f, float stub = CustomerStub)
+        public static List<PortData> CustomerPorts(float width, int dir, float along = 0f, float stub = CustomerStub, float aspect = CustomerAspect)
         {
             float R(float v) => (float)Math.Round(v, 3);
             bool side = dir == Dir.E || dir == Dir.W;
-            float o = (side ? width : width * CustomerAspect) * 0.5f + stub;
+            float o = (side ? width : width * aspect) * 0.5f + stub;
             return new List<PortData> { side ? new PortData { dir = dir, dx = R(Dir.Dx(dir) * o), dy = R(along) } : new PortData { dir = dir, dx = R(along), dy = R(Dir.Dy(dir) * o) } };
         }
 

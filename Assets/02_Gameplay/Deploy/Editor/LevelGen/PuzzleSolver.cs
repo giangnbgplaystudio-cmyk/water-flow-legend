@@ -130,6 +130,9 @@ namespace WaterFlow.EditorTools
                     if (activeSrc[i]) { root.comp[portBase[i]] = portBase[i]; root.compMask[portBase[i]] = b.SourceBit[i]; }
                 }
                 for (int h = 0; h < hn; h++) { root.eyeE[h] = -2; root.eyeP[h] = -1; }
+                rigidAt = new int[portTotal];
+                for (int i = 0; i < portTotal; i++) rigidAt[i] = -1;
+                for (int h = 0; h < hn; h++) if (d.hoses[h].Rigid && s0.eyeElement[h] >= 0) rigidAt[PortIdx(s0.eyeElement[h], s0.eyePort[h])] = h;
                 if (root.cost < bestCost) Dfs(root);
                 if (budgetHit) break;
             }
@@ -141,6 +144,9 @@ namespace WaterFlow.EditorTools
             BuildActions(res);
             return res;
         }
+
+        /// <summary>Ống cứng nối tới miệng này, -1 = không có: miệng đó không nhận vòi nào khác.</summary>
+        int[] rigidAt;
 
         int PortIdx(int e, int p) => portBase[e] + p;
         /// <summary>Nút của miệng p.</summary>
@@ -208,11 +214,12 @@ namespace WaterFlow.EditorTools
                 for (int p2 = 0; p2 < b.PortCount(e2); p2++)
                 {
                     if (b.AnchoredAt[e2][p2] >= 0 || nd.taken[PortIdx(e2, p2)]) continue;
+                    if (hd.Rigid ? rigidAt[PortIdx(e2, p2)] != h : rigidAt[PortIdx(e2, p2)] >= 0) continue;
                     int r0 = nd.rot[e2], rFrom = r0 >= 0 ? r0 : 0, rTo = r0 >= 0 ? r0 : 3;
                     for (int r = rFrom; r <= rTo; r++)
                     {
                         b.PortPosition(e2, p2, r, out float x, out float y);
-                        if (BoardGeometry.Dist(ax, ay, x, y) > hd.Reach + BoardGeometry.ReachEps) continue;
+                        if (!hd.Rigid && BoardGeometry.Dist(ax, ay, x, y) > hd.Reach + BoardGeometry.ReachEps) continue;
                         if (!MergeOk(nd, At(a, hd.anchorPort), At(e2, p2))) continue;
                         int cost = (r0 < 0 ? RotCost(s0.rot[e2], r) : 0) + PlugCost(nd, h, e2, p2, r);
                         l.Add(new Opt { kind = 0, hose = h, e = e2, p = p2, r = r, cost = cost });
@@ -230,6 +237,7 @@ namespace WaterFlow.EditorTools
             for (int h = 0; h < hn; h++)
             {
                 if (nd.eyeE[h] != -2) continue;
+                if (data.hoses[h].Rigid ? rigidAt[PortIdx(e, p)] != h : rigidAt[PortIdx(e, p)] >= 0) continue;
                 var hd = data.hoses[h];
                 int a = hd.anchorElement;
                 if (a == e || inert[a]) continue;
@@ -237,7 +245,7 @@ namespace WaterFlow.EditorTools
                 for (int r = rFrom; r <= rTo; r++)
                 {
                     b.PortPosition(a, hd.anchorPort, r, out float x, out float y);
-                    if (BoardGeometry.Dist(px, py, x, y) > hd.Reach + BoardGeometry.ReachEps) continue;
+                    if (!hd.Rigid && BoardGeometry.Dist(px, py, x, y) > hd.Reach + BoardGeometry.ReachEps) continue;
                     if (!MergeOk(nd, At(e, p), At(a, hd.anchorPort))) continue;
                     int cost = (r0 < 0 ? RotCost(s0.rot[a], r) : 0) + PlugCostAnchorRot(nd, h, e, p, a, r);
                     l.Add(new Opt { kind = 1, hose = h, e = e, p = p, r = r, cost = cost });
@@ -362,6 +370,7 @@ namespace WaterFlow.EditorTools
                 f.eyeElement[h] = -1; f.eyePort[h] = -1;
                 int ie = s0.eyeElement[h], ip = s0.eyePort[h];
                 if (ie < 0) continue;
+                if (data.hoses[h].Rigid) { f.eyeElement[h] = ie; f.eyePort[h] = ip; continue; }
                 int a = data.hoses[h].anchorElement;
                 bool popped = (b.Rotatable[a] && f.rot[a] != s0.rot[a]) || (b.Rotatable[ie] && f.rot[ie] != s0.rot[ie]);
                 if (popped) continue;

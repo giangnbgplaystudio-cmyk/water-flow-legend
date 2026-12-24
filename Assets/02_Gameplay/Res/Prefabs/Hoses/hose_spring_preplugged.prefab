@@ -47,11 +47,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WaterFlow.ElementView
   elementId: hose_spring_preplugged
   states:
-  - state: idle
+  - state: 23
     root: {fileID: 6387372556744356036}
-  - state: wet
+  - state: 6
     root: {fileID: 8919490579597440949}
-  currentState: idle
+  currentState: 23
   liquid: {fileID: 11400000, guid: d0769da05c8f0334ca1450e493a7b58c, type: 2}
   liquidTinted:
   - {fileID: 8786460758400910286}

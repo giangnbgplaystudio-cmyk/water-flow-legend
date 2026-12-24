@@ -1,5 +1,5 @@
 // Chất lỏng trong ống cứng / khớp / bình, vẽ như bản 3D của Flow Legends (WaterFlowShader + Texture_Sinusoid): màu phẳng,
-// lõi sáng _CoreColor, viền tối _BorderColor, nước không chạm thành (khe _Gap / _TankGap thấy lòng ống, lòng bình), đầu nước trắng nhấp nhô, bọt khí mờ. Không dùng texture.
+// lõi sáng _CoreColor, viền tối _BorderColor, nước không chạm thành (khe _Gap / _TankGap thấy lòng ống, lòng bình), đầu nước trắng nhấp nhô, bọt khí / đá / mây trôi theo dòng (LiquidItems.cginc, LiquidDefinition.Look).
 // Màu do ElementView.Paint đặt cho từng renderer (LiquidDefinition.color / colorDark).
 // Sprite *_fill: alpha = lòng ống, R = khoảng cách tới thành ống (0 = sát thành, 1 = giữa lòng).
 // _PathMode (PipeWater / BoardView đặt): 0 = đứng yên, 1 = ống thẳng, 2 = cút, 3 = tê / chữ thập, 4 = nước đứng trong bình.
@@ -11,9 +11,11 @@ Shader "WaterFlow/Liquid2D"
         _CoreColor ("Core Color", Color) = (0.090196, 0.882353, 0.992157, 1)
         _BorderColor ("Border Color", Color) = (0.086275, 0.580392, 0.976471, 1)
         _WaveColor ("Wave Color", Color) = (1, 1, 1, 1)
+        [NoScaleOffset] _ItemTex ("Items (bubble, ice, cloud, steam)", 2D) = "black" {}
+        _Look ("Bubble share, bubble alpha, item (1 ice, 2 cloud), bubble size", Vector) = (0.4, 0.6, 0, 1)
         _WaveSpeed ("Wave speed (rad/s)", Float) = 10
-        _BubbleAlpha ("Bubbles", Range(0, 1)) = 0.4
-        _Gap ("Pipe: gap to the wall (share of the half width)", Range(0, 0.6)) = 0.26
+        _BubbleAlpha ("Tub: bubbles", Range(0, 1)) = 0.4
+        _Gap ("Pipe: gap to the wall (share of the half width)", Range(0, 0.6)) = 0.1
         _TankGap ("Tank: gap to the glass (share of its width)", Range(0, 0.2)) = 0.05
         [HideInInspector] _PathMode ("Path mode", Float) = 0
         [HideInInspector] _PathCorner ("Corner / tank centre", Vector) = (0, 0, 0, 0)
@@ -36,8 +38,9 @@ Shader "WaterFlow/Liquid2D"
             #pragma fragment frag
             #pragma target 3.0
             #include "UnityCG.cginc"
+            #include "../../Shaders/LiquidItems.cginc"
             sampler2D _MainTex;
-            float4 _CoreColor, _BorderColor, _WaveColor;
+            float4 _CoreColor, _BorderColor, _WaveColor, _Look;
             float _WaveSpeed, _BubbleAlpha, _Gap, _TankGap;
             float _PathMode, _PathTail; float4 _PathCorner, _PathDir, _PathParams, _PathCut;
             struct appdata { float4 vertex : POSITION; float4 color : COLOR; float2 uv : TEXCOORD0; };
@@ -62,21 +65,6 @@ Shader "WaterFlow/Liquid2D"
                 float body = smoothstep(1.0 + aa, 1.0 - aa, l) * 0.35;
                 float glint = smoothstep(0.3 + aa, 0.3 - aa, length(d - float2(-0.35, 0.35)));
                 return saturate(max(max(rim * 0.8, body), glint));
-            }
-
-            // bubbles carried along a pipe: st = (distance along, distance across), w = half width of the liquid
-            float PipeBubbles (float2 st, float w)
-            {
-                float b = 0;
-                for (int k = 0; k < 2; k++)
-                {
-                    float cell = w * (9.0 + 5.0 * k), x = (st.x - _Time.y * w * (9.0 + 4.0 * k)) / cell;
-                    float id = floor(x), h = hash(fmod(id, 61.0) + 17.0 * k), h2 = frac(h * 57.31);
-                    float r = w * lerp(0.13, 0.27, h2);
-                    float2 at = float2((x - id - lerp(0.25, 0.75, h)) * cell, st.y - w * (h2 - 0.5) * 0.9 - w * 0.12 * sin(_Time.y * 3.0 + h * 40.0));
-                    b = max(b, Bubble(at / r, clamp(fwidth(st.y) / r, 0.02, 0.5)));
-                }
-                return b;
             }
 
             float4 Tank (v2f i, float shape)
@@ -120,6 +108,7 @@ Shader "WaterFlow/Liquid2D"
                 float2 p = i.world - _PathCorner.xy, A = _PathDir.xy, B = _PathDir.zw;
                 if (_PathCut.w > 0.5) { float past = dot(p, _PathCut.xy) - _PathCut.z, f = max(fwidth(past), 1e-4); shape *= smoothstep(f, -f, past); }
                 float a = dot(p, A), R = _PathParams.y, w = max(_PathParams.w, 1e-3);
+                float pixel = max(length(float2(ddx(i.world.x), ddy(i.world.x))), 1e-5);   // world size of a screen pixel, any rotation
                 float2 st; float calm = 1;   // calm: no bubbles where the arms of a tee meet
                 if (_PathMode < 1.5) st = float2(-a, dot(p, float2(-A.y, A.x)));
                 else if (_PathMode < 2.5)
@@ -141,7 +130,7 @@ Shader "WaterFlow/Liquid2D"
                     calm = smoothstep(w, w * 1.5, max(abs(a), abs(n)));
                 }
                 st.x += _PathParams.x;
-                c = lerp(c, _WaveColor.rgb, PipeBubbles(st, w * (1.0 - _Gap)) * calm * _BubbleAlpha);
+                c = lerp(c, PipeItems(c, st, w * (1.0 - _Gap), pixel, _Look, 9), calm);
                 if (_PathParams.z < 1e5)
                 {
                     // WaterFlowShader: front = sin(time * 10 + 7 across the pipe) with a white band behind it, only while filling

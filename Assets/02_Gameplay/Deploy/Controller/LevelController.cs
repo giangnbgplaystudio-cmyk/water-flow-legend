@@ -50,8 +50,9 @@ namespace WaterFlow
         public GameObject oopsFxPrefab;
         [Tooltip("Level used when PlayerPrefs has none.")] public int defaultLevel = 1;
         [Tooltip("Autoplay / tests: skip cards and the result screen.")] public bool autoMode;
-        [Tooltip("FTUE / intro cards (puzzle.ftueText, 'Màn mới sắp ra mắt' loop card). Off: no card, the timer runs at once.")]
+        [Tooltip("FTUE / intro cards (puzzle.ftueText, 'New levels coming soon' loop card). Off: no card, the timer runs at once.")]
         public bool showTutorialCards = false;
+        [Tooltip("Seconds the customers' lose animation is seen before the lose popup.")] public float loseAnimTime = 1.5f;
 
         public LevelData Level { get; private set; }
         public int LevelNumber { get; private set; }
@@ -76,9 +77,9 @@ namespace WaterFlow
         {
             if (hud)
             {
-                hud.UndoPressed += () => Undo();
                 hud.RetryPressed += ReloadGamePlay;
                 hud.HomePressed += GoHome;
+                hud.SettingsPressed += OpenSettings;
             }
             // the result screen reloads this scene on "next"; the next level is already saved in Win()
             if (Phase == GamePhase.Loading && LevelNumber == 0 && !StartEditorTest())
@@ -143,10 +144,9 @@ namespace WaterFlow
             Engine = new PuzzleEngine(p);
             _openFor.Clear();
             board.Build(Engine);
-            if (hud) hud.SetTitle(Title(p));
             string card = p.ftueText;
             if (i == 0 && LevelFile != LevelNumber)
-                card = "Màn mới sắp ra mắt!\n<size=70%>Đang chơi lại màn " + LevelFile + "</size>" + (string.IsNullOrEmpty(card) ? "" : "\n\n" + card);
+                card = "New levels coming soon!\n<size=70%>Replaying level " + LevelFile + "</size>" + (string.IsNullOrEmpty(card) ? "" : "\n\n" + card);
             if (showTutorialCards && !string.IsNullOrEmpty(card) && !autoMode && hud)
             {
                 Phase = GamePhase.Card;
@@ -154,14 +154,6 @@ namespace WaterFlow
                 hud.ShowCard(card, () => { Timer.Paused = false; if (Phase == GamePhase.Card) Phase = GamePhase.Playing; });
             }
             else { Timer.Paused = false; Phase = GamePhase.Playing; }
-        }
-
-        string Title(PuzzleData p)
-        {
-            string s = Level.buildingCount > 1 ? "Toà " + p.building + "/" + Level.buildingCount + " · " : "";
-            s += p.floorCount > 1 ? "Tầng " + p.floor + "/" + p.floorCount : "Lượt " + (PuzzleIndex + 1) + "/" + _puzzles.Count;
-            if (!string.IsNullOrEmpty(p.situation)) s += " · " + p.situation;   // one line under the timer (ref HUD)
-            return s;
         }
 
         void Update()
@@ -175,7 +167,7 @@ namespace WaterFlow
             if (hud) hud.SetTime(Timer.TimeLeft, Timer.TimeLeft <= 10f);
             // cells, pipes and hose lengths all follow the screen: lay the board out again, the moves made so far stay
             if ((Phase == GamePhase.Playing || Phase == GamePhase.Card) && board.ScreenChanged && !board.IsAnimating && !board.Dragging) board.Build(Engine);
-            if (Phase == GamePhase.Playing) TickTimerValves(Time.deltaTime);
+            if (Phase == GamePhase.Playing && !Timer.Paused) TickTimerValves(Time.deltaTime);
         }
 
         /// <summary>Seconds each open timer valve has been open.</summary>
@@ -244,14 +236,6 @@ namespace WaterFlow
             return false;
         }
 
-        public bool Undo()
-        {
-            if (Phase != GamePhase.Playing || Engine == null || Engine.UndoCount == 0) return false;
-            Engine.Undo();
-            board.Refresh(true);
-            return true;
-        }
-
         bool After(ActionResult r)
         {
             board.Refresh(true);
@@ -279,8 +263,8 @@ namespace WaterFlow
         {
             switch (r)
             {
-                case OopsReason.WrongLiquid: return "Sai chất!";
-                case OopsReason.MixedLiquids: return "Hai chất trộn nhau!";
+                case OopsReason.WrongLiquid: return "Wrong liquid!";
+                case OopsReason.MixedLiquids: return "Liquids got mixed!";
                 default: return r.ToString();
             }
         }
@@ -297,7 +281,6 @@ namespace WaterFlow
             while (!board.FlowSettled && Time.time < waitUntil) yield return null;
             yield return new WaitForSeconds(0.1f);
             if (VfxAudio.Instance) VfxAudio.Instance.PlayPuzzleComplete();
-            board.PlayClearBurst();
             yield return new WaitForSeconds(LevelRules.ClearHoldSec);
             bool last = PuzzleIndex + 1 >= _puzzles.Count;
             if (perfectCard && result && !autoMode)
@@ -351,10 +334,32 @@ namespace WaterFlow
             else SceneManager.LoadScene(gameObject.scene.name);
         }
 
+        bool _settingsOpen;
+
+        /// <summary>Gear button: Base SettingBox. The level clock stands still while it is open.</summary>
+        public void OpenSettings()
+        {
+            if (_settingsOpen || (Phase != GamePhase.Playing && Phase != GamePhase.Card)) return;
+            if (GameController.Instance == null) { Debug.LogWarning("[Level] settings need GameController: start from the Loading scene"); return; }
+            bool wasPaused = Timer.Paused;
+            _settingsOpen = Timer.Paused = true;
+            var box = SettingBox.Setup();
+            box.OnCloseBox = () => { _settingsOpen = false; Timer.Paused = wasPaused; };
+            box.Show();
+        }
+
         void Lose()
         {
             Phase = GamePhase.Lost;
             LevelEnded?.Invoke(false);
+            if (board && board.PlayLose()) StartCoroutine(ShowLoseLater());
+            else if (hud) hud.ShowLose();
+        }
+
+        /// <summary>The popup covers the customers: let their lose animation be seen first.</summary>
+        IEnumerator ShowLoseLater()
+        {
+            yield return new WaitForSeconds(loseAnimTime);
             if (hud) hud.ShowLose();
         }
     }

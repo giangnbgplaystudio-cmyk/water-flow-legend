@@ -36,12 +36,23 @@ namespace WaterFlow.EditorTools
             Debug.Log("[LeakFx] built " + n + " liquids");
         }
 
-        static ParticleSystem Drops(float rate, float s0, float s1, float speed, float angle)
+        /// <summary>Giọt văng to, tròn, rơi theo trọng lực.</summary>
+        static void Drops(float rate, float s0, float s1, float speed, float angle, Color a, Color b, float gravity = 13f, string tex = "leak_water_blob")
         {
-            var ps = Layer("drops", "leak_water_drop", rate, 0.9f, 1.2f, speed * 0.75f, speed * 1.15f, s0, s1,
-                new Color(0.2f, 0.85f, 1f), new Color(0.45f, 0.93f, 1f), angle, 0.3f, -13f);
+            var ps = Layer("drops", tex, rate, 0.9f, 1.2f, speed * 0.75f, speed * 1.15f, s0, s1, a, b, angle, 0.3f, -gravity);
             Size(ps, 0.7f, 1f, 0.6f);
-            return ps;
+        }
+
+        /// <summary>Tia hạt li ti ở miệng ống, như "muzzle" của VFX_Hose_* trong Flow Legends: vài trăm hạt tròn mỗi giây, sống 0.2–0.3 s,
+        /// kéo dài theo hướng bay.</summary>
+        static void Muzzle(Color a, Color b, float rate = 220f, float size = 0.11f, float speed = 4f, float angle = 20f, float life = 0.28f)
+        {
+            var ps = Layer("muzzle", "leak_water_blob", rate, life * 0.65f, life, speed * 0.8f, speed * 1.1f, size * 0.7f, size * 1.2f, a, b, angle, 0.36f, 0f);
+            var sh = ps.shape; sh.position = new Vector3(0f, 0f, 0.22f);   // đuôi hạt không đè lên miệng ống
+            Fade(ps, 1f, 0.55f, 1f);
+            Size(ps, 0.8f, 1f, 0.35f);
+            var r = ps.GetComponent<ParticleSystemRenderer>();
+            r.renderMode = ParticleSystemRenderMode.Stretch; r.lengthScale = 1f; r.velocityScale = 0.035f;
         }
 
         /// <summary>Flat overlapping blobs that read as one mass: the same blobs twice (same seed), larger ones behind as the light rim.</summary>
@@ -89,79 +100,92 @@ namespace WaterFlow.EditorTools
             Color c = liq.color, light = Color.Lerp(c, Color.white, 0.4f), dark = Color.Lerp(c, Color.black, 0.3f);
             switch (liq.id)
             {
+                // Công thức chung theo VFX_Hose_* của Flow Legends: Muzzle (hạt li ti dày ở miệng) + Mass (dòng chất lỏng) + Drops (giọt rơi),
+                // khác nhau ở độ đặc, tốc độ, trọng lực. Màu theo ảnh ref của design.
                 case "water":   // nước: sủi ngắn sát miệng, văng vài giọt to
                 {
                     Color body = new Color(0.12f, 0.8f, 1f), rim = new Color(0.62f, 0.95f, 1f);
-                    Drops(8f, 0.24f, 0.42f, 4.8f, 30f);
+                    Drops(8f, 0.24f, 0.42f, 4.8f, 30f, new Color(0.2f, 0.85f, 1f), new Color(0.45f, 0.93f, 1f), 13f, "leak_water_drop");
                     Mass(48f, 0.45f, 0.7f, 3.7f, 6f, 0.42f, 20f, body, rim);
                     Mass(20f, 0.2f, 0.32f, 4f, 6f, 0.38f, 18f, Color.white, Color.white);
                     break;
                 }
-                case "gas":     // khí cháy: gốc lửa xanh, ngọn vàng cam, khói đen cuộn lên
-                    Smoke(new Color(0.05f, 0.04f, 0.05f, 0.95f), new Color(0.2f, 0.17f, 0.17f, 0.9f), 17f, 0.7f, 1.15f);
-                    Flame("leak_flame", 26f, 1.05f, 1.65f, 0.52f);
-                    Flame("leak_flame_blue", 16f, 0.6f, 0.85f, 0.28f);
-                    Embers(9f);
+                case "gas":     // gas: hơi vàng phì mạnh, nở ra rồi tan, hạt vàng bay lên
+                    Mass(34f, 0.5f, 0.9f, 4.4f, -2f, 0.62f, 19f, c, new Color(1f, 0.9f, 0.52f));
+                    Mass(12f, 0.18f, 0.34f, 4.6f, -2f, 0.52f, 19f, new Color(1f, 0.94f, 0.66f), new Color(1f, 0.94f, 0.66f));
+                    Muzzle(c, new Color(1f, 0.95f, 0.7f), 240f, 0.12f, 5f, 17f);
+                    Motes(16f, 0.08f, 0.18f, c, light, 4f, 32f);
+                    break;
+                case "air":     // khí nén: luồng hạt trắng dài và nhanh, hơi xanh nhạt nở ra
+                    Mass(34f, 0.42f, 0.8f, 5f, -1f, 0.58f, 18f, new Color(0.93f, 0.98f, 1f), new Color(0.66f, 0.85f, 0.98f));
+                    Muzzle(Color.white, new Color(0.6f, 0.82f, 1f), 200f, 0.08f, 7.5f, 15f, 0.26f);
+                    Motes(12f, 0.06f, 0.13f, Color.white, new Color(0.75f, 0.9f, 1f), 5.5f, 24f);
+                    break;
+                case "xang":    // xăng: tia loãng nhanh, váng óng nhiều màu ở miệng, giọt hổ phách
+                    Drops(14f, 0.16f, 0.32f, 5.4f, 22f, c, new Color(0.93f, 0.6f, 0.2f));
+                    Mass(44f, 0.36f, 0.58f, 4.2f, 7f, 0.42f, 15f, c, new Color(0.82f, 0.46f, 0.16f));
+                    Muzzle(new Color(1f, 0.82f, 0.45f), c, 170f, 0.1f, 4.6f);
+                    Sheen(70f);
+                    break;
+                case "oil":     // dầu: sánh, chậm, giọt nặng sẫm có ánh vàng
+                    Drops(6f, 0.24f, 0.42f, 3f, 20f, dark, c, 11f);
+                    Mass(40f, 0.5f, 0.74f, 2.6f, 5.5f, 0.6f, 11f, c, new Color(0.62f, 0.38f, 0.14f));
+                    Mass(9f, 0.12f, 0.2f, 2.7f, 5.5f, 0.5f, 10f, new Color(0.95f, 0.75f, 0.35f), new Color(0.95f, 0.75f, 0.35f));
+                    break;
+                case "honey":   // mật ong: rất đặc, trào chậm thành khối, giọt to, lấp lánh
+                    Drops(3f, 0.3f, 0.48f, 2f, 16f, c, light, 8f);
+                    Mass(34f, 0.58f, 0.86f, 1.9f, 3.6f, 0.85f, 9f, c, new Color(1f, 0.83f, 0.35f));
+                    Mass(7f, 0.12f, 0.22f, 2f, 3.6f, 0.7f, 10f, new Color(1f, 0.95f, 0.7f), new Color(1f, 0.95f, 0.7f));
+                    Glints(4f, new Color(1f, 0.96f, 0.7f));
+                    break;
+                case "chocolate": // sô-cô-la: dày, chậm, giọt to
+                    Drops(7f, 0.26f, 0.46f, 3f, 26f, c, dark, 10f);
+                    Mass(40f, 0.56f, 0.82f, 2.4f, 5f, 0.62f, 13f, c, Color.Lerp(c, Color.white, 0.24f));
+                    Mass(8f, 0.12f, 0.2f, 2.5f, 5f, 0.5f, 12f, new Color(0.8f, 0.58f, 0.48f), new Color(0.8f, 0.58f, 0.48f));
+                    break;
+                case "paint":   // sơn: đặc vừa, bắn tung toé nhiều giọt to nhỏ
+                    Drops(20f, 0.12f, 0.42f, 4.8f, 48f, c, light);
+                    Mass(44f, 0.48f, 0.74f, 3.2f, 6f, 0.48f, 19f, c, new Color(0.45f, 0.87f, 0.81f));
+                    Muzzle(light, c, 70f, 0.12f, 3.6f, 30f);
+                    break;
+                case "milk":    // sữa: mịn, giọt trắng tròn
+                    Drops(12f, 0.18f, 0.36f, 4.5f, 32f, Color.white, c);
+                    Mass(48f, 0.45f, 0.7f, 3.5f, 6f, 0.44f, 19f, Color.white, new Color(0.95f, 0.87f, 0.76f));
+                    Muzzle(Color.white, c, 90f, 0.1f, 3.9f);
+                    break;
+                case "hotwater": // nước sôi: sủi mạnh, hơi nước trắng bay lên
+                    Mass(26f, 0.26f, 0.5f, 3.4f, -5f, 0.95f, 9f, new Color(1f, 1f, 1f), new Color(0.9f, 0.87f, 0.91f));
+                    Drops(12f, 0.16f, 0.34f, 5f, 34f, c, light);
+                    Mass(46f, 0.42f, 0.66f, 3.7f, 6f, 0.42f, 21f, c, new Color(1f, 0.72f, 0.74f));
+                    Mass(16f, 0.16f, 0.28f, 4f, 6f, 0.38f, 20f, Color.white, Color.white);
+                    Muzzle(Color.white, light, 110f, 0.1f, 4.4f);
+                    break;
+                case "cold":    // nước đá: nước xanh, đá vụn văng theo, hơi lạnh chìm xuống
+                    Drops(7f, 0.16f, 0.32f, 4.6f, 32f, c, light);
+                    Mass(44f, 0.42f, 0.66f, 3.6f, 6f, 0.42f, 20f, c, new Color(0.72f, 0.92f, 1f));
+                    Ice(13f);
+                    Muzzle(Color.white, light, 120f, 0.09f, 4.4f);
+                    break;
+                case "soda":    // soda: phun mạnh, sủi bọt ga li ti
+                    Drops(9f, 0.14f, 0.28f, 5.6f, 26f, c, light);
+                    Mass(48f, 0.4f, 0.62f, 4.4f, 6f, 0.4f, 17f, c, new Color(0.77f, 0.96f, 0.9f));
+                    Muzzle(Color.white, light, 240f, 0.1f, 5.4f, 18f);
+                    Bubbles(34f, 0.1f, 0.24f, Color.white, light, 5f, 38f, 0.7f);
+                    break;
+                case "soap":    // xà bông: bọt hồng đùn ra, bong bóng to nhỏ bay lên rồi vỡ
+                    Mass(44f, 0.36f, 0.66f, 3f, 2.5f, 0.55f, 24f, c, new Color(1f, 0.78f, 0.88f));
+                    Mass(22f, 0.16f, 0.32f, 3.3f, 2.5f, 0.48f, 24f, new Color(1f, 0.93f, 0.97f), new Color(1f, 0.93f, 0.97f));
+                    Bubbles(9f, 0.32f, 0.7f, Color.white, light, 2.6f, 34f, 1.9f);
+                    Bubbles(20f, 0.1f, 0.26f, Color.white, light, 3.8f, 46f, 1.1f);
                     break;
                 case "fire":    // lửa: ngọn lớn, nhiều tàn, khói xám nâu mỏng
                     Smoke(new Color(0.25f, 0.13f, 0.1f, 0.6f), new Color(0.4f, 0.26f, 0.2f, 0.45f), 6f, 0.5f, 0.85f);
                     Flame("leak_flame", 32f, 1.4f, 2.1f, 0.56f);
                     Embers(22f);
                     break;
-                case "soap":    // xà bông: phun bọt, bong bóng bay lên rồi vỡ
-                    Goo("leak_foam", 26f, 0.45f, 0.8f, 4.2f, 9f, 0.9f, 22f, Color.white, light);
-                    Bubbles(16f, 0.35f, 0.95f, Color.white, new Color(0.86f, 0.8f, 1f), 1.6f, 38f, 2.4f);
-                    Bubbles(18f, 0.15f, 0.3f, Color.white, light, 2.6f, 50f, 1.2f);
-                    break;
                 case "foam":    // bọt đặc: từng cụm lớn trắng hồng rơi chậm
                     Goo("leak_foam", 24f, 0.9f, 1.45f, 2.4f, 7f, 1.25f, 14f, Color.white, Color.Lerp(c, Color.white, 0.6f));
                     Goo("leak_foam", 12f, 0.35f, 0.6f, 3.4f, 7f, 1.1f, 45f, Color.white, light);
-                    break;
-                case "xang":    // xăng: tia vàng nâu loãng, váng óng nhiều màu ở miệng, hơi xăng
-                    Smoke(new Color(1f, 0.93f, 0.75f, 0.28f), new Color(0.95f, 0.85f, 0.95f, 0.22f), 6f, 0.6f, 1.0f);
-                    Goo("leak_drop", 75f, 0.4f, 0.65f, 5.2f, 13f, 1.0f, 9f, new Color(1f, 0.8f, 0.36f), new Color(0.8f, 0.5f, 0.16f));
-                    Sheen(26f);
-                    Bubbles(7f, 0.15f, 0.32f, new Color(1f, 0.95f, 0.7f), new Color(0.75f, 1f, 0.9f), 2.4f, 45f, 1.1f);
-                    break;
-                case "oil":     // dầu ăn: dòng sánh bóng, giọt to đều
-                    Goo("leak_drop", 38f, 0.55f, 0.85f, 2.6f, 9f, 1.15f, 4f, light, c);
-                    Goo("leak_drop", 6f, 0.25f, 0.4f, 3.4f, 10f, 1.1f, 28f, light, dark);
-                    Glints(5f, new Color(1f, 1f, 0.85f));
-                    break;
-                case "honey":   // mật ong: rất đặc, kéo sợi chậm, lấp lánh
-                    Goo("leak_drop", 34f, 0.7f, 1.0f, 0.9f, 3.4f, 1.7f, 3f, c, light);
-                    Bubbles(3f, 0.16f, 0.28f, new Color(1f, 0.93f, 0.7f), Color.white, 0.8f, 20f, 1.2f);
-                    Glints(7f, new Color(1f, 0.96f, 0.7f));
-                    break;
-                case "chocolate": // sô-cô-la: dòng dày, vón cục, giọt sẫm
-                    Goo("leak_drop", 34f, 0.75f, 1.1f, 1.7f, 5.5f, 1.4f, 5f, c, light);
-                    Goo("leak_drop", 9f, 0.3f, 0.5f, 2.8f, 7f, 1.2f, 30f, dark, Color.Lerp(c, Color.black, 0.5f));
-                    break;
-                case "paint":   // sơn: bắn tung toé nhiều sắc độ
-                    Goo("leak_drop", 28f, 0.55f, 0.95f, 3.6f, 10f, 1.0f, 12f, c, light);
-                    Goo("leak_drop", 26f, 0.18f, 0.42f, 5.4f, 11f, 0.95f, 55f, light, dark);
-                    break;
-                case "milk":    // sữa: dòng trắng kem mịn, giọt văng
-                    Goo("leak_drop", 46f, 0.5f, 0.8f, 4.2f, 12f, 1.0f, 6f, Color.white, c);
-                    Goo("leak_drop", 14f, 0.18f, 0.34f, 5f, 12f, 0.9f, 40f, Color.white, c);
-                    break;
-                case "hotwater": // nước nóng: tia nước bốc hơi trắng
-                    Goo("leak_drop", 75f, 0.4f, 0.68f, 5f, 13f, 0.95f, 12f, light, c);
-                    Smoke(new Color(1f, 1f, 1f, 0.75f), new Color(1f, 0.93f, 0.95f, 0.55f), 12f, 0.6f, 1.2f);
-                    Bubbles(8f, 0.14f, 0.28f, Color.white, light, 3f, 40f, 0.7f);
-                    break;
-                case "soda":    // nước ngọt có ga: phun mạnh, sủi li ti
-                    Goo("leak_drop", 80f, 0.35f, 0.62f, 6.4f, 13f, 0.95f, 16f, light, c);
-                    Bubbles(38f, 0.12f, 0.3f, Color.white, light, 4f, 50f, 0.8f);
-                    break;
-                case "air":     // khí nén: vệt gió nhanh, cụm hơi trong
-                    Wind(20f);
-                    Puffs(12f, new Color(1f, 1f, 1f, 0.55f), new Color(0.8f, 0.9f, 1f, 0.4f), 4.2f, 0.4f);
-                    break;
-                case "cold":    // hơi lạnh: sương trắng xanh chìm xuống, bông tuyết
-                    Puffs(15f, new Color(0.93f, 0.97f, 1f, 0.75f), new Color(0.68f, 0.8f, 1f, 0.6f), 2.2f, -1.2f);
-                    Snow(16f);
-                    Glints(6f, Color.white);
                     break;
                 default:
                     Goo("leak_drop", 40f, 0.4f, 0.7f, 4.5f, 12f, 1f, 10f, light, c);
@@ -199,15 +223,6 @@ namespace WaterFlow.EditorTools
             Wobble(ps, 0.6f);
         }
 
-        static void Puffs(float rate, Color a, Color b, float speed, float lift)
-        {
-            var ps = Layer("puffs", "leak_smoke", rate, 0.8f, 1.4f, speed * 0.7f, speed, 0.55f, 0.95f, a, b, 20f, 0.2f, lift);
-            Drag(ps, 1.6f);
-            Fade(ps, 0f, 0.5f, 1f);
-            Size(ps, 0.4f, 1f, 1.7f);
-            Spin(ps, 50f);
-        }
-
         static void Embers(float rate)
         {
             var ps = Layer("embers", "leak_blob", rate, 0.5f, 1.1f, 2.5f, 4.5f, 0.07f, 0.17f, new Color(1f, 0.9f, 0.35f), new Color(1f, 0.45f, 0.1f), 35f, 0.2f, 4f);
@@ -227,7 +242,7 @@ namespace WaterFlow.EditorTools
         /// <summary>Váng xăng óng ánh nhiều màu ngay miệng ống.</summary>
         static void Sheen(float rate)
         {
-            var ps = Layer("sheen", "leak_blob", rate, 0.18f, 0.34f, 2.5f, 4.5f, 0.3f, 0.55f, Color.white, Color.white, 30f, 0.25f, -2f);
+            var ps = Layer("sheen", "leak_blob", rate, 0.18f, 0.3f, 3f, 4.8f, 0.1f, 0.2f, Color.white, Color.white, 30f, 0.25f, -2f);
             var g = new Gradient();
             g.SetKeys(new[] { new GradientColorKey(new Color(1f, 0.55f, 0.9f), 0f), new GradientColorKey(new Color(0.55f, 0.75f, 1f), 0.35f),
                     new GradientColorKey(new Color(0.55f, 1f, 0.85f), 0.65f), new GradientColorKey(new Color(1f, 0.95f, 0.5f), 1f) },
@@ -237,27 +252,27 @@ namespace WaterFlow.EditorTools
             Size(ps, 1f, 0.7f, 0.1f);
         }
 
+        /// <summary>Đá vụn văng theo nước.</summary>
+        static void Ice(float rate)
+        {
+            var ps = Layer("ice", "leak_ice", rate, 0.7f, 1f, 3.4f, 5f, 0.18f, 0.38f, Color.white, Color.white, 32f, 0.25f, -13f);
+            Spin(ps, 260f);
+            Fade(ps, 1f, 0.8f, 1f);
+        }
+
+        /// <summary>Hạt nhỏ bay lượn theo luồng khí.</summary>
+        static void Motes(float rate, float s0, float s1, Color a, Color b, float speed, float angle)
+        {
+            var ps = Layer("motes", "leak_water_blob", rate, 0.5f, 1f, speed * 0.6f, speed, s0, s1, a, b, angle, 0.3f, 1f);
+            Drag(ps, 1.5f);
+            Wobble(ps, 1.1f);
+            Size(ps, 1f, 0.9f, 0f);
+        }
+
         static void Glints(float rate, Color c)
         {
             var ps = Layer("glints", "leak_sparkle", rate, 0.3f, 0.5f, 0.6f, 2f, 0.5f, 0.9f, c, Color.white, 25f, 0.35f, -2f);
             Size(ps, 0f, 1f, 0f);
-        }
-
-        static void Snow(float rate)
-        {
-            var ps = Layer("snow", "leak_snow", rate, 1.0f, 1.7f, 1.8f, 3.4f, 0.24f, 0.5f, Color.white, new Color(0.82f, 0.91f, 1f), 38f, 0.25f, -2.2f);
-            Drag(ps, 1.2f);
-            Wobble(ps, 0.7f);
-            Spin(ps, 120f);
-            Fade(ps, 0f, 0.7f, 1f);
-        }
-
-        static void Wind(float rate)
-        {
-            var ps = Layer("wind", "leak_wind", rate, 0.25f, 0.42f, 7f, 11f, 0.28f, 0.42f, new Color(1f, 1f, 1f, 0.95f), new Color(0.8f, 0.92f, 1f, 0.8f), 11f, 0.4f, 0f);
-            var r = ps.GetComponent<ParticleSystemRenderer>();
-            r.renderMode = ParticleSystemRenderMode.Stretch; r.lengthScale = 5f; r.velocityScale = 0f;
-            Fade(ps, 0f, 0.5f, 1f);
         }
 
         // ------------------------------------------------------------------ module helpers

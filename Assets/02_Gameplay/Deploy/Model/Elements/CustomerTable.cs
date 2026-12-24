@@ -2,22 +2,20 @@ using System;
 
 namespace WaterFlow
 {
-    /// <summary>
-    /// BẢNG KHÁCH. Thêm khách = thêm một dòng (tên, id prefab cust_*, chất cần: 1 hoặc 2) và một prefab trong Prefabs/Customers.
-    /// </summary>
+    /// <summary>Tra danh sách khách trong <see cref="CustomerLibrary"/>. Thêm khách: thả folder ảnh vào Sprites/Customer/level_N, không sửa code.</summary>
     public static class CustomerTable
     {
-        public static readonly CustomerEntry[] All =
-        {
-            E("Bể cá", "cust_fishtank", "water"), E("Chậu cây", "cust_plant", "water"), E("Bồn tắm", "cust_bathtub", "water"),
-            E("Bếp lẩu", "cust_hotpot", "gas"), E("Bánh sinh nhật", "cust_cake", "gas"), E("Bếp nướng", "cust_grill", "gas"),
-            E("Xe máy", "cust_motorbike", "xang"), E("Đèn dầu", "cust_oillamp", "xang"), E("Chảo chiên", "cust_fryer", "xang"),
-            E("Cún", "cust_dog", "soap"), E("Chồng bát", "cust_dishes", "soap"), E("Máy giặt", "cust_washer", "soap"),
-            E("Máy thổi bong bóng", "cust_bubblemachine", "water", "soap"), E("Ấm trà", "cust_teapot", "water", "gas"),
-            E("Pháo hoa", "cust_fireworks", "gas", "xang"),
-        };
+        static CustomerLibrary s_lib;
 
-        static CustomerEntry E(string n, string id, params string[] r) => new CustomerEntry { name = n, id = id, recipe = r };
+        public static CustomerLibrary Library => s_lib ? s_lib : s_lib = UnityEngine.Resources.Load<CustomerLibrary>(CustomerLibrary.ResourcesPath);
+
+        public static CustomerEntry[] All => Library ? Library.entries : Array.Empty<CustomerEntry>();
+
+        /// <summary>Cao / ngang của tranh khách.</summary>
+        public static float AspectOf(string id) => Array.Find(All, x => x.id == id)?.aspect ?? BoardGeometry.CustomerAspect;
+
+        /// <summary>Khung gốc theo ảnh bên art đưa, rỗng = khách chưa có tranh thật.</summary>
+        public static string ArtFrameOf(string id) => Array.Find(All, x => x.id == id)?.artFrame ?? "";
 
         public static CustomerEntry Find(string name)
         {

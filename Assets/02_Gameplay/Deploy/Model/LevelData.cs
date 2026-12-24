@@ -162,6 +162,12 @@ namespace WaterFlow
         public int row = -1;
         /// <summary>Khách đặt tự do: bề ngang tranh (ô), x / y là tâm tranh. 0 = khách kiểu cũ, chỗ đứng cố định (khung trên hoặc giữa tầng).</summary>
         [OmitZero] public float width;
+        /// <summary>Khách: khung đã chọn lại (tên hình trong ElementLibrary.customerFrames), rỗng = khung gốc bên art (CustomerEntry.artFrame).</summary>
+        [OmitZero] public string frame = "";
+        /// <summary>Khách đặt tự do: "shower" = ống vào đi xuống qua mép trên tranh, cuối ống là vòi sen (miệng phải ở phía trên). Rỗng = ống sau tranh.</summary>
+        [OmitZero] public string inlet = "";
+        public const string Shower = "shower";
+        public bool HasShower => inlet == Shower && ports.Count > 0 && ports[0].dir == Dir.N;
         /// <summary>Khách khung trên kiểu cũ: thứ tự ô trong khung (0 = trái). -1 với phần tử khác.</summary>
         public int slot = -1;
         /// <summary>Tâm phần tử (đơn vị bàn).</summary>
@@ -199,8 +205,11 @@ namespace WaterFlow
         /// <summary>Đầu mắt chưa cắm nằm cách cổng neo chừng này (ô).</summary>
         public float RestLength => minLength > 0f ? minLength : Math.Min(BoardGeometry.EyeRestLen, Math.Max(0.2f, reach * 0.5f));
         public bool preplugged;
-        /// <summary>Id trong ElementLibrary.hoseColors, "" = theo preplugged. Chỉ là hình, không ảnh hưởng luật chơi.</summary>
+        /// <summary>Id trong ElementLibrary.hoseColors, "" = theo preplugged. Chỉ là hình, không ảnh hưởng luật chơi, trừ <see cref="Pipe"/>.</summary>
         [OmitZero] public string color = "";
+        /// <summary>color = "pipe": ống cứng nối thẳng hai miệng đối diện nhau, luôn cắm sẵn, người chơi không rút được.</summary>
+        public const string Pipe = "pipe";
+        public bool Rigid => color == Pipe;
         /// <summary>Ống cắm nhầm sẵn (bẫy: phải rút / đổi chỗ).</summary>
         public bool wrongPreplug;
         /// <summary>Đầu mắt ở lời giải của bộ sinh màn (-1 = ống không dùng).</summary>

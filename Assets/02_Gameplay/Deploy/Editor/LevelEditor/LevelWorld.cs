@@ -131,11 +131,6 @@ namespace WaterFlow.EditorTools
             if (!Mathf.Approximately(cam.orthographicSize, _screen.height * 0.5f)) cam.orthographicSize = _screen.height * 0.5f;
         }
 
-        // hình nền trong scene GamePlay: camera cao 37.849 đứng ở (0.61, 0.43), hình phóng 1.2 đặt tại (0, 4.47)
-        // và lật gương: tính như chưa lật (x đổi dấu) rồi lật cả mảnh cắt
-        const float CamHeight = 37.8489f, BackScale = 1.2f;
-        static readonly Vector2 BackAt = new Vector2(0.61f, 4.04f);
-
         /// <summary>Nền của câu đang mở, cắt đúng khung máy.</summary>
         public void SetBackground(Sprite s)
         {
@@ -147,21 +142,17 @@ namespace WaterFlow.EditorTools
         {
             if (_back) { DestroyImmediate(_back.sprite); DestroyImmediate(_back.gameObject); }
             if (!_backArt) return;
-            float k = CamHeight / _screen.height, ppu = _backArt.pixelsPerUnit;   // đơn vị game / ô, điểm ảnh / đơn vị
-            Vector2 half = _screen.size * (0.5f * k);
+            // như trong game: phủ kín màn hình, giữ tỉ lệ, phần thừa cắt đều hai bên
             var full = _backArt.rect;
-            Vector2 Px(Vector2 fromCam) => full.position + _backArt.pivot + (fromCam - BackAt) * (ppu / BackScale);
-            Vector2 a = Vector2.Max(Px(-half), full.min), b = Vector2.Min(Px(half), full.max);
-            if (b.x - a.x < 1f || b.y - a.y < 1f) return;
-            var cut = Rect.MinMaxRect(a.x, a.y, b.x, b.y);
+            float cell = BoardView.CoverScale(full.size, _screen.size);   // ô / điểm ảnh
+            Vector2 px = Vector2.Min(_screen.size / cell, full.size);
+            var cut = new Rect(full.center - px * 0.5f, px);
             var go = new GameObject("Background") { hideFlags = Flags | HideFlags.HideInHierarchy };
             _back = go.AddComponent<SpriteRenderer>();
-            _back.sprite = Sprite.Create(_backArt.texture, cut, new Vector2(0.5f, 0.5f), ppu * k / BackScale, 0, SpriteMeshType.FullRect);
+            _back.sprite = Sprite.Create(_backArt.texture, cut, new Vector2(0.5f, 0.5f), 1f / cell, 0, SpriteMeshType.FullRect);
             _back.sprite.hideFlags = HideFlags.DontSave;
             _back.sortingOrder = -999;
-            _back.flipX = true;
-            Vector2 mid = ((a + b) * 0.5f - full.position - _backArt.pivot) * (BackScale / ppu) + BackAt;
-            go.transform.position = _screen.center + new Vector2(-mid.x, mid.y) / k;
+            go.transform.position = _screen.center;
             SceneVisibilityManager.instance.DisablePicking(go, false);
         }
 
@@ -265,7 +256,7 @@ namespace WaterFlow.EditorTools
         public void SpawnHose(string color)
         {
             var h = SceneBoard.NewHose(_root);
-            h.color = color;
+            h.color = color; h.preplugged = color == HoseData.Pipe;
             float x = _n + 0.4f;
             foreach (var o in SceneBoard.Hoses(_root)) if (o != h && !o.anchor.Attached && !o.plug.Attached && o.anchor.free.x >= x) x = o.anchor.free.x + 0.3f;
             h.anchor.free = new Vector2(x, 1f); h.plug.free = new Vector2(x, 2f);

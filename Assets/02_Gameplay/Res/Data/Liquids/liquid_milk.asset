@@ -14,9 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WaterFlow.LiquidDefinition
   id: milk
   displayName: "S\u1EEFa"
-  color: {r: 1, g: 0.9921569, b: 0.9568627, a: 1}
-  colorDark: {r: 0.8901961, g: 0.827451, b: 0.6901961, a: 1}
+  color: {r: 0.9882353, g: 0.9372549, b: 0.8745098, a: 1}
+  colorDark: {r: 0.9529412, g: 0.8901961, b: 0.80784315, a: 1}
   material: {fileID: 2100000, guid: 668f48e725017ff409d0b45298836640, type: 2}
+  bubbles: 0.7
+  bubbleAlpha: 0.45
+  bubbleSize: 0.9
+  item: 0
   icon: {fileID: 21300000, guid: 3df7e785b5d13044bbacd395cd95df3e, type: 3}
   label: {fileID: 21300000, guid: 243f64ad341c48b40accaa021164a0b9, type: 3}
   leakFxPrefab: {fileID: 8002531198494149917, guid: 1dd55a444ebcf174592fef0df1402f39, type: 3}

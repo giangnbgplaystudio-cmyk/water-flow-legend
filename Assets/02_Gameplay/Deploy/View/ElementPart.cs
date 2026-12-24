@@ -28,6 +28,8 @@ namespace WaterFlow
 
         // Prefab khách: RotationRoot/Picture = mọi thứ thuộc về tranh, RotationRoot/Pipe = ống vào và miệng ống.
         public const string Picture = "Picture", Pipe = "Pipe";
+        // Khung tranh của khách có tranh thật, trong Picture; hình đổi được theo ElementData.frame.
+        public const string CustomerFrame = "Base/frame";
 
         public string partId;
         public List<Anchor> anchors = new List<Anchor>();

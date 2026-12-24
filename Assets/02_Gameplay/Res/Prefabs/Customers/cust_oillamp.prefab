@@ -178,11 +178,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WaterFlow.ElementView
   elementId: cust_oillamp
   states:
-  - state: waiting
+  - state: 2
     root: {fileID: 920531225616322557}
-  - state: happy
+  - state: 3
     root: {fileID: 694459066468911105}
-  currentState: waiting
+  currentState: 2
   liquid: {fileID: 11400000, guid: 5a1967c9ac6b60e4495b00ecbdc37dce, type: 2}
   liquidTinted: []
   rotationRoot: {fileID: 2272805711700338294}

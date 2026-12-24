@@ -39,7 +39,29 @@ namespace WaterFlow.EditorTools
             var lib = AssetDatabase.LoadAssetAtPath<ElementLibrary>(GamePaths.Data + "/ElementLibrary.asset");
             var def = lib.Find(id);
             if (def == null || !def.prefab2D) return "chưa có prefab";
-            var root = def.prefab2D.transform;
+            string bad = PrefabIssue(def.prefab2D);
+            if (bad != null) return bad;
+            var pic = BoardView.PictureOf(def.prefab2D);
+            var row = System.Array.Find(CustomerTable.All, c => c.id == id);
+            if (row != null)
+            {
+                string folder = GamePaths.Prefabs + "/Customers/" + row.Folder + id + ".prefab";
+                if (AssetDatabase.GetAssetPath(def.prefab2D) != folder) return "prefab phải nằm ở " + folder;
+                if (row.artFrame.Length > 0)
+                {
+                    var frame = pic.Find(ElementPart.CustomerFrame);
+                    var sr = frame ? frame.GetComponent<SpriteRenderer>() : null;
+                    if (!sr || !sr.sprite || sr.sprite.name != row.artFrame) return "khung trong prefab phải là khung gốc " + row.artFrame + " (đổi khung thì chọn trong Level Editor)";
+                    if (!lib.Frame(row.artFrame)) return "khung " + row.artFrame + " không có trong ElementLibrary.customerFrames";
+                }
+            }
+            return null;
+        }
+
+        /// <summary>Cách chia object trong prefab khách. null = đúng.</summary>
+        public static string PrefabIssue(GameObject prefab)
+        {
+            var root = prefab.transform;
             Transform pic = root.Find("RotationRoot/" + ElementPart.Picture), pipe = root.Find("RotationRoot/" + ElementPart.Pipe);
             if (!pic || !pipe) return "thiếu object RotationRoot/" + (pic ? ElementPart.Pipe : ElementPart.Picture);
             bool arm = false, mouth = false;
@@ -51,12 +73,13 @@ namespace WaterFlow.EditorTools
             }
             if (!arm || !mouth) return "Pipe thiếu " + (arm ? ElementPart.Mouth : ElementPart.Straight);
             var view = root.GetComponent<ElementView>();
-            foreach (var s in new[] { "waiting", "happy" })
+            foreach (var s in new[] { ElementState.Waiting, ElementState.Happy })
             {
                 var e = view ? view.states.Find(x => x.state == s) : null;
                 if (e == null || !e.root || !e.root.transform.IsChildOf(pic)) return "ElementView thiếu state " + s + " (object trong Picture)";
             }
-            return null;
+            var anim = prefab.GetComponent<CustomerAnim>();
+            return anim ? anim.Issue() : null;
         }
 
         public static string Sync()
@@ -69,6 +92,7 @@ namespace WaterFlow.EditorTools
                 files[Path.GetFileNameWithoutExtension(path)] = path;
             }
             var sb = new StringBuilder();
+            FramePicker.Frames();
             int gone = lib.elements.RemoveAll(e => !e || !e.prefab2D), added = 0;
             foreach (var id in Wanted())
             {

@@ -113,11 +113,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WaterFlow.ElementView
   elementId: cust_bubblemachine
   states:
-  - state: waiting
+  - state: 2
     root: {fileID: 5836887745091178217}
-  - state: happy
+  - state: 3
     root: {fileID: 4250220182156267761}
-  currentState: waiting
+  currentState: 2
   liquid: {fileID: 0}
   liquidTinted: []
   rotationRoot: {fileID: 4081402853112487848}

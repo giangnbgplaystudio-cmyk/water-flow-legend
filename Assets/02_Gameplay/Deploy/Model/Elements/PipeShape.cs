@@ -75,5 +75,23 @@ namespace WaterFlow
 
     public sealed class LiquidEntry { public LiquidType type; public string id = "", name = ""; }
 
-    public sealed class CustomerEntry { public string name = "", id = ""; public string[] recipe = new string[0]; }
+    /// <summary>Một khách trong CustomerLibrary.</summary>
+    [Serializable]
+    public sealed class CustomerEntry
+    {
+        public string name = "", id = "";
+        public string[] recipe = new string[0];
+        /// <summary>Tranh: cao / ngang.</summary>
+        public float aspect = BoardGeometry.CustomerAspect;
+        /// <summary>Level của khách = folder level_N chứa ảnh và prefab. 0 = chưa xếp level (hình tạm).</summary>
+        public int level;
+        /// <summary>Khung GỐC theo ảnh bên art đưa (tên hình trong Sprites/Customer/Frame), cũng là khung trong prefab. Đổi khung trong Level
+        /// Editor không đụng tới dòng này. Rỗng = khách chưa có tranh thật.</summary>
+        public string artFrame = "";
+        /// <summary>Khách tự nhận từ folder, chưa ai xác nhận khung gốc: artFrame mới là khung tạm.</summary>
+        public bool frameGuessed;
+
+        /// <summary>Folder con của khách trong Sprites/Customer và Prefabs/Customers.</summary>
+        public string Folder => level > 0 ? "level_" + level + "/" : "";
+    }
 }

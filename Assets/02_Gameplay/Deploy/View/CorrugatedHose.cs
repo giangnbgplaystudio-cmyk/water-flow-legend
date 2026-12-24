@@ -81,6 +81,9 @@ namespace WaterFlow
         [System.NonSerialized] public float liquidTail;
         [System.NonSerialized] public bool liquidReverse;
         [System.NonSerialized] public Color liquidCore, liquidBorder;
+        /// <summary>LiquidDefinition.Look and the texture of its bubbles (_ItemTex of the liquid material).</summary>
+        [System.NonSerialized] public Vector4 liquidLook;
+        [System.NonSerialized] public Texture liquidItems;
         // the tip follows the trailing node, but only this far (degrees) off the way one round bend from the fixed end would
         // arrive: near the fixed end little, further out more
         const float TipOffArc = 15f, TipOffArcFar = 60f;
@@ -132,6 +135,7 @@ namespace WaterFlow
         static readonly int PositionsId = Shader.PropertyToID("_Positions"), StepsId = Shader.PropertyToID("_StepsCount"),
             WaterStartId = Shader.PropertyToID("_WaterStart"), WaterEndId = Shader.PropertyToID("_WaterEnd"),
             WaterColorId = Shader.PropertyToID("_WaterColor"), WaterBorderId = Shader.PropertyToID("_WaterBorderColor"),
+            LookId = Shader.PropertyToID("_Look"), ItemTexId = Shader.PropertyToID("_ItemTex"), FlowId = Shader.PropertyToID("_Flow"),
             FillingId = Shader.PropertyToID("_IsFilling");
 
         // tween state (HoseTweener.HoseTweenState: Returning / Connecting)
@@ -1007,6 +1011,9 @@ namespace WaterFlow
                 _mpb.SetFloat(WaterEndId, liquidReverse ? Mathf.Lerp(LiquidEnd, LiquidStart, g) : Mathf.Lerp(LiquidStart, LiquidEnd, f));
                 _mpb.SetColor(WaterColorId, liquidCore);
                 _mpb.SetColor(WaterBorderId, liquidBorder);
+                _mpb.SetVector(LookId, liquidItems ? liquidLook : Vector4.zero);
+                if (liquidItems) _mpb.SetTexture(ItemTexId, liquidItems);
+                _mpb.SetFloat(FlowId, liquidReverse ? -1f : 1f);
                 _mpb.SetInt(FillingId, (f > 0f && f < 1f) || g > 0f ? 1 : 0);
             }
             else
