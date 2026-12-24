@@ -47,13 +47,17 @@ Shader "WaterFlow/Hose2D"
         _IsFilling ("Is Filling", Int) = 0
         _IsEmptying ("Is Emptying", Int) = 0
         _CoreRadius ("Core Radius", Float) = 0.35
+        _ShadowSoft ("Shadow Soft Edge (mesh units)", Float) = 0.07
         _Hose2DShadow ("Shadow Mode (per renderer)", Float) = 0
         // Skin: body = _SkinTex tiled along the hose every _SkinTileLen world units
-        // (texture height = full ribbon width 2H); the liquid core is drawn over it where the hose holds water.
+        // (across: _SkinWidth); the liquid core is drawn over it where the hose holds water.
         _SkinOn ("Skin On", Float) = 0
         [NoScaleOffset] _SkinTex ("Skin Texture (x2)", 2D) = "white" {}
         _SkinTileLen ("Skin Tile Length", Float) = 3
-        _SkinV ("Skin V range (min, max)", Vector) = (0, 1, 0, 0)
+        // Own size, NOT a share of the ribbon: the ribbon also carries the picked-up outline and the shadow and may grow.
+        // Ref art: body as wide as the pipe (55 px), collar 67 px = 1.22 x the body.
+        _SkinWidth ("Skin Width (drawn hose, mesh units)", Float) = 1.084
+        _SkinRows ("Skin Rows the art covers (v min, max)", Vector) = (0, 1, 0, 0)
         // Set only on the shadow material variant CorrugatedHose makes (see SpriteShadow2D): defaults are a no-op.
         _StencilRef ("Stencil Ref", Float) = 0
         _StencilMask ("Stencil Mask", Float) = 255
@@ -80,11 +84,11 @@ Shader "WaterFlow/Hose2D"
             sampler2D _DisolveTexture;
             half4 _TintColor; float _ShadingValue; float _ColorLerp; half4 _Color1; half4 _Color2;
             float _OutlineRange; half4 _OutlineColor;
-            float _ShadowRange; half4 _ShadowColor; float _ShadowGrow; float _ShadowSideRange;
+            float _ShadowRange; half4 _ShadowColor; float _ShadowGrow; float _ShadowSideRange; float _ShadowSoft;
             float _VisiblePart;
             float _WaterEnd; float _WaterStart; half4 _WaterColor; half4 _WaterBorderColor; half4 _EmptyColor; half4 _WaveColor;
             int _ShouldUseMultipleColors; int _IsFilling; int _IsEmptying; float4 _WaterColors[6];
-            float4 _Look; float _Flow; float _CoreRadius; float _Hose2DShadow; float _SkinOn; sampler2D _SkinTex; float _SkinTileLen; float4 _SkinV;
+            float4 _Look; float _Flow; float _CoreRadius; float _Hose2DShadow; float _SkinOn; sampler2D _SkinTex; float _SkinTileLen; float _SkinWidth; float4 _SkinRows; float4 _CollarShade;
 
             struct appdata { float4 vertex : POSITION; float2 uv : TEXCOORD0; float2 rh : TEXCOORD1; };
             struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float2 rh : TEXCOORD1; float sz : TEXCOORD2; };
@@ -126,10 +130,12 @@ Shader "WaterFlow/Hose2D"
 
                 if (_Hose2DShadow > 0.5)
                 {
-                    // the drawn hose is the outline hull (r + _OutlineRange); its shadow is that grown by _ShadowGrow
-                    // on every side, exactly like the pipes' SpriteShadow2D
-                    float sa = Inside(ay, r + _OutlineRange + _ShadowGrow, aa);
-                    clip(sa - 0.001);
+                    // One smooth band with a soft edge, as wide as the hose, like in the ref: it does NOT follow the rings or
+                    // the scallops of the skin (that gives a row of spikes along the hose).
+                    float hull = _SkinOn > 0.5 ? _SkinWidth * 0.5 : r + _OutlineRange;
+                    float edge0 = hull + _ShadowGrow;
+                    float sa = 1.0 - smoothstep(edge0 - _ShadowSoft, edge0, ay);
+                    clip(sa - 0.2);   // the first fragment claims the pixel (stencil): a faint edge must not claim it
                     return half4(_ShadowColor.rgb, sa * _ShadowColor.a);
                 }
 
@@ -188,14 +194,17 @@ Shader "WaterFlow/Hose2D"
                 if (_SkinOn > 0.5)
                 {
                     float su = tSkin * (_VisiblePart * 50.0) / max(_SkinTileLen, 1e-3);
-                    float sv = lerp(_SkinV.x, _SkinV.y, i.uv.y);
+                    float sv = lerp(_SkinRows.x, _SkinRows.y, y / _SkinWidth + 0.5);
                     float2 su2 = float2(lerp(0.03, 0.97, frac(su)), sv);
                     half4 tc = tex2Dgrad(_SkinTex, su2, float2(ddx(su) * 0.94, ddx(sv)), float2(ddy(su) * 0.94, ddy(sv)));
-                    // outside the texture rows: nothing (clamp would smear the edge row into stripes)
-                    tc.a *= step(0.0, sv) * step(sv, 1.0);
+                    // outside the art: nothing (clamp would smear the edge row into stripes), with a soft edge
+                    tc.a *= Inside(ay, _SkinWidth * 0.5, aa);
                     clip(tc.a - 0.001);
                     float wet = (inside || waveEnd || waveStart) ? Inside(ay, _CoreRadius * 0.85, aa) : 0.0;
-                    return half4(lerp(tc.rgb, core, wet), tc.a);
+                    // contact shadow beside the two collars (uv.x: before x, after y; z: soft edge, w: darkness)
+                    float sh = max(1.0 - smoothstep(_CollarShade.x - _CollarShade.z, _CollarShade.x, tSkin),
+                                   smoothstep(_CollarShade.y, _CollarShade.y + _CollarShade.z, tSkin));
+                    return half4(lerp(tc.rgb, core, wet) * (1.0 - sh * _CollarShade.w), tc.a);
                 }
                 // depth order of the 3D tube seen from the camera: outline < skin < core
                 float3 c = lerp(_OutlineColor.xyz, skin, Inside(ay, r, aa));

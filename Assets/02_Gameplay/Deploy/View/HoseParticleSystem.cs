@@ -117,10 +117,18 @@ namespace WaterFlow
             {
                 isActive = true; progress = 0f;
                 transform.gameObject.SetActive(true);
-                initialLocalPosition = new Vector3(radius * (0.5f - Random.value), radius * (0.5f - Random.value), 0f);
+                // the whole bubble stays in the liquid, whatever the width of the hose art
+                float core = sys._hose.CoreHalfWorld, half = HalfWidth;
+                if (half > core * MaxShare) { Shrink(core * MaxShare / half); half = core * MaxShare; }
+                float room = Mathf.Min(radius * 0.5f, core - half);
+                initialLocalPosition = new Vector3(room * (1f - 2f * Random.value), room * (1f - 2f * Random.value), 0f);
                 transform.localPosition = initialLocalPosition;
                 velocity = BaseVelocity + (0.5f - Random.value) * 0.005f;
             }
+
+            const float MaxShare = 0.6f;   // widest bubble, in liquid widths
+            protected virtual float HalfWidth => _sprite && _sprite.sprite ? _sprite.sprite.bounds.extents.y * Mathf.Abs(transform.lossyScale.y) : 0f;
+            protected virtual void Shrink(float k) => transform.localScale *= k;
 
             /// <summary>UpdateParticle @0x106B82C: position from the OLD progress, then advance; done at progress >= 1.</summary>
             public virtual void UpdateParticle(List<Vector3> nodes, float len)
@@ -178,6 +186,9 @@ namespace WaterFlow
             readonly Vector3[] _positions = new Vector3[TrailSegments];
 
             public TrailParticle(HoseParticleSystem s) : base(s) { }
+
+            protected override float HalfWidth => _line.startWidth * 0.5f;
+            protected override void Shrink(float k) { _line.startWidth *= k; _line.endWidth *= k; }
 
             /// <summary>Initialize @0x106C75C (no SpriteRenderer, scale stays 1).</summary>
             protected override void Initialize(Info info)

@@ -134,6 +134,16 @@ namespace WaterFlow
         [Tooltip("Outline colour while the hose is held.")]
         public Color selectedOutlineColor = new Color(1f, 1f, 1f, 1f);
 
+        /// <summary>Contact shadow the two collars throw on the body: how far it shows (mesh units) and how dark. Drawn by the
+        /// hose shader, so it bends with the hose and ends where the hose does.</summary>
+        [System.NonSerialized] public float shadeReach, shadeAlpha;
+        const float ShadeSoft = 0.1f;   // mesh units over which it fades out
+        float _shadeFrom, _shadeTo;   // uv.x at which the shadow of the fixed / the free collar ends
+        static readonly int CollarShadeId = Shader.PropertyToID("_CollarShade"), CoreRadiusId = Shader.PropertyToID("_CoreRadius");
+
+        /// <summary>Half width of the liquid as it is drawn, in world units (Hose2D.shader: 0.85 of _CoreRadius).</summary>
+        public float CoreHalfWorld => (material2D ? material2D.GetFloat(CoreRadiusId) : 0.35f) * 0.85f * Mathf.Abs(transform.lossyScale.x);
+
         [System.NonSerialized] public bool dragging;
         /// <summary>Set while dragging: the world facing (degrees) the plug turns to, NaN = follow the finger as usual.</summary>
         [System.NonSerialized] public float aimAngle = float.NaN;
@@ -446,6 +456,22 @@ namespace WaterFlow
                     float ex = off.magnitude;
                     minX -= ex; minY -= ex; maxX += ex; maxY += ex;
                 }
+                if (startConnectorMesh)
+                {
+                    // a hose that leaves at an angle has slanted rings: no corner of them comes out behind the collar
+                    Vector3 cax = transform.InverseTransformVector(startConnectorMesh.transform.right); cax.z = 0f; cax.Normalize();
+                    if (Vector2.Dot(cax, _tanS[0]) < 0f) cax = -cax;   // collar axis, towards the hose
+                    for (int k = 0; k < rings; k++)
+                    {
+                        bool moved = false;
+                        for (int v = 0; v < 2; v++)
+                        {
+                            float behind = Vector2.Dot(_v2d[2 * k + v] - a, cax);
+                            if (behind < 0f) { _v2d[2 * k + v] -= cax * behind; moved = true; }
+                        }
+                        if (!moved && k > 0) break;
+                    }
+                }
             }
             else if (startExtend2D > 0f && len > 1e-4f)
             {
@@ -492,6 +518,8 @@ namespace WaterFlow
                     if (!moved) break;
                 }
             }
+            _shadeFrom = ShadeEnd(startConnectorMesh, 0, 1, _tanS[0]);
+            _shadeTo = ShadeEnd(movableConnectorMesh, rings - 1, -1, -_endTan);
             _mesh.SetVertices(_v2d);
             _mesh.SetUVs(0, _uv2d0);
             _mesh.SetUVs(1, _uv2d1);
@@ -503,6 +531,36 @@ namespace WaterFlow
 
         /// <summary>Fraction of the plug's length kept between the ribbon's end ring and either plug edge.</summary>
         public const float PlugEndMargin = 0.2f;
+
+        /// <summary>uv.x at which the contact shadow of a collar ends: shadeReach along the drawn body from the collar's edge.
+        /// Measured on the rings, because uv.x is not spaced evenly along a bent hose.</summary>
+        float ShadeEnd(Renderer collar, int k, int step, Vector2 inward)
+        {
+            int rings = _v2d.Length / 2;
+            float none = step > 0 ? -1f : 2f;
+            if (shadeReach <= 0f || !(collar is SpriteRenderer sr) || !sr.enabled || !sr.sprite) return none;
+            Vector3 Mid(int i) => (_v2d[2 * i] + _v2d[2 * i + 1]) * 0.5f;
+            var b = sr.sprite.bounds;
+            Vector2 c = transform.InverseTransformPoint(sr.transform.TransformPoint(b.center));
+            Vector2 half = transform.InverseTransformVector(sr.transform.TransformVector(new Vector3(b.extents.x, 0f, 0f)));
+            if (Vector2.Dot(half, inward) < 0f) half = -half;   // towards the body
+            Vector2 axis = half.normalized;
+            float left = shadeReach, edge = Vector2.Dot(c + half, axis);
+            for (; k + step >= 0 && k + step < rings; k += step)
+            {
+                Vector2 p = Mid(k), q = Mid(k + step);
+                float from = Vector2.Dot(p, axis), to = Vector2.Dot(q, axis), t = 0f;
+                if (left == shadeReach && from < edge)   // still under the collar
+                {
+                    if (to <= edge) continue;
+                    t = (edge - from) / (to - from);
+                }
+                float d = (q - p).magnitude * (1f - t);
+                if (d >= left) return Mathf.Lerp(_uv2d0[2 * k].x, _uv2d0[2 * (k + step)].x, t + (1f - t) * left / Mathf.Max(d, 1e-5f));
+                left -= d;
+            }
+            return none;
+        }
 
         /// <summary>Hose-local end axis (last tangent) and the o_2 plug sprite's extent projected on it. False when
         /// there is no visible sprite plug (hidden cap).</summary>
@@ -1082,7 +1140,13 @@ namespace WaterFlow
                 _mpb.SetFloat(WaterEndId, LiquidStart);
                 _mpb.SetInt(FillingId, 0);
             }
+            _mpb.SetVector(CollarShadeId, new Vector4(_shadeFrom, _shadeTo, ShadeSoft / Mathf.Max(len, 0.01f), shadeAlpha));
             _mr.SetPropertyBlock(_mpb);
+            if (_shadowMr)
+            {
+                _shadowMpb.SetFloat(VisiblePartId, Mathf.Clamp01(len / VisiblePartLength));   // its shape is the skin's
+                _shadowMr.SetPropertyBlock(_shadowMpb);
+            }
             SplineLength = len;
             if (_particleSystems != null) foreach (var ps in _particleSystems) if (ps) ps.Tick();
         }

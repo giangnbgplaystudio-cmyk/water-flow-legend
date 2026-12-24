@@ -48,8 +48,10 @@ Shader "WaterFlow/SpriteShadow2D"
             fixed4 frag (v2f i) : SV_Target
             {
                 // silhouette only: the sprite's own colours are thrown away, its alpha is the shadow's shape
-                fixed a = tex2D(_MainTex, i.uv).a * i.color.a;
-                clip(a - 0.003);
+                // (the first fragment claims the pixel: a faint edge must not claim it from its neighbour)
+                fixed a = tex2D(_MainTex, i.uv).a;
+                clip(a - 0.2);
+                a *= i.color.a;
                 return fixed4(i.color.rgb, a);
             }
             ENDCG

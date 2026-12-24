@@ -56,23 +56,26 @@ namespace WaterFlow
         {
             if (!root || !mat) return;
             foreach (var sr in root.GetComponentsInChildren<SpriteRenderer>(true))
-            {
-                if (!sr.sprite || !Casters.Contains(BaseName(sr.name))) continue;
-                if (sr.transform.Find(Name)) continue;   // already done (a rebuilt board reuses nothing, but be safe)
-                var go = new GameObject(Name);
-                go.transform.SetParent(sr.transform, false);
-                go.layer = sr.gameObject.layer;
-                var s = go.AddComponent<SpriteRenderer>();
-                s.sprite = sr.sprite;
-                s.drawMode = sr.drawMode;
-                if (sr.drawMode != SpriteDrawMode.Simple) s.size = sr.size;
-                s.flipX = sr.flipX; s.flipY = sr.flipY;
-                s.sharedMaterial = mat;
-                s.color = color;
-                s.sortingLayerID = sr.sortingLayerID;
-                s.sortingOrder = order;
-                Grow(go.transform, sr, grow);
-            }
+                if (Casters.Contains(BaseName(sr.name))) AddDrop(sr, mat, color, order, grow);
+        }
+
+        /// <summary>Drop shadow of one sprite (the collars of a hose).</summary>
+        public static void AddDrop(SpriteRenderer sr, Material mat, Color color, int order, float grow)
+        {
+            if (!mat || !sr || !sr.sprite || sr.transform.Find(Name)) return;
+            var go = new GameObject(Name);
+            go.transform.SetParent(sr.transform, false);
+            go.layer = sr.gameObject.layer;
+            var s = go.AddComponent<SpriteRenderer>();
+            s.sprite = sr.sprite;
+            s.drawMode = sr.drawMode;
+            if (sr.drawMode != SpriteDrawMode.Simple) s.size = sr.size;
+            s.flipX = sr.flipX; s.flipY = sr.flipY;
+            s.sharedMaterial = mat;
+            s.color = color;
+            s.sortingLayerID = sr.sortingLayerID;
+            s.sortingOrder = order;
+            Grow(go.transform, sr, grow);
         }
 
         /// <summary>Scales the shadow so it sticks out <paramref name="grow"/> past the art on every side, about the
@@ -101,30 +104,32 @@ namespace WaterFlow
         }
 
         /// <summary>
-        /// Contact shadow on the pipe just inside a collar. <paramref name="mouth"/> is a port transform (+X points out
-        /// of the pipe), so the shade sits at -X of it, over the pipe and under the collar.
+        /// Contact shadow beside a collar (<paramref name="collar"/>: its sprite, X along the pipe). It lies UNDER the collar:
+        /// measured from the edge of the drawn art, <paramref name="reach"/> of it shows and the rest is tucked beneath,
+        /// so there is never a gap between the two.
         /// </summary>
-        /// <param name="inset">Distance (prefab units) from the mouth pivot to the near edge of the shade.</param>
-        public static SpriteRenderer AddShade(Transform mouth, Sprite shade, float alpha, float inset)
+        /// <param name="side">-1 / +1: the end of the collar (along its X) it shows at. A port points +X out of its pipe: -1.</param>
+        /// <param name="scale">Prefab units of the pipe art in units of the collar.</param>
+        public static void AddShade(Transform collar, Sprite shade, float alpha, float reach, int side, float scale = 1f)
         {
-            if (!mouth || !shade) return null;
-            var old = mouth.Find(ShadeName);
-            if (old) return old.GetComponent<SpriteRenderer>();
+            if (!collar || !shade) return;
             // a port without collar art (the mixing bulb's bare ports) has nothing to throw the shadow
-            var sr = mouth.GetComponent<SpriteRenderer>();
-            if (!sr || !sr.sprite) return null;
+            var sr = collar.GetComponent<SpriteRenderer>();
+            if (!sr || !sr.sprite) return;
             var go = new GameObject(ShadeName);
-            go.transform.SetParent(mouth, false);
-            go.layer = mouth.gameObject.layer;
+            go.transform.SetParent(collar, false);
+            go.layer = collar.gameObject.layer;
+            var b = sr.sprite.bounds;
+            float edge = side < 0 ? b.min.x : b.max.x;
             // z just in front of the pipe: with the same sorting order the nearer sprite is drawn last, so the shade
             // lands on top of the pipe AND of the liquid in it, but still under the collar (one order above).
-            go.transform.localPosition = new Vector3(-(inset + shade.bounds.extents.x), 0f, -0.001f);
+            go.transform.localPosition = new Vector3(edge + side * (reach - shade.bounds.extents.x) * scale, b.center.y, -0.001f);
+            go.transform.localScale = Vector3.one * scale;
             var s = go.AddComponent<SpriteRenderer>();
-            s.sprite = shade;
+            s.sprite = shade; s.flipX = side > 0;
             s.color = new Color(1f, 1f, 1f, alpha);
             s.sortingLayerID = sr.sortingLayerID;
             s.sortingOrder = sr.sortingOrder - 1;
-            return s;
         }
     }
 }

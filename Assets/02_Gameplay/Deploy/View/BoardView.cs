@@ -48,11 +48,9 @@ namespace WaterFlow
         public float armTrim = 0.13f;
         [Tooltip("Pipe fill sprites (<pipe sprite>_fill): the liquid in every rigid pipe.")]
         public Sprite[] pipeFills = new Sprite[0];
-        [Tooltip("Overlap (board units) of the pipe cap and the hose plug when connected: their outlines merge.")]
-        public float capOverlap = 0.012f;
-        [Tooltip("Ref art: the hose plug sits ON the pipe cap and hides it, so a junction shows one collar in the hose's " +
-                 "colour - the same at both ends of the hose. Off: plug in front of the cap, both collars visible.")]
-        public bool plugCoversCap = true;
+        [Tooltip("How far (board units) the pipe cap and the hose plug go into each other when connected, clear margin of both sprites " +
+                 "included (~0.021): just enough for the two outlines to touch. More, and the collars overlap.")]
+        public float capOverlap = 0.028f;
 
         [Header("Shadows (ref art)")]
         [Tooltip("WaterFlow/SpriteShadow2D material: the drop shadow of the pipes. Empty = looked up by shader name.")]
@@ -72,8 +70,8 @@ namespace WaterFlow
         public Sprite pipeShade;
         [Tooltip("Strength of that contact shadow (multiplies the art, which is already a soft 11% black).")]
         [Range(0f, 1f)] public float pipeShadeAlpha = 1f;
-        [Tooltip("Gap (prefab units) between the mouth pivot and the near edge of the contact shadow.")]
-        public float pipeShadeInset = 0.033f;
+        [Tooltip("How far (prefab units) the contact shadow shows past the collar's edge; the rest is tucked under the collar.")]
+        public float pipeShadeReach = 0.136f;
 
         Material _shadowMat;
 
@@ -575,7 +573,7 @@ namespace WaterFlow
             if (d.kind == ElementKinds.Tub) AddTankLiquid(e);
             // last: the shadows copy the art as it is now (arms already shortened) and no other pass may see them
             PipeShadow.AddDrop(go, ShadowMat(), pipeShadowColor, pipeShadowOrder, pipeShadowGrow);
-            foreach (var m in e.mouth) PipeShadow.AddShade(m, pipeShade, pipeShadeAlpha, pipeShadeInset);
+            foreach (var m in e.mouth) PipeShadow.AddShade(m, pipeShade, pipeShadeAlpha, pipeShadeReach, -1);
             return e;
         }
 
@@ -1077,7 +1075,7 @@ namespace WaterFlow
             rope.minOffsetFromStart = MinHose * PipeWorld * size;
             rope.minLength = d.minLength * K;
             rope.sortingLayerName2D = "Default"; rope.sortingOrder2D = hv.order;
-            rope.shadowSortingLayerName2D = "Default"; rope.shadowSortingOrder2D = hv.order - 1;
+            rope.shadowSortingLayerName2D = "Default"; rope.shadowSortingOrder2D = pipeShadowOrder;
             foreach (var r in go.GetComponentsInChildren<Renderer>(true))
                 if (r is SpriteRenderer) { r.sortingLayerName = "Default"; r.sortingOrder = hv.order + 2; }
                 else if (r is ParticleSystemRenderer) { r.sortingLayerName = "Default"; r.sortingOrder = hv.order + 1; }
@@ -1085,13 +1083,30 @@ namespace WaterFlow
             // parent under the anchor's RotationRoot (turns with the joint), then wake it up
             go.transform.SetParent(par, true);
             Destroy(holder);
-            rope.SetSorting2D("Default", hv.order, hv.order - 1);
+            rope.SetSorting2D("Default", hv.order, pipeShadowOrder);
+            ShadePlug(rope.startConnectorMesh, -outward);
+            ShadePlug(rope.movableConnectorMesh, Vector2.zero);
+            rope.shadeReach = pipeShadeReach * ElementScale / s; rope.shadeAlpha = ShadeDark * pipeShadeAlpha;
 
             hv.endT = new GameObject("HoseTarget" + index).transform;
             hv.endT.SetParent(_root.Find(ElementKinds.PipeGroup), false);
             CalibratePlug(hv);
             return hv;
         }
+
+        /// <summary>Shadows of a hose collar: the drop shadow under it, and the contact shadow the fixed one throws on the pipe
+        /// it clamps (<paramref name="toPipe"/>: where that is, zero = no pipe). The one on the hose itself is drawn by the hose.</summary>
+        void ShadePlug(Renderer plug, Vector2 toPipe)
+        {
+            if (!(plug is SpriteRenderer sr) || !sr.sprite) return;
+            float k = ElementScale / Mathf.Max(1e-4f, Mathf.Abs(sr.transform.lossyScale.x));   // prefab units of the pipes -> of the plug
+            PipeShadow.AddDrop(sr, ShadowMat(), pipeShadowColor, pipeShadowOrder, pipeShadowGrow * k);
+            if (toPipe != Vector2.zero)
+                PipeShadow.AddShade(sr.transform, pipeShade, pipeShadeAlpha, pipeShadeReach, Vector2.Dot(sr.transform.right, toPipe) > 0f ? 1 : -1, k);
+        }
+
+        /// <summary>Darkness of pipe_shade.png (28 / 255), for the same shadow drawn by the hose shader.</summary>
+        const float ShadeDark = 0.11f;
 
         /// <summary>
         /// Rest pose: longest / straightest stub (outward ± up to 80°) whose settled rope keeps clear of the other
@@ -1454,7 +1469,7 @@ namespace WaterFlow
             {
                 hp[h] = new List<Obb>(); body[h] = new List<Vector3>();
                 var rope = hoses[h].rope; if (!rope) continue;
-                foreach (var sr in rope.GetComponentsInChildren<SpriteRenderer>(false)) if (!IsVfx(sr.transform) && TryObb(sr, out var o)) hp[h].Add(o);
+                foreach (var sr in rope.GetComponentsInChildren<SpriteRenderer>(false)) if (!IsVfx(sr.transform) && !PipeShadow.Is(sr) && TryObb(sr, out var o)) hp[h].Add(o);
                 Vector3 behind = rope.lastPoint.position - rope.lastDirection.position;
                 rope.PredictSpline(rope.lastPoint.position, behind, body[h]);
             }
@@ -1609,12 +1624,10 @@ namespace WaterFlow
             var w = sr.transform.TransformPoint(c); w.z = 0f; return w;
         }
 
-        /// <summary>Where the plug centre of a connected hose sits. <see cref="plugCoversCap"/> (the ref art): right on the
-        /// pipe cap, which is hidden, so a junction shows ONE collar in the hose's colour at either end of the hose.
-        /// Off: in front of the cap, the two wide faces touching (both caps stay visible, as in Flow Legends).</summary>
+        /// <summary>Where the plug centre of a connected hose sits: always IN FRONT of the pipe cap, the two wide faces touching,
+        /// both collars whole (ref art, Flow Legends). Never on top of the cap.</summary>
         public Vector3 PlugPoint(int h, int e, int p) =>
-            plugCoversCap ? MouthCenter(elems[e], p)
-                          : MouthCenter(elems[e], p) + (Vector3)(PortOutward(elems[e], p) * (CapHalf(elems[e], p) + hoses[h].plugHalf - capOverlap * K));
+            MouthCenter(elems[e], p) + (Vector3)(PortOutward(elems[e], p) * (CapHalf(elems[e], p) + hoses[h].plugHalf - capOverlap * K));
 
         /// <summary>Contact point of the pipe cap and the plug.</summary>
         Vector3 JunctionPoint(int e, int p) => MouthCenter(elems[e], p) + (Vector3)(PortOutward(elems[e], p) * CapHalf(elems[e], p));
@@ -2150,12 +2163,10 @@ namespace WaterFlow
                             if (h.plugE == e.d.id && h.plugP == p || h.flush && h.d.anchorElement == e.d.id && h.d.anchorPort == p) { bare = true; break; }
                         }
                         else if (h.d.anchorElement == e.d.id && h.d.anchorPort == p) { hoseCap = true; break; }
-                        // a landed plug is drawn over the cap (plugCoversCap): one collar, the hose's colour
-                        else if (plugCoversCap && h.plugE == e.d.id && h.plugP == p && h.landed && !h.dragging) { hoseCap = true; break; }
                     }
                     sr.enabled = !(hoseCap || bare);
-                    var shade = m.Find(PipeShadow.ShadeName);
-                    if (shade) shade.gameObject.SetActive(!bare);
+                    // a collar that is not drawn throws no shadow either (the hose's clamp has its own)
+                    foreach (Transform c in m) if (PipeShadow.Is(c)) c.gameObject.SetActive(sr.enabled);
                 }
         }
 
@@ -2309,14 +2320,14 @@ namespace WaterFlow
         public Vector3 ValveWorld(int e) => elems[e].d.kind == ElementKinds.Joint ? elems[e].taps.Count > 0 ? elems[e].taps[0].position : elems[e].center : elems[e].wheel ? elems[e].wheel.position : B2W(elems[e].d.valveX, elems[e].d.valveY);
 
         /// <summary>
-        /// Drawing order of a hose: order - 1 shadow, order body with its liquid, + 1 bubbles in the liquid, + 2 plug and flange,
-        /// above that its leak. Everything keeps its place relative to the body.
+        /// Drawing order of a hose: order body with its liquid, + 1 bubbles in the liquid and contact shadows, + 2 plug and flange,
+        /// above that its leak. Its drop shadow stays under all pipe art, with the shadows of the pipes. Everything keeps its place relative to the body.
         /// </summary>
-        static void SetOrder(CorrugatedHose rope, int order)
+        void SetOrder(CorrugatedHose rope, int order)
         {
             int by = order - rope.sortingOrder2D;
-            foreach (var r in rope.GetComponentsInChildren<Renderer>(true)) r.sortingOrder += by;
-            rope.SetSorting2D("Default", order, order - 1);
+            foreach (var r in rope.GetComponentsInChildren<Renderer>(true)) if (r.name != PipeShadow.Name) r.sortingOrder += by;
+            rope.SetSorting2D("Default", order, pipeShadowOrder);
         }
 
         /// <summary>A dragged hose is drawn over all others.</summary>
@@ -2366,6 +2377,7 @@ namespace WaterFlow
             foreach (var hv in hoses)
             {
                 if (!hv.dragging || !hv.hasGoal || !hv.rope) continue;
+                hv.rope.aimAngle = AimAt(hv.d.id, hv.nearE, hv.nearP);
                 Vector3 eye = hv.rope.movableConnectorMesh ? SpriteCenter(hv.rope.movableConnectorMesh) : hv.rope.lastPoint.position;
                 Vector3 lp = hv.rope.lastPoint.position;
                 Vector3 t = hv.plugGoal + (lp - eye); t.z = lp.z;
@@ -2401,20 +2413,30 @@ namespace WaterFlow
                 var nb = MouthBlink(be, bp); if (nb) nb.StartBlink();
                 hv.nearE = be; hv.nearP = bp;
             }
-            // Flow Legends: once a port is in snap range the plug turns to face INTO it and holds that, so the player
-            // sees where it will land; out of range it goes back to turning after the finger (CorrugatedHose).
-            if (hv.rope)
-            {
-                if (be >= 0)
-                {
-                    Vector2 outward = PortOutward(elems[be], bp);
-                    hv.rope.aimAngle = Mathf.Atan2(-outward.y, -outward.x) * Mathf.Rad2Deg;   // SnapTo's finished facing
-                }
-                else hv.rope.aimAngle = float.NaN;
-            }
             var own = PlugBlink(hv);
             if (own) { if (be >= 0) { if (!own.IsBlinking) own.StartBlink(); } else own.StopBlink(); }
         }
+
+        /// <summary>
+        /// Flow Legends: while a port is the target the dragged plug LOOKS AT its collar from wherever it is - from the left it
+        /// faces right, from the right left, from in front straight into it - and turns along as it moves round the collar.
+        /// Without a target (NaN) it turns after the finger (CorrugatedHose).
+        /// </summary>
+        float AimAt(int h, int e, int p)
+        {
+            if (e < 0) return float.NaN;
+            Vector2 into = -PortOutward(elems[e], p);
+            // a point just inside the pipe: right in front of the collar the plug then already lines up with it
+            Vector2 look = (Vector2)MouthCenter(elems[e], p) + into * (AimDepth * PipeWorld);
+            // never back out of the pipe: beside or behind the collar it stays turned sideways to it
+            float off = Mathf.Clamp(Vector2.SignedAngle(into, look - (Vector2)EyeWorld(h)), -AimMax, AimMax);
+            return Mathf.Atan2(into.y, into.x) * Mathf.Rad2Deg + off;
+        }
+
+        /// <summary>MEASURED on the recording: beside the collar the plug is turned up to 80 degrees from the pipe.</summary>
+        const float AimDepth = 0.5f, AimMax = 80f;
+        /// <summary>Pipe widths the plug has to go past the edge of a port's zone before it loses it.</summary>
+        const float SnapKeep = 0.5f;
 
         void StopNearestBlink(Hose hv)
         {
@@ -2425,9 +2447,9 @@ namespace WaterFlow
         }
 
         /// <summary>
-        /// Port the dragged plug connects to when released: a free port within the hose length whose connected position is at most
-        /// HoseConfig.snapRange from the plug (only the plug counts, not the finger below it, like the trigger boxes of the
-        /// original). Of several ports the one whose mouth is nearest: two mouths facing each other across one cell share
+        /// Port the dragged plug connects to when released: a free port within the hose length with the plug in its zone (only the
+        /// plug counts, not the finger below it). Like the trigger boxes of the original the zone is a box round the connected
+        /// position: HoseConfig.snapRange to either side and behind, snapAhead out in front of the mouth. Of several ports the one whose mouth is nearest: two mouths facing each other across one cell share
         /// almost the same plug position.
         /// </summary>
         public bool FindSnap(int h, out int e, out int p)
@@ -2437,7 +2459,7 @@ namespace WaterFlow
             var hv = hoses[h];
             Vector2 eye = EyeWorld(h);
             Vector2 goal = hv.hasGoal ? (Vector2)hv.dragGoal : eye;   // the plug may still be catching up with a quick release
-            float range = Feel.snapRange * PipeWorld;
+            float range = Feel.snapRange * PipeWorld, ahead = Mathf.Max(range, Feel.snapAhead * PipeWorld);
             float best = float.MaxValue;
             foreach (var t in Engine.GetPlugTargets(h)) Try(t.element, t.port, ref e, ref p);
             // its current port (the engine lists only free ports)
@@ -2446,8 +2468,15 @@ namespace WaterFlow
 
             void Try(int te, int tp, ref int be, ref int bp)
             {
-                Vector2 plug = PlugPoint(h, te, tp);
-                if (Mathf.Min((plug - eye).magnitude, (plug - goal).magnitude) > range) return;
+                Vector2 plug = PlugPoint(h, te, tp), outward = PortOutward(elems[te], tp);
+                // the port already aimed at is let go a little later, so at the edge of its zone it does not flicker
+                float keep = hv.dragging && te == hv.nearE && tp == hv.nearP ? SnapKeep * PipeWorld : 0f;
+                bool In(Vector2 at)
+                {
+                    float front = Vector2.Dot(at - plug, outward), side = Vector2.Dot(at - plug, Vector2.Perpendicular(outward));
+                    return Mathf.Abs(side) <= range + keep && front >= -range - keep && front <= ahead + keep;
+                }
+                if (!In(eye) && !In(goal)) return;
                 float d = ((Vector2)MouthCenter(elems[te], tp) - goal).magnitude;
                 if (d < best) { best = d; be = te; bp = tp; }
             }
@@ -2512,6 +2541,7 @@ namespace WaterFlow
                 at = e.center;
                 foreach (var sr in e.go.GetComponentsInChildren<SpriteRenderer>())
                 {
+                    if (PipeShadow.Is(sr)) continue;
                     var c0 = sr.color;
                     var s = sr;
                     s.DOColor(new Color(1f, 0.35f, 0.35f, c0.a), 0.2f).SetLoops(Mathf.Max(2, Mathf.RoundToInt(duration / 0.2f) & ~1), LoopType.Yoyo)

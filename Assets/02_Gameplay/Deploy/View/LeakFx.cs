@@ -41,9 +41,21 @@ namespace WaterFlow
             if (!owner && end.parent) owner = end.parent.GetComponent<SpriteRenderer>();
             float width = owner && owner.sprite ? owner.sprite.bounds.size.y * Mathf.Abs(owner.transform.lossyScale.y) : 1f;
             Vector3 up = end.up; up.z = 0f;
-            aim.SetPositionAndRotation(end.position, Quaternion.Euler(0f, 0f, Mathf.Atan2(-up.x, up.y) * Mathf.Rad2Deg));
+            aim.SetPositionAndRotation(end.position + up.normalized * Rim(owner, end.position, up.normalized), Quaternion.Euler(0f, 0f, Mathf.Atan2(-up.x, up.y) * Mathf.Rad2Deg));
             SetWorldScale(aim, width);
             aim.localScale = Vector3.one * Mathf.Abs(aim.localScale.x);   // layers are tilted onto Z: keep the scale uniform
+        }
+
+        /// <summary>How far the outer edge of the collar art lies in front of <paramref name="from"/>: the liquid starts there,
+        /// outside the opening, and not behind the collar where it would well up around its sides.</summary>
+        static float Rim(SpriteRenderer collar, Vector3 from, Vector3 outward)
+        {
+            if (!collar || !collar.sprite) return 0f;
+            var b = collar.sprite.bounds;
+            var t = collar.transform;
+            Vector3 half = Vector3.Scale(b.extents, new Vector3(1f, 1f, 0f));
+            return Vector3.Dot(t.TransformPoint(b.center) - from, outward)
+                + Mathf.Abs(Vector3.Dot(t.TransformVector(new Vector3(half.x, 0f)), outward)) + Mathf.Abs(Vector3.Dot(t.TransformVector(new Vector3(0f, half.y)), outward));
         }
 
         SpriteRenderer _owner;
