@@ -13,7 +13,7 @@
   "buildingCount": 1,
   "floorCount": 2,
   "gddTotalSteps": 0,
-  "solverTotalSteps": 22,
+  "solverTotalSteps": 23,
   "buildings": [
     {
       "index": 1,
@@ -665,7 +665,7 @@
                   "row": 0,
                   "slot": -1,
                   "x": 3.67,
-                  "y": 0.4,
+                  "y": 0.5,
                   "rot": 1,
                   "solvedRot": 3,
                   "decoy": false,
@@ -677,10 +677,10 @@
                 {
                   "id": 5,
                   "kind": "joint",
-                  "prefabId": "joint_cross",
+                  "prefabId": "joint_cross_long",
                   "customerId": "",
                   "badgePrefabId": "",
-                  "shape": "cross",
+                  "shape": "cross_long",
                   "rotatable": false,
                   "liquid": "",
                   "recipe": [],
@@ -692,16 +692,16 @@
                   "col": 2,
                   "row": 0,
                   "slot": -1,
-                  "x": 2.1,
-                  "y": 0.4,
+                  "x": 2.05,
+                  "y": 0.5,
                   "rot": 0,
                   "solvedRot": 0,
                   "decoy": false,
                   "ports": [
-                    {"dir": 2, "dx": -0.29, "dy": 0},
-                    {"dir": 0, "dx": 0.29, "dy": 0},
-                    {"dir": 1, "dx": 0, "dy": 0.29},
-                    {"dir": 3, "dx": 0, "dy": -0.29}
+                    {"dir": 2, "dx": -0.5, "dy": 0},
+                    {"dir": 0, "dx": 0.5, "dy": 0},
+                    {"dir": 1, "dx": 0, "dy": 0.5},
+                    {"dir": 3, "dx": 0, "dy": -0.5}
                   ]
                 },
                 {
@@ -720,10 +720,10 @@
                   "valveX": 0,
                   "valveY": 0,
                   "col": 2,
-                  "row": 1,
+                  "row": 3,
                   "slot": -1,
-                  "x": 2.1,
-                  "y": 1.9,
+                  "x": 2.05,
+                  "y": 3.6,
                   "rot": 3,
                   "solvedRot": 3,
                   "decoy": false,
@@ -749,7 +749,7 @@
                   "col": 2,
                   "row": 0,
                   "slot": -1,
-                  "x": 2.1,
+                  "x": 2.05,
                   "y": -1,
                   "rot": 1,
                   "solvedRot": 1,
@@ -777,7 +777,7 @@
                   "row": 0,
                   "slot": -1,
                   "x": 0.4,
-                  "y": 0.4,
+                  "y": 0.5,
                   "rot": 2,
                   "solvedRot": 0,
                   "decoy": false,
@@ -789,10 +789,10 @@
                 {
                   "id": 9,
                   "kind": "joint",
-                  "prefabId": "joint_i_fixed",
+                  "prefabId": "joint_i_mid",
                   "customerId": "",
                   "badgePrefabId": "",
-                  "shape": "I",
+                  "shape": "i_mid",
                   "rotatable": false,
                   "liquid": "",
                   "recipe": [],
@@ -810,8 +810,8 @@
                   "solvedRot": 1,
                   "decoy": false,
                   "ports": [
-                    {"dir": 2, "dx": -0.29, "dy": 0},
-                    {"dir": 0, "dx": 0.29, "dy": 0}
+                    {"dir": 2, "dx": -0.5, "dy": 0},
+                    {"dir": 0, "dx": 0.5, "dy": 0}
                   ]
                 },
                 {
@@ -870,23 +870,52 @@
                   "ports": [
                     {"dir": 2, "dx": -1.012, "dy": 0.074}
                   ]
+                },
+                {
+                  "id": 12,
+                  "kind": "joint",
+                  "prefabId": "joint_i_mid",
+                  "customerId": "",
+                  "badgePrefabId": "",
+                  "shape": "i_mid",
+                  "rotatable": false,
+                  "liquid": "",
+                  "recipe": [],
+                  "valve": "",
+                  "valvePrefabId": "",
+                  "valveOpen": false,
+                  "valveX": 0,
+                  "valveY": 0,
+                  "col": 2,
+                  "row": 2,
+                  "slot": -1,
+                  "x": 2.05,
+                  "y": 2.15,
+                  "rot": 1,
+                  "solvedRot": 1,
+                  "decoy": false,
+                  "ports": [
+                    {"dir": 2, "dx": -0.5, "dy": 0},
+                    {"dir": 0, "dx": 0.5, "dy": 0}
+                  ]
                 }
               ],
               "hoses": [
                 {"id": 0, "prefabId": "hose_spring_preplugged", "anchorElement": 0, "anchorPort": 1, "plugElement": 11, "plugPort": 0, "reach": 0.7, "preplugged": true, "color": "pipe", "wrongPreplug": false, "solvedPlugElement": 11, "solvedPlugPort": 0},
                 {"id": 1, "prefabId": "hose_spring_preplugged", "anchorElement": 0, "anchorPort": 0, "plugElement": 1, "plugPort": 0, "reach": 0.78, "preplugged": true, "color": "pipe", "wrongPreplug": false, "solvedPlugElement": 1, "solvedPlugPort": 0},
                 {"id": 2, "prefabId": "hose_spring_preplugged", "anchorElement": 2, "anchorPort": 0, "plugElement": 3, "plugPort": 0, "reach": 0.7, "preplugged": true, "color": "pipe", "wrongPreplug": false, "solvedPlugElement": 3, "solvedPlugPort": 0},
-                {"id": 3, "prefabId": "hose_spring", "anchorElement": 3, "anchorPort": 1, "plugElement": -1, "plugPort": -1, "reach": 0.96, "maxLength": 0.88, "preplugged": false, "wrongPreplug": false, "solvedPlugElement": 4, "solvedPlugPort": 0},
-                {"id": 4, "prefabId": "hose_spring", "anchorElement": 5, "anchorPort": 1, "plugElement": -1, "plugPort": -1, "reach": 0.98, "maxLength": 0.9, "preplugged": false, "wrongPreplug": false, "solvedPlugElement": 4, "solvedPlugPort": 1},
-                {"id": 5, "prefabId": "hose_spring", "anchorElement": 5, "anchorPort": 2, "plugElement": -1, "plugPort": -1, "reach": 1.03, "preplugged": false, "wrongPreplug": false, "solvedPlugElement": 6, "solvedPlugPort": 0},
-                {"id": 6, "prefabId": "hose_spring", "anchorElement": 5, "anchorPort": 3, "plugElement": -1, "plugPort": -1, "reach": 0.93, "preplugged": false, "wrongPreplug": false, "solvedPlugElement": 7, "solvedPlugPort": 0},
-                {"id": 7, "prefabId": "hose_spring", "anchorElement": 5, "anchorPort": 0, "plugElement": -1, "plugPort": -1, "reach": 1.11, "maxLength": 1.03, "preplugged": false, "wrongPreplug": false, "solvedPlugElement": 8, "solvedPlugPort": 0},
-                {"id": 8, "prefabId": "hose_spring", "anchorElement": 9, "anchorPort": 1, "plugElement": -1, "plugPort": -1, "reach": 1.31, "maxLength": 1.23, "preplugged": false, "wrongPreplug": false, "solvedPlugElement": 8, "solvedPlugPort": 1},
-                {"id": 9, "prefabId": "hose_spring", "anchorElement": 9, "anchorPort": 0, "plugElement": -1, "plugPort": -1, "reach": 1.52, "preplugged": false, "wrongPreplug": false, "solvedPlugElement": 10, "solvedPlugPort": 0},
-                {"id": 10, "prefabId": "hose_spring_preplugged", "anchorElement": 10, "anchorPort": 1, "plugElement": 1, "plugPort": 1, "reach": 0.7, "preplugged": true, "color": "pipe", "wrongPreplug": false, "solvedPlugElement": 1, "solvedPlugPort": 1}
+                {"id": 3, "prefabId": "hose_spring", "anchorElement": 3, "anchorPort": 1, "plugElement": -1, "plugPort": -1, "reach": 1, "maxLength": 0.78, "preplugged": false, "wrongPreplug": false, "solvedPlugElement": 4, "solvedPlugPort": 0},
+                {"id": 4, "prefabId": "hose_spring", "anchorElement": 5, "anchorPort": 1, "plugElement": -1, "plugPort": -1, "reach": 1, "maxLength": 0.74, "preplugged": false, "wrongPreplug": false, "solvedPlugElement": 4, "solvedPlugPort": 1},
+                {"id": 5, "prefabId": "hose_spring", "anchorElement": 5, "anchorPort": 3, "plugElement": -1, "plugPort": -1, "reach": 1, "preplugged": false, "wrongPreplug": false, "solvedPlugElement": 7, "solvedPlugPort": 0},
+                {"id": 6, "prefabId": "hose_spring", "anchorElement": 5, "anchorPort": 0, "plugElement": -1, "plugPort": -1, "reach": 1, "maxLength": 0.77, "preplugged": false, "wrongPreplug": false, "solvedPlugElement": 8, "solvedPlugPort": 0},
+                {"id": 7, "prefabId": "hose_spring", "anchorElement": 9, "anchorPort": 1, "plugElement": -1, "plugPort": -1, "reach": 1, "maxLength": 0.92, "preplugged": false, "wrongPreplug": false, "solvedPlugElement": 8, "solvedPlugPort": 1},
+                {"id": 8, "prefabId": "hose_spring", "anchorElement": 9, "anchorPort": 0, "plugElement": -1, "plugPort": -1, "reach": 1.31, "preplugged": false, "wrongPreplug": false, "solvedPlugElement": 10, "solvedPlugPort": 0},
+                {"id": 9, "prefabId": "hose_spring_preplugged", "anchorElement": 10, "anchorPort": 1, "plugElement": 1, "plugPort": 1, "reach": 0.7, "preplugged": true, "color": "pipe", "wrongPreplug": false, "solvedPlugElement": 1, "solvedPlugPort": 1},
+                {"id": 10, "prefabId": "hose_spring", "anchorElement": 5, "anchorPort": 2, "plugElement": -1, "plugPort": -1, "reach": 1, "preplugged": false, "wrongPreplug": false, "solvedPlugElement": 12, "solvedPlugPort": 1},
+                {"id": 11, "prefabId": "hose_spring", "anchorElement": 12, "anchorPort": 0, "plugElement": -1, "plugPort": -1, "reach": 1, "preplugged": false, "wrongPreplug": false, "solvedPlugElement": 6, "solvedPlugPort": 0}
               ],
               "gddSteps": {"rotate": 0, "plug": 0, "unplug": 0, "valve": 0, "total": 0},
-              "solverSteps": {"rotate": 4, "plug": 7, "unplug": 0, "valve": 1, "total": 12},
+              "solverSteps": {"rotate": 4, "plug": 8, "unplug": 0, "valve": 1, "total": 13},
               "solution": [
                 {"type": "rotate", "element": 4, "hose": -1, "port": -1},
                 {"type": "rotate", "element": 4, "hose": -1, "port": -1},
@@ -894,15 +923,16 @@
                 {"type": "rotate", "element": 8, "hose": -1, "port": -1},
                 {"type": "plug", "element": 4, "hose": 3, "port": 0},
                 {"type": "plug", "element": 4, "hose": 4, "port": 1},
-                {"type": "plug", "element": 6, "hose": 5, "port": 0},
-                {"type": "plug", "element": 7, "hose": 6, "port": 0},
-                {"type": "plug", "element": 8, "hose": 7, "port": 0},
-                {"type": "plug", "element": 8, "hose": 8, "port": 1},
-                {"type": "plug", "element": 10, "hose": 9, "port": 0},
+                {"type": "plug", "element": 7, "hose": 5, "port": 0},
+                {"type": "plug", "element": 8, "hose": 6, "port": 0},
+                {"type": "plug", "element": 8, "hose": 7, "port": 1},
+                {"type": "plug", "element": 10, "hose": 8, "port": 0},
+                {"type": "plug", "element": 12, "hose": 10, "port": 1},
+                {"type": "plug", "element": 6, "hose": 11, "port": 0},
                 {"type": "valve", "element": 3, "hose": -1, "port": -1}
               ],
               "gddCounts": {"customers": 0, "needWater": 0, "needGas": 0, "needXang": 0, "needSoap": 0, "srcWater": 0, "srcGas": 0, "srcXang": 0, "srcSoap": 0, "jointLRot": 0, "jointIRot": 0, "jointTRot": 0, "jointFixed": 0, "caps": 0, "hoses": 0, "preplugged": 0, "cornerTanks": 0, "lockedValves": 0, "decoyTanks": 0, "midTanks": 0, "midCustomers": 0, "tub2": 0, "mixCustomers": 0, "wrongPreplugged": 0},
-              "genCounts": {"customers": 1, "needWater": 0, "needGas": 0, "needXang": 0, "needSoap": 0, "srcWater": 0, "srcGas": 0, "srcXang": 0, "srcSoap": 0, "jointLRot": 2, "jointIRot": 0, "jointTRot": 0, "jointFixed": 6, "caps": 2, "hoses": 11, "preplugged": 4, "cornerTanks": 0, "lockedValves": 0, "decoyTanks": 0, "midTanks": 1, "midCustomers": 0, "tub2": 0, "mixCustomers": 0, "wrongPreplugged": 0},
+              "genCounts": {"customers": 1, "needWater": 0, "needGas": 0, "needXang": 0, "needSoap": 0, "srcWater": 0, "srcGas": 0, "srcXang": 0, "srcSoap": 0, "jointLRot": 2, "jointIRot": 0, "jointTRot": 0, "jointFixed": 7, "caps": 2, "hoses": 12, "preplugged": 4, "cornerTanks": 0, "lockedValves": 0, "decoyTanks": 0, "midTanks": 1, "midCustomers": 0, "tub2": 0, "mixCustomers": 0, "wrongPreplugged": 0},
               "deviations": []
             }
           ]

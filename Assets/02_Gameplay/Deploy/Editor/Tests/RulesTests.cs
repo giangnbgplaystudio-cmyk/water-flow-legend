@@ -46,6 +46,10 @@ namespace WaterFlow.EditorTools.Tests
             public PuzzleEngine Engine() => new PuzzleEngine(p);
         }
 
+        // các bàn dựng tay ở đây xếp sát nhau để thử luật dòng nước, không phải để vòi trông đẹp
+        [SetUp] public void HosesOfAnyShape() => PuzzleBoard.AnyShape = true;
+        [TearDown] public void HosesAsInTheGame() => PuzzleBoard.AnyShape = false;
+
         // ------------------------------------------------------------------ luật
 
         [Test]
@@ -262,6 +266,20 @@ namespace WaterFlow.EditorTools.Tests
                 Assert.IsTrue(b.Engine().CanPlug(h, c, 0));
                 Assert.IsTrue(b.Engine().CanPlug(h, c, 1));
             }
+        }
+
+        [Test]
+        public void Plug_RefusesWhatWouldFoldTheHose()
+        {
+            PuzzleBoard.AnyShape = false;
+            var b = new B();
+            b.Tub();
+            int low = b.Joint("I", 1f, 1f, false), high = b.Joint("I", 2.4f, 1f, false), above = b.Joint("I", 1f, 1.5f, false);
+            int h = b.Hose(low, 1, -1, -1, 2f);
+            var eng = b.Engine();
+            Assert.IsTrue(eng.CanPlug(h, high, 0), "hai miệng nhìn nhau: vòi thẳng");
+            Assert.IsFalse(eng.CanPlug(h, high, 1), "miệng phía sau: vòi phải vòng qua chính ống đó");
+            Assert.IsFalse(eng.CanPlug(h, above, 0), "miệng quay lưng ở sát trên: vòi gập chữ S");
         }
 
         [Test]

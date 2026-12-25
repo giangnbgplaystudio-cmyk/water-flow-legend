@@ -118,6 +118,10 @@ namespace WaterFlow.EditorTools
             l.Add(E("joint_u", "Khớp chữ U", J, V, 0, R4, "default"));
             l.Add(E("joint_z", "Khớp chữ Z", J, V, 0, R2, "default"));
             l.Add(E("joint_i_long", "Khớp thẳng dài", J, V, 0, R0, "horizontal", "vertical"));
+            l.Add(E("joint_i_mid", "Khớp thẳng vừa cố định", J, V, 0, R0, "empty", "filled"));
+            l.Add(E("joint_l_long", "Khớp chữ L dài cố định", J, V, 0, R0, "empty", "filled"));
+            l.Add(E("joint_t_long", "Khớp chữ T dài cố định", J, V, 0, R0, "empty", "filled"));
+            l.Add(E("joint_cross_long", "Khớp chữ thập dài", J, V, 0, R0, "empty", "filled"));
             l.Add(E("joint_l_wide", "Khớp L rộng", J, V, 0, R4, "default"));
             l.Add(E("joint_l_double", "Khớp L đôi", J, V, 0, R2, "default", "two_liquids"));
             l.Add(E("mix_bulb", "Bầu pha", J, V, 0, R0, "empty", "one_liquid", "mixed"));

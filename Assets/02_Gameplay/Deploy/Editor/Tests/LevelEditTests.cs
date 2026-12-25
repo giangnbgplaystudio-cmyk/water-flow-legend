@@ -159,7 +159,8 @@ namespace WaterFlow.EditorTools.Tests
             Assert.AreEqual(1.9f, p.elements[2].x, 1e-4f); Assert.AreEqual(2.3f, p.elements[2].y, 1e-4f);
             Assert.AreEqual(1, p.elements[2].rot);
             Assert.Greater(p.hoses[0].reach, before, "dời khớp ra xa thì tầm vòi nới theo");
-            Assert.IsTrue(LevelEdit.Check(p, Budget).Ok);
+            PuzzleBoard.AnyShape = true;   // chỗ dời tới chọn để thử toạ độ, không phải để vòi đẹp
+            try { Assert.IsTrue(LevelEdit.Check(p, Budget).Ok); } finally { PuzzleBoard.AnyShape = false; }
         }
 
         [Test]

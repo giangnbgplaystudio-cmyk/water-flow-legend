@@ -192,6 +192,8 @@ namespace WaterFlow
             public int inputElem = -1, nearE = -1, nearP = -1;
             /// <summary>While dragged: where the finger wants the plug, and where the hose lets it go.</summary>
             public Vector3 dragGoal, plugGoal;
+            /// <summary>The finger itself, below the plug it holds.</summary>
+            public Vector2 finger;
             public bool hasGoal;
             public bool reverse, filling;
             public Color core, border;
@@ -231,6 +233,18 @@ namespace WaterFlow
             float bw = n + boundLeft + boundRight, bh = n + boundBottom + boundTop;
             float height = Mathf.Max(bw / (aspect * (1f - 2f * sideMargin)), bh / (1f - topReserved - bottomReserved)), width = height * aspect;
             return new Rect((n - boundLeft + boundRight - width) * 0.5f, -boundBottom - bottomReserved * height, width, height);
+        }
+
+        /// <summary>Height of the HUD (gear, level, clock), in widths of the screen: it scales with the width.</summary>
+        const float HudHeight = 0.15f;
+
+        /// <summary>The puzzle laid out for this screen (BoardFit): on a tall phone it takes up the room above it.</summary>
+        public PuzzleData FitToScreen(PuzzleData p)
+        {
+            if (!cam) cam = Camera.main;
+            var screen = ScreenInCells(Mathf.Max(1, p.gridSize), cam.aspect);
+            float notch = Screen.height > 0 ? 1f - Screen.safeArea.yMax / Screen.height : 0f;
+            return BoardFit.Fit(p, screen.yMax - notch * screen.height - HudHeight * screen.width, FloorTop(p));
         }
 
         void Layout(int n)
@@ -1026,6 +1040,7 @@ namespace WaterFlow
         /// Where a customer gets the liquid (ref 2026-12-24): a spout that points at the picture and touches it, held by a collar.
         /// Near the picture that is the collar of the mouth itself; further away a pipe runs from the mouth to a collar of the spout's own.
         /// With ElementData.HasShower the pipe comes down over the top edge and the spout hangs inside the picture.
+        /// With ElementData.HasOwnTap the picture has a tap of its own: a pipe up to the frame, no spout.
         /// Call when the mouth is where it stays and the pipework has its size (Thicken). b: the picture.
         /// False: the spout sits in the collar of the mouth, no pipe runs into that one.
         /// </summary>
@@ -1036,12 +1051,22 @@ namespace WaterFlow
             if (!art || !cap || !cap.sprite) return true;
             Vector2 dir = mouth.right, port = mouth.position;
             float unit = Mathf.Abs(mouth.lossyScale.x), s = unit * SpoutScale, len = art.bounds.max.y * s;
+            if (d.HasOwnTap)
+            {
+                // the pipe drawn in the picture goes on from the frame: a collar there, and a plain pipe to the mouth
+                float wall = Vector2.Dot((Vector2)b.center - port, dir) + (dir.x * dir.x > 0.5f ? b.extents.x : b.extents.y);
+                LayPipe(go, port, dir, port + dir * wall, -1);
+                var held = Part(ElementPart.SpoutCollar, cap.sprite, cap.sharedMaterial, wall + cap.sprite.bounds.max.x * unit * 0.5f, 18);
+                held.rotation = Facing(-dir);
+                held.localScale = Vector3.one * (unit / go.transform.lossyScale.x);
+                return true;
+            }
             // along dir, 0 = the mouth, minus = towards the picture
             if (!TryTouch(go, port, dir, 0.1f * unit, out float edge)) edge = Vector2.Dot((Vector2)b.center - port, dir) + (dir.x * dir.x > 0.5f ? b.extents.x : b.extents.y);
             float tip = d.HasShower ? edge - 0.2f * b.size.y - 0.5f * len : edge - SpoutOver * len;
             float inMouth = (cap.sprite.bounds.min.x + SpoutTuck) * unit, foot = tip + len;
             float own = foot + (cap.sprite.bounds.max.x - SpoutTuck) * unit;   // pipe end inside a collar of its own
-            bool collar = own < inMouth - MinSpoutPipe * unit;
+            bool collar = own < inMouth - (d.HasShower ? 0.1f : MinSpoutPipe) * unit;
             if (!collar) foot = inMouth + 0.06f * unit;   // no room for a pipe worth seeing between them: straight in the collar of the mouth, deep enough for the shorter one of a target (ShowTarget)
             LayPipe(go, port, dir, port + dir * (collar ? own : 0f), d.HasShower ? 14 : -1);
             cap.sortingOrder = 18;   // over the spout and its shadow
@@ -1072,8 +1097,8 @@ namespace WaterFlow
         /// <summary>Width of the stream out of a spout, in collar widths. A customer without a frame gets a small one: a big one would
         /// cover its face.</summary>
         const float ShowerWidth = 0.8f, ShowerWidthBare = 0.45f;
-        /// <summary>Over the picture and its frame, under a spout in front of them.</summary>
-        const int ShowerOrder = 16;
+        /// <summary>Over the picture, its frame and the spout it comes out of.</summary>
+        const int ShowerOrder = 19;
 
         void FindShower(Elem e)
         {
@@ -2607,15 +2632,13 @@ namespace WaterFlow
             float max = (hv.d.Reach + 0.15f) * K;
             if (v.magnitude > max) v = v.normalized * max;
             hv.dragGoal = a + v;     // where the finger wants the plug centre
+            hv.finger = world;
             hv.hasGoal = true;
             UpdateNearestBlink(h);
-            // the hose itself gives less, unless there is a port to stretch to
+            // the hose itself gives less, unless there is a port to stretch to: as far as its zone goes. Near a port the plug goes on following the
+            // finger, over the collar too (Flow Legends); it only lines up with the collar when it is let go
             float free = FreeLength(hv, v);
-            if (hv.nearE >= 0)
-            {
-                v = LinedUp(hv, hv.nearE, hv.nearP) - a; v.z = 0f;
-                free = Mathf.Max(free, v.magnitude);
-            }
+            if (hv.nearE >= 0) free = Mathf.Max(free, ((Vector2)(PlugPoint(h, hv.nearE, hv.nearP) - a)).magnitude + Feel.snapRange * PipeWorld);
             hv.plugGoal = a + Vector3.ClampMagnitude(v, free);
         }
 
@@ -2640,18 +2663,6 @@ namespace WaterFlow
                 free = Mathf.Max(free, Mathf.Lerp(open, way.magnitude, towards));
             }
         }
-
-        /// <summary>Where the dragged plug is held while it aims at a port: straight in front of the collar, both on one line,
-        /// as far out as the finger is, and never so near that the two collars touch before it is let go.</summary>
-        Vector3 LinedUp(Hose hv, int e, int p)
-        {
-            Vector2 plug = PlugPoint(hv.d.id, e, p), outward = PortOutward(elems[e], p);
-            float front = Vector2.Dot((Vector2)hv.dragGoal - plug, outward);
-            return plug + outward * Mathf.Max(front, Mathf.Min(HoverRoom(hv, e, p), LineUpGap * PipeWorld));
-        }
-
-        /// <summary>Pipe widths left between the two collars while the plug is held in front of its port.</summary>
-        const float LineUpGap = 0.35f;
 
         /// <summary>HoseMovementHandler.FixedUpdate: pos += (target - pos) * 0.22 per 0.02 s step. Done per drawn frame with the
         /// same speed, because fixed steps and frames do not line up and the dragged plug would shake.</summary>
@@ -2711,14 +2722,18 @@ namespace WaterFlow
             if (e < 0) return float.NaN;
             Vector2 into = -PortOutward(elems[e], p);
             // a point just inside the pipe: right in front of the collar the plug then already lines up with it
-            Vector2 look = (Vector2)MouthCenter(elems[e], p) + into * (AimDepth * PipeWorld);
-            // never back out of the pipe: beside or behind the collar it stays turned sideways to it
-            float off = Mathf.Clamp(Vector2.SignedAngle(into, look - (Vector2)EyeWorld(h)), -AimMax, AimMax);
+            Vector2 look = (Vector2)MouthCenter(elems[e], p) + into * (AimDepth * PipeWorld) - (Vector2)EyeWorld(h);
+            // dragged over the collar or past it, it looks at a point still a little ahead: it never turns back out of the
+            // pipe and does not flip from one side to the other
+            float ahead = Mathf.Max(Vector2.Dot(look, into), AimAhead * PipeWorld), side = into.x * look.y - into.y * look.x;
+            float off = Mathf.Clamp(Mathf.Atan2(side, ahead) * Mathf.Rad2Deg, -AimMax, AimMax);
             return Mathf.Atan2(into.y, into.x) * Mathf.Rad2Deg + off;
         }
 
         /// <summary>MEASURED on the recording: beside the collar the plug is turned up to 80 degrees from the pipe.</summary>
         const float AimDepth = 0.5f, AimMax = 80f;
+        /// <summary>Pipe widths the point the plug looks at stays ahead of it at least.</summary>
+        const float AimAhead = 0.75f;
         /// <summary>Pipe widths the plug has to go past the edge of a port's zone before it loses it.</summary>
         const float SnapKeep = 0.25f;
 
@@ -2741,7 +2756,8 @@ namespace WaterFlow
             e = -1; p = -1;
             if (Engine == null) return false;
             var hv = hoses[h];
-            // where the finger holds the plug, not where the plug is: that is still catching up, or pulled in front of a port
+            // where the finger holds the plug, not where the plug is: that is still catching up.
+            // The plug floats above the finger, but players put the finger itself on the mouth just as often: both count
             Vector2 at = hv.hasGoal ? (Vector2)hv.dragGoal : EyeWorld(h);
             // a short hose stops at its full length while the finger goes on past the mouth: the plug seen in front of the port counts too
             Vector2 from = AnchorWorld(h), held = hv.hasGoal ? from + Vector2.ClampMagnitude(at - from, FreeLength(hv, at - from)) : at;
@@ -2761,6 +2777,11 @@ namespace WaterFlow
                 {
                     float front = Vector2.Dot(q - plug, outward), side = Vector2.Dot(q - plug, Vector2.Perpendicular(outward));
                     return Mathf.Abs(side) <= range + keep && front >= -range - keep && front <= ahead + keep;
+                }
+                if (hv.hasGoal && InZone(hv.finger))
+                {
+                    float near = ((Vector2)MouthCenter(elems[te], tp) - hv.finger).magnitude + PipeWorld;   // the plug itself in front of a port goes first
+                    if (near < best) { best = near; be = te; bp = tp; }
                 }
                 bool goal = InZone(at);
                 Vector2 seen = goal ? at : held;

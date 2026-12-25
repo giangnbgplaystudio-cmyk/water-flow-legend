@@ -29,6 +29,11 @@ namespace WaterFlow
         float _unit, _heading;
         Vector2 _from;
 
+        /// <summary>Most a hose may turn on its way (radians) and its tightest bend before it looks squashed.</summary>
+        const float MostTurn = 3.6f, LeastRadius = 0.95f;
+        /// <summary>The two ends are too close beside each other: the hose would curl up or fold to get there.</summary>
+        public bool Folds => _arc1 + _arc2 > MostTurn || _radius < LeastRadius;
+
         public bool SameWay(HosePath o) => valid && o.valid && turn1 == o.turn1 && turn2 == o.turn2;
 
         /// <summary>Path from <paramref name="from"/> (leaving along dirOut) to <paramref name="to"/> (arriving along dirIn);

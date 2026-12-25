@@ -174,11 +174,13 @@ namespace WaterFlow
         [OmitZero] public float width;
         /// <summary>Khách: khung đã chọn lại (tên hình trong ElementLibrary.customerFrames), rỗng = khung gốc bên art (CustomerEntry.artFrame).</summary>
         [OmitZero] public string frame = "";
-        /// <summary>Khách đặt tự do: "shower" = ống vào đi xuống qua mép trên tranh, đầu vòi nằm trong tranh (miệng phải ở phía trên). Rỗng = đầu vòi ở mép tranh.</summary>
+        /// <summary>Khách đặt tự do: "shower" = ống vào đi xuống qua mép trên tranh, đầu vòi nằm trong tranh (miệng phải ở phía trên). "pipe" = nối vào ống vẽ sẵn trong tranh. Rỗng = đầu vòi ở mép tranh.</summary>
         [OmitZero] public string inlet = "";
         /// <summary>Khách: đầu vòi phun đã chọn (tên hình trong ElementLibrary.spouts), rỗng = theo chất khách cần.</summary>
         [OmitZero] public string spout = "";
-        public const string Shower = "shower";
+        public const string Shower = "shower", InPicture = "pipe";
+        /// <summary>Tranh đã vẽ sẵn ống và vòi bên trong: ống của màn chỉ nối tới mép tranh, đúng chỗ ống trong tranh chạm khung; không vẽ đầu phun, không phun.</summary>
+        public bool HasOwnTap => inlet == InPicture;
         public bool HasShower => inlet == Shower && ports.Count > 0 && ports[0].dir == Dir.N;
         /// <summary>Khách khung trên kiểu cũ: thứ tự ô trong khung (0 = trái). -1 với phần tử khác.</summary>
         public int slot = -1;
@@ -209,7 +211,7 @@ namespace WaterFlow
         public int plugPort = -1;
         /// <summary>Độ dài riêng của ống (đơn vị bàn); luật chơi dùng <see cref="Reach"/>.</summary>
         public float reach;
-        /// <summary>Độ dài L: đầu mắt cắm được vào mọi cổng trống cách cổng neo ≤ Reach, không xét hướng.</summary>
+        /// <summary>Độ dài L: đầu mắt cắm được vào mọi cổng trống cách cổng neo ≤ Reach mà thân vòi không phải gập lại (PuzzleBoard.Reaches).</summary>
         public float Reach => maxLength > 0f ? maxLength : Math.Max(reach, LevelRules.MinHoseReach);
         /// <summary>Đặt tay trong Level Editor (ô, khoảng cách hai đầu vòi), 0 = tự động. Ngắn nhất = lúc nghỉ, kéo cũng không gần
         /// hơn; dài nhất = kéo ra tới đó, cắm được tới đó, thay cho <see cref="reach"/>.</summary>

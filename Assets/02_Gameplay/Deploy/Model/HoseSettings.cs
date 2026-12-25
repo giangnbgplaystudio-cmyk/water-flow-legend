@@ -10,8 +10,9 @@ namespace WaterFlow
     {
         // RECOVERED  Data_Pipes: a hose fills / drains over FlowLength / WaterSpeed seconds
         public const float WaterSpeed = 10f;
-        // RECOVERED  HoseMovementHandler.FingerFollowCoeff: share of the way to the finger covered per 0.02 s
-        public const float FingerFollowCoeff = 0.22f;
+        // HoseMovementHandler.FingerFollowCoeff: share of the way to the finger covered per 0.02 s. The original has 0.22;
+        // on a phone the plug then trailed visibly behind the finger
+        public const float FingerFollowCoeff = 0.3f;
         // RECOVERED  Data_Hose.hoseMovementOffset: the plug floats this far above the finger
         public static readonly Vector2 HoseMovementOffset = new Vector2(0f, 2.5f);
         // Dragged with no port to connect to, a hose stretches to this many times its resting length, but always to FreeStretchMin

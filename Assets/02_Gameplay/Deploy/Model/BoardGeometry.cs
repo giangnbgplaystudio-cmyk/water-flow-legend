@@ -124,8 +124,8 @@ namespace WaterFlow
         public const float TubTopDy = 0.8f;
         /// <summary>tub_side: the pipe runs out to the right only, mouth facing East.</summary>
         public const float TubSideDx = 1.25f, TubSideDy = 0.25f;
-        public const float CornerPortY = 0.05f;
-        public const float ValveY = -0.35f;
+        public const float CornerPortY = 0.45f;
+        public const float ValveY = 0.18f;
         /// <summary>Vị trí nghỉ của đầu mắt khi chưa cắm: cổng neo + hướng cổng × EyeRestLen.</summary>
         public const float EyeRestLen = 0.5f;
         /// <summary>Sai số khi so khoảng cách với reach.</summary>

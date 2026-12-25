@@ -463,6 +463,7 @@ namespace WaterFlow
                     if (Vector2.Dot(cax, _tanS[0]) < 0f) cax = -cax;   // collar axis, towards the hose
                     for (int k = 0; k < rings; k++)
                     {
+                        if (_uv2d0[2 * k].x * len > _halfWidth2D) break;   // the body itself may well turn back past the collar
                         bool moved = false;
                         for (int v = 0; v < 2; v++)
                         {
@@ -509,6 +510,7 @@ namespace WaterFlow
                 // earlier rings never stick out past the plug's far edge either
                 for (int k = last - 1; k > 0; k--)
                 {
+                    if ((1f - _uv2d0[2 * k].x) * len > _halfWidth2D) break;
                     bool moved = false;
                     for (int v = 0; v < 2; v++)
                     {

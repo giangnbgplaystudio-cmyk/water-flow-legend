@@ -27,7 +27,7 @@ namespace WaterFlow
         {
             "part_pipe_straight", "part_pipe_elbow", "part_pipe_elbow_short", "part_pipe_elbow_long",
             "part_pipe_mouth", "part_pipe_flange", "part_end_cap_x", ElementPart.Spout, ElementPart.SpoutCollar,
-            "part_joint_t_body", "part_joint_t_short", "part_joint_t_long", "part_joint_cross_body",
+            "part_joint_t_body", "part_joint_t_short", "part_joint_t_long", "part_joint_cross_body", "part_joint_cross_long",
             "part_hose_plug_green", "part_hose_plug_purple",
             "part_mix_bulb_empty", "part_mix_bulb_one_liquid", "part_mix_bulb_mixed",
             "part_cross_floor_empty", "part_cross_floor_filled",

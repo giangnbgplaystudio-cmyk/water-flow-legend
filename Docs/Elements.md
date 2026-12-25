@@ -132,6 +132,10 @@ GD đã chốt: các khớp và van này **không dùng trong 30 màn đầu** m
 | joint_u | Khớp chữ U | Joints | 46 | default | 0/90/180/270 | Pipes/JointL/joint_u.prefab |
 | joint_z | Khớp chữ Z | Joints | 48 | default | 0/90 | Pipes/JointL/joint_z.prefab |
 | joint_i_long | Khớp I dài | Joints | 41 | horizontal, vertical | – | Pipes/JointI/joint_i_long.prefab |
+| joint_i_mid | Khớp thẳng vừa cố định | Joints | – | empty, filled | – | Pipes/JointI/joint_i_mid.prefab |
+| joint_l_long | Khớp L dài cố định | Joints | – | empty, filled | – | Pipes/JointL/joint_l_long.prefab |
+| joint_t_long | Khớp T dài cố định | Joints | – | empty, filled | – | Pipes/JointT/joint_t_long.prefab |
+| joint_cross_long | Khớp thập dài cố định | Joints | – | empty, filled | – | Pipes/JointCross/joint_cross_long.prefab |
 | joint_l_wide | Khớp L rộng | Joints | 43 | default | 0/90/180/270 | Pipes/JointL/joint_l_wide.prefab |
 | joint_l_double | Khớp L đôi | Joints | 52 | default, two_liquids | 0/90 | Pipes/JointL/joint_l_double.prefab |
 | mix_bulb | Bầu pha | Joints | 45 | empty, one_liquid, mixed | – | Pipes/MixBulb/mix_bulb.prefab |

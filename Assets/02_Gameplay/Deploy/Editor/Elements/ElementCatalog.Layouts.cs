@@ -104,7 +104,7 @@ namespace WaterFlow.EditorTools
         /// <summary>End cap mouth distance (BoardGeometry.CapPortLen 0.38 board).</summary>
         public const float CapArm = BoardGeometry.CapPortLen * UnitsPerBoard;
         /// <summary>Leg of the T with a valve, and the pipe out of a corner tank: pipe shows on both sides of the wheel.</summary>
-        public const float ValveLeg = BoardGeometry.ValveLegLen * UnitsPerBoard, CornerArm = 1.32f;
+        public const float ValveLeg = BoardGeometry.ValveLegLen * UnitsPerBoard, CornerArm = 2.9f;
         /// <summary>Drawn height (unit) of the source bodies: corner / valve tanks fit the floor band under the grid, mid tanks
         /// stay inside their cell. The pivot of a drawn body is the bottom centre of its base.</summary>
         public const float CornerBodyHeight = 1.14f, MidBodyHeight = 0.977f;
@@ -131,10 +131,10 @@ namespace WaterFlow.EditorTools
             if (spec.id.StartsWith("tub_")) return "Sources/Tub";
             switch (spec.id)
             {
-                case "joint_i_fixed": case "joint_i_rot": case "joint_i_long": case "joint_oneway": case "joint_slider": return "Pipes/JointI";
-                case "joint_l_fixed": case "joint_l_rot": case "joint_l_wide": case "joint_l_double": case "joint_u": case "joint_z": return "Pipes/JointL";
-                case "joint_t_fixed": case "joint_t_rot": case "joint_t_valve": return "Pipes/JointT";
-                case "joint_cross": case "joint_overpass": case "pipe_cross_floor": return "Pipes/JointCross";
+                case "joint_i_fixed": case "joint_i_mid": case "joint_i_rot": case "joint_i_long": case "joint_oneway": case "joint_slider": return "Pipes/JointI";
+                case "joint_l_fixed": case "joint_l_long": case "joint_l_rot": case "joint_l_wide": case "joint_l_double": case "joint_u": case "joint_z": return "Pipes/JointL";
+                case "joint_t_fixed": case "joint_t_long": case "joint_t_rot": case "joint_t_valve": return "Pipes/JointT";
+                case "joint_cross": case "joint_cross_long": case "joint_overpass": case "pipe_cross_floor": return "Pipes/JointCross";
                 case "mix_bulb": return "Pipes/MixBulb";
                 case "end_cap": return "Pipes/EndCap";
             }
@@ -196,6 +196,8 @@ namespace WaterFlow.EditorTools
             p.Add(Leaf("JointTLong", "Pipes/JointT", 280, 167, PlaceholderShape.Rect, "#5B6CF0", 1).Pv(0.5f, 0.8383f));
             p.Add(Leaf("JointTLongFill", "Pipes/Fill", 280, 167, PlaceholderShape.Rect, "#FFFFFF", 2).Pv(0.5f, 0.8383f).Liq());
             p.Add(Leaf("JointCrossBody", "Pipes/JointCross", 184, 196, PlaceholderShape.Rect, "#5B6CF0", 1));
+            p.Add(Leaf("JointCrossLong", "Pipes/JointCross", 280, 280, PlaceholderShape.Rect, "#5B6CF0", 1));
+            p.Add(Leaf("JointCrossLongFill", "Pipes/Fill", 280, 280, PlaceholderShape.Rect, "#FFFFFF", 2).Liq());
             p.Add(Leaf("JointCrossBodyFill", "Pipes/Fill", 184, 196, PlaceholderShape.Rect, "#FFFFFF", 2).Liq());
             p.Add(Leaf("PipeFlange", "Pipes/Basic", 32, 64, PlaceholderShape.Rect, "#E6DDF3", 3).A("pipe", 0, 0));
             p.Add(Leaf("HoseBody_spring", "Hoses/Parts", 276, 60, PlaceholderShape.HBand, "#5BC46A", 0));
@@ -288,10 +290,13 @@ namespace WaterFlow.EditorTools
             // --- khớp 6.png ---
             d["joint_i_rot"] = JointI(true);
             d["joint_i_fixed"] = JointI(false);
+            d["joint_i_mid"] = JointI(false, true);
             d["joint_l_rot"] = JointLCompact(true);
             d["joint_l_fixed"] = JointLCompact(false);
+            d["joint_l_long"] = JointLCompact(false, true);
             d["joint_t_rot"] = JointTCompact(true);
             d["joint_t_fixed"] = JointTCompact(false);
+            d["joint_t_long"] = JointTCompact(false, true);
             d["end_cap"] = new LB().States("default")
                 .Arm(-CapArm, 0, 0, CapArm).Mouth(-CapArm, 0, 180).Part("EndCapX", 0, 0).Build();
 
@@ -300,6 +305,10 @@ namespace WaterFlow.EditorTools
                 .Part("JointCrossBody", 0, 0)
                 .Mouth(-CW, 0, 180).Mouth(CE, 0, 0).Mouth(0, CN, 90).Mouth(0, -CS, -90)
                 .G("filled").Part("JointCrossBodyFill", 0, 0).Liquid().Build();
+            d["joint_cross_long"] = new LB().States("empty", "filled")
+                .Part("JointCrossLong", 0, 0)
+                .Mouth(-TurnArmLen, 0, 180).Mouth(TurnArmLen, 0, 0).Mouth(0, TurnArmLen, 90).Mouth(0, -TurnArmLen, -90)
+                .G("filled").Part("JointCrossLongFill", 0, 0).Liquid().Build();
             d["joint_overpass"] = new LB().States("empty", "horizontal_only", "two_liquids")
                 .Arm(-R, 0, 0, 2 * R, "horizontal_only", "two_liquids").Mouth(-R, 0, 180).Mouth(R, 0, 0)
                 .Arm(0, -R, 90, 2 * R).Order(10).Mouth(0, R, 90).Order(10).Mouth(0, -R, -90).Order(10)
@@ -462,9 +471,9 @@ namespace WaterFlow.EditorTools
                 .G("wet").Fill(-HoseHalf, 0, 0, 2 * HoseHalf).Liquid().Order(1).Build();
         }
 
-        private static ElementLayout JointI(bool rot)
+        private static ElementLayout JointI(bool rot, bool longArms = false)
         {
-            float arm = rot ? TurnArmLen : ArmLen;
+            float arm = rot || longArms ? TurnArmLen : ArmLen;
             var b = new LB().States("empty", "filled").Arm(-arm, 0, 0, 2 * arm, "filled").Mouth(-arm, 0, 180).Mouth(arm, 0, 0);
             if (rot) b.Part("RotKnob", 0, 0);
             return b.Build();
@@ -485,10 +494,11 @@ namespace WaterFlow.EditorTools
 
         /// <summary>Compact L (level joints): the designer elbow (pipe_elbow.png) with both legs cut to ArmLen
         /// (PipeElbowShort, cut in ArtRefresh; to turn: PipeElbowLong, TurnArmLen), centre lines crossing at the joint centre, knob over the bend.</summary>
-        private static ElementLayout JointLCompact(bool rot)
+        private static ElementLayout JointLCompact(bool rot, bool longArms = false)
         {
-            string body = rot ? "PipeElbowLong" : "PipeElbowShort";
-            float arm = rot ? TurnArmLen : ArmLen;
+            longArms |= rot;
+            string body = longArms ? "PipeElbowLong" : "PipeElbowShort";
+            float arm = longArms ? TurnArmLen : ArmLen;
             var b = new LB().States("empty", "filled")
                 .Part(body, 0, 0, ElbowSpriteRot)
                 .G("filled").Part(body + "Fill", 0, 0, ElbowSpriteRot).Liquid().G("")
@@ -499,10 +509,11 @@ namespace WaterFlow.EditorTools
 
         /// <summary>Compact T (level joints): the designer T body (joint_tee.png) with its legs cut to ArmLen (JointTShort, cut in
         /// ArtRefresh; to turn: JointTLong, TurnArmLen), knob over the junction.</summary>
-        private static ElementLayout JointTCompact(bool rot)
+        private static ElementLayout JointTCompact(bool rot, bool longArms = false)
         {
-            string body = rot ? "JointTLong" : "JointTShort";
-            float arm = rot ? TurnArmLen : ArmLen;
+            longArms |= rot;
+            string body = longArms ? "JointTLong" : "JointTShort";
+            float arm = longArms ? TurnArmLen : ArmLen;
             var b = new LB().States("empty", "filled")
                 .Part(body, 0, 0).G("filled").Part(body + "Fill", 0, 0).Liquid().G("")
                 .Mouth(-arm, 0, 180).Mouth(arm, 0, 0).Mouth(0, -arm, -90);

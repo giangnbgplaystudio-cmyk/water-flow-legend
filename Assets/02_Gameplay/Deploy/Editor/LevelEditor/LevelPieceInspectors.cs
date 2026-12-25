@@ -71,6 +71,10 @@ namespace WaterFlow.EditorTools
                 if (EditorGUI.EndChangeCheck()) Set("Vòi thò vào tranh", x => x.inlet = shower ? ElementData.Shower : "");
             }
 
+            EditorGUI.BeginChangeCheck();
+            bool own = EditorGUILayout.Toggle(new GUIContent("Tranh có sẵn vòi", "Tranh đã vẽ ống nước bên trong: ống của màn chỉ nối tới mép tranh, không có đầu phun."), o.data.HasOwnTap);
+            if (EditorGUI.EndChangeCheck()) Set("Tranh có sẵn vòi", x => x.inlet = own ? ElementData.InPicture : "");
+
             string spout = DrawSpouts(o.data, width);
             if (spout != null) Set("Đổi đầu vòi", x => x.spout = spout);
 

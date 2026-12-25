@@ -174,21 +174,72 @@ namespace WaterFlow
             return false;
         }
 
-        /// <summary>Hai miệng cách nhau không quá reach; khớp xoay được thì chỉ cần một góc xoay nào đó.</summary>
+        /// <summary>Vòi từ miệng này tới được miệng kia; khớp xoay được thì chỉ cần một góc xoay nào đó.</summary>
         public static bool InReach(ElementData a, int ap, ElementData b, int bp, float reach)
         {
             for (int i = 0; i < (a.rotatable ? 4 : 1); i++)
                 for (int j = 0; j < (b.rotatable ? 4 : 1); j++)
                 {
-                    BoardGeometry.PortPosition(a, ap, Dir.Mod4(a.rot + i), out float ax, out float ay);
-                    BoardGeometry.PortPosition(b, bp, Dir.Mod4(b.rot + j), out float bx, out float by);
-                    if (BoardGeometry.Dist(ax, ay, bx, by) <= reach + BoardGeometry.ReachEps) return true;
+                    if (Reaches(a, ap, Dir.Mod4(a.rot + i), b, bp, Dir.Mod4(b.rot + j), reach)) return true;
                 }
             return false;
         }
 
+        /// <summary>Bề ngang ống, và hai đầu thân vòi nằm trước miệng neo / miệng cắm chừng này (ô, đo trong GamePlay).</summary>
+        const float HoseWidth = 0.24f, FromAnchor = 0.09f, FromPlug = 0.11f;
+
+        /// <summary>Chỉ cho test luật dòng nước: vòi với tới là cắm được, không xét hình dáng.</summary>
+        public static bool AnyShape;
+
+        /// <summary>Vòi neo ở miệng ap của a (góc ra) cắm được vào miệng bp của b (góc rb): trong tầm, và thân vòi không phải gập lại hay vòng đè lên chính hai mảnh đó.</summary>
+        public static bool Reaches(ElementData a, int ap, int ra, ElementData b, int bp, int rb, float reach)
+        {
+            BoardGeometry.PortPosition(a, ap, ra, out float ax, out float ay);
+            BoardGeometry.PortPosition(b, bp, rb, out float bx, out float by);
+            if (BoardGeometry.Dist(ax, ay, bx, by) > reach + BoardGeometry.ReachEps) return false;
+            if (AnyShape) return true;
+            int da = BoardGeometry.PortDir(a, ap, ra), db = BoardGeometry.PortDir(b, bp, rb);
+            var from = new UnityEngine.Vector2(Dir.Dx(da), Dir.Dy(da)); var to = new UnityEngine.Vector2(Dir.Dx(db), Dir.Dy(db));
+            var path = HosePath.Find(new UnityEngine.Vector2(ax, ay) + from * FromAnchor, new UnityEngine.Vector2(bx, by) + to * FromPlug, from, -to, HoseWidth, default);
+            if (path.Folds) return false;
+            const float Near = 1.3f;   // chừng này (bề ngang ống) sát miệng nào thì đương nhiên kề mảnh đó
+            for (int i = 1; i < 24; i++)
+            {
+                var at = path.Point(i / 24f);
+                float gone = path.length * i / 24f;
+                if (gone > Near && Over(a, ra, at) || path.length - gone > Near && Over(b, rb, at)) return false;
+            }
+            return true;
+        }
+
+        /// <summary>Điểm giữa thân vòi nằm đè lên các nhánh ống của e.</summary>
+        static bool Over(ElementData e, int rot, UnityEngine.Vector2 at)
+        {
+            if (e.kind != ElementKinds.Joint && e.kind != ElementKinds.Cap) return false;
+            var c = new UnityEngine.Vector2(e.x, e.y);
+            for (int p = 0; p < e.ports.Count; p++)
+            {
+                BoardGeometry.PortPosition(e, p, rot, out float x, out float y);
+                var arm = new UnityEngine.Vector2(x, y) - c;
+                float t = UnityEngine.Mathf.Clamp01(UnityEngine.Vector2.Dot(at - c, arm) / UnityEngine.Mathf.Max(1e-4f, arm.sqrMagnitude));
+                if ((c + arm * t - at).magnitude < 0.75f * HoseWidth) return true;
+            }
+            return false;
+        }
+
+        readonly Dictionary<int, bool> _reaches = new Dictionary<int, bool>();
+
+        /// <summary>Như trên cho ống mềm h, nhớ kết quả vì bộ giải hỏi rất nhiều lần.</summary>
+        public bool Reaches(int h, int ra, int e, int p, int rb)
+        {
+            int key = ((h * PortBase[ElementCount] + PortBase[e] + p) * 4 + Dir.Mod4(ra)) * 4 + Dir.Mod4(rb);
+            if (_reaches.TryGetValue(key, out bool yes)) return yes;
+            var hd = Data.hoses[h];
+            return _reaches[key] = Reaches(Data.elements[hd.anchorElement], hd.anchorPort, ra, Data.elements[e], p, rb, hd.Reach);
+        }
+
         /// <summary>Ống h có cắm được vào (e, p) ở trạng thái s không: cổng trống (không neo ống, không có mắt ống khác),
-        /// khác phần tử neo, trong tầm reach.</summary>
+        /// khác phần tử neo, trong tầm reach, vòi không phải gập lại.</summary>
         public bool CanPlug(int h, int e, int p, BoardState s)
         {
             if (h < 0 || h >= HoseCount || e < 0 || e >= ElementCount || p < 0 || p >= PortCount(e)) return false;
@@ -199,9 +250,7 @@ namespace WaterFlow
             for (int o = 0; o < HoseCount; o++)
                 if (o != h && s.eyeElement[o] == e && s.eyePort[o] == p) return false;
             if (hd.Rigid) return true;
-            AnchorPosition(h, s, out float ax, out float ay);
-            PortPosition(e, p, s, out float bx, out float by);
-            return BoardGeometry.Dist(ax, ay, bx, by) <= hd.Reach + BoardGeometry.ReachEps;
+            return Reaches(h, s.rot[hd.anchorElement], e, p, s.rot[e]);
         }
     }
 }

@@ -171,7 +171,7 @@ namespace WaterFlow
             _loseShot?.Restore(); _loseShot = null;   // before the board is laid out for the camera
             PuzzleIndex = i;
             var p = _puzzles[i];
-            Engine = new PuzzleEngine(p);
+            Engine = new PuzzleEngine(board.FitToScreen(p));
             _openFor.Clear();
             board.Build(Engine);
             string card = p.ftueText;

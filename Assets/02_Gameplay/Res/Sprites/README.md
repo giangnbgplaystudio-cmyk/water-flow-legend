@@ -103,7 +103,8 @@
 | `pipe_elbow_long.png`, `pipe_elbow_long_fill.png` | cắt từ `pipe_elbow.png`, nhánh dài 0.5 ô (ngoài mép ảnh lặp lại hàng / cột mép) | khớp L xoay được (`joint_l_rot`) | bản `_fill` |
 | `pipe_elbow_short_fill.png` | bóng alpha của `pipe_elbow_short.png`, co 11 px (kênh đỏ = khoảng cách tới thành ống) | chất lỏng trong khớp L của màn | **chất lỏng** |
 | `joint_tee_short.png` | vùng x 11, y 0, 164×109 px (tính từ góc trên-trái) của `joint_tee.png` | khớp T cố định (`joint_t_fixed`) | không |
-| `joint_tee_long.png`, `joint_tee_long_fill.png` | cắt từ `joint_tee.png`, nhánh dài 0.5 ô (ngoài mép ảnh lặp lại hàng / cột mép) | khớp T xoay được (`joint_t_rot`) | bản `_fill` |
+| `joint_tee_long.png`, `joint_tee_long_fill.png` | cắt từ `joint_tee.png`, nhánh dài 0.5 ô (ngoài mép ảnh lặp lại hàng / cột mép) | khớp T xoay được (`joint_t_rot`), T dài (`joint_t_long`) | bản `_fill` |
+| `joint_cross_long.png`, `joint_cross_long_fill.png` | cắt từ `joint_cross.png`, nhánh dài 0.5 ô (ngoài mép ảnh lặp lại hàng / cột mép) | chữ thập dài (`joint_cross_long`) | bản `_fill` |
 | `joint_tee_short_fill.png` | bóng alpha của `joint_tee_short.png`, co 11 px (kênh đỏ = khoảng cách tới thành ống) | chất lỏng trong khớp T của màn | **chất lỏng** |
 
 Toạ độ cắt nằm trong `Deploy/Editor/Elements/ArtRefresh.cs` (mảng `Cuts`). Chỉ phải sửa chỗ này khi đổi kích thước canvas của PNG nguồn.

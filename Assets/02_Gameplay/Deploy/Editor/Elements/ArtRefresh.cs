@@ -19,7 +19,7 @@ namespace WaterFlow.EditorTools
         const string ReportPath = "Temp/ArtRefresh.txt";
 
         /// <summary>Mảnh cắt từ PNG nguồn (ống ngắn cho khớp của màn).
-        /// rect tính bằng px từ góc TRÊN-TRÁI của PNG nguồn (đã xoay), quá mép trái / phải / dưới thì lặp lại hàng px ở mép (ống dài thêm); rot = số lần xoay 90° ngược chiều kim đồng hồ.</summary>
+        /// rect tính bằng px từ góc TRÊN-TRÁI của PNG nguồn (đã xoay), quá mép ảnh thì lặp lại hàng px ở mép (ống dài thêm); rot = số lần xoay 90° ngược chiều kim đồng hồ.</summary>
         struct Cut
         {
             public string src, dst;
@@ -35,6 +35,7 @@ namespace WaterFlow.EditorTools
             // cút và thân T của khớp xoay: nhánh dài TurnArmLen (140 px), quá mép ảnh thì kéo dài ống
             new Cut { src = "Pipe/Basic/pipe_elbow.png", dst = "Pipe/Basic/pipe_elbow_long.png", x = -17, y = 0, w = 169, h = 167 },
             new Cut { src = "Pipe/Basic/joint_tee.png", dst = "Pipe/Basic/joint_tee_long.png", x = -47, y = 0, w = 280, h = 167 },
+            new Cut { src = "Pipe/Basic/joint_cross.png", dst = "Pipe/Basic/joint_cross_long.png", x = -48, y = -42, w = 280, h = 280 },
         };
 
         /// <summary>Đầu ống hở của từng ảnh (W/E/N/S). Ảnh export thường mờ dần thành trong suốt ở vài px cuối, ghép 2 mảnh sẽ
@@ -146,7 +147,7 @@ namespace WaterFlow.EditorTools
             for (int k = 0; k < ((c.rot % 4) + 4) % 4; k++) px = RotCcw(px, ref w, ref h);
 
             int cw = c.w > 0 ? c.w : w - c.x, ch = c.h > 0 ? c.h : h - c.y;
-            if (c.x >= w || c.x + cw <= 0 || c.y < 0 || c.y >= h)
+            if (c.x >= w || c.x + cw <= 0 || c.y + ch <= 0 || c.y >= h)
             {
                 msg = "! cut rect " + c.x + "," + c.y + " " + cw + "x" + ch + " is outside the " + w + "x" + h +
                       " source: the source canvas changed, update Cuts in ArtRefresh.cs";
@@ -155,7 +156,7 @@ namespace WaterFlow.EditorTools
             var outPx = new Color32[cw * ch];
             for (int y = 0; y < ch; y++)
             for (int x = 0; x < cw; x++)
-                outPx[y * cw + x] = px[Mathf.Min(c.y + y, h - 1) * w + Mathf.Clamp(c.x + x, 0, w - 1)];
+                outPx[y * cw + x] = px[Mathf.Clamp(c.y + y, 0, h - 1) * w + Mathf.Clamp(c.x + x, 0, w - 1)];
 
             var o = new Texture2D(cw, ch, TextureFormat.RGBA32, false);
             o.SetPixels32(BottomUp(outPx, cw, ch));

@@ -207,7 +207,6 @@ namespace WaterFlow.EditorTools
             var l = new List<Opt>();
             var hd = data.hoses[h];
             int a = hd.anchorElement;
-            b.PortPosition(a, hd.anchorPort, nd.rot[a], out float ax, out float ay);
             for (int e2 = 0; e2 < n; e2++)
             {
                 if (e2 == a || inert[e2]) continue;
@@ -218,8 +217,7 @@ namespace WaterFlow.EditorTools
                     int r0 = nd.rot[e2], rFrom = r0 >= 0 ? r0 : 0, rTo = r0 >= 0 ? r0 : 3;
                     for (int r = rFrom; r <= rTo; r++)
                     {
-                        b.PortPosition(e2, p2, r, out float x, out float y);
-                        if (!hd.Rigid && BoardGeometry.Dist(ax, ay, x, y) > hd.Reach + BoardGeometry.ReachEps) continue;
+                        if (!hd.Rigid && !b.Reaches(h, nd.rot[a], e2, p2, r)) continue;
                         if (!MergeOk(nd, At(a, hd.anchorPort), At(e2, p2))) continue;
                         int cost = (r0 < 0 ? RotCost(s0.rot[e2], r) : 0) + PlugCost(nd, h, e2, p2, r);
                         l.Add(new Opt { kind = 0, hose = h, e = e2, p = p2, r = r, cost = cost });
@@ -233,7 +231,6 @@ namespace WaterFlow.EditorTools
         List<Opt> OptionsPort(Node nd, int e, int p)
         {
             var l = new List<Opt>();
-            b.PortPosition(e, p, nd.rot[e], out float px, out float py);
             for (int h = 0; h < hn; h++)
             {
                 if (nd.eyeE[h] != -2) continue;
@@ -244,8 +241,7 @@ namespace WaterFlow.EditorTools
                 int r0 = nd.rot[a], rFrom = r0 >= 0 ? r0 : 0, rTo = r0 >= 0 ? r0 : 3;
                 for (int r = rFrom; r <= rTo; r++)
                 {
-                    b.PortPosition(a, hd.anchorPort, r, out float x, out float y);
-                    if (!hd.Rigid && BoardGeometry.Dist(px, py, x, y) > hd.Reach + BoardGeometry.ReachEps) continue;
+                    if (!hd.Rigid && !b.Reaches(h, r, e, p, nd.rot[e])) continue;
                     if (!MergeOk(nd, At(e, p), At(a, hd.anchorPort))) continue;
                     int cost = (r0 < 0 ? RotCost(s0.rot[a], r) : 0) + PlugCostAnchorRot(nd, h, e, p, a, r);
                     l.Add(new Opt { kind = 1, hose = h, e = e, p = p, r = r, cost = cost });

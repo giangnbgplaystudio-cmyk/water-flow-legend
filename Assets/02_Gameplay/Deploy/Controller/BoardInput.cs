@@ -14,8 +14,8 @@ namespace WaterFlow
     {
         public LevelController controller;
         public Camera cam;
-        [Tooltip("Grab radius around a hose eye (units of a 400-wide screen).")] public float grabRadiusScreen = 34f;
-        [Tooltip("Pointer travel (px on a 1080 wide screen) above which a press is no longer a tap.")] public float tapSlopPx = 24f;
+        [Tooltip("Grab radius around a hose eye (units of a 400-wide screen).")] public float grabRadiusScreen = 52f;
+        [Tooltip("Pointer travel (px on a 1080 wide screen) above which a press is no longer a tap.")] public float tapSlopPx = 48f;
         [Tooltip("Read Pointer.current each frame. Off while a test driver feeds events.")] public bool readDevice = true;
 
         /// <summary>Debug: what the last press / release did.</summary>
@@ -70,7 +70,7 @@ namespace WaterFlow
         }
 
         int _pending = -1;
-        [Tooltip("Pointer travel (px on a 1080 wide screen) that turns a press on a hose eye into a drag.")] public float dragStartPx = 8f;
+        [Tooltip("Pointer travel (px on a 1080 wide screen) that turns a press on a hose eye into a drag.")] public float dragStartPx = 16f;
 
         void Move(Vector2 s)
         {

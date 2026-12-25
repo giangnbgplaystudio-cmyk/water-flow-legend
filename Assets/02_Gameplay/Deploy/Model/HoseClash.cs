@@ -103,7 +103,7 @@ namespace WaterFlow
                     Box(l, e.x + 0.32f, -0.97f, e.x + 1.15f, -0.05f);
                     break;
                 case ElementKinds.TankCorner:
-                    Box(l, e.x - 0.25f, -0.97f, e.x + 0.25f, -0.4f);
+                    Box(l, e.x - 0.3f, -0.97f, e.x + 0.3f, 0f);
                     for (int p = 0; p < e.ports.Count; p++)
                     {
                         BoardGeometry.PortPosition(e, p, 0, out float x, out float y);

@@ -3155,6 +3155,62 @@
       "note": "GENERATED from Pipe/Basic/joint_cross.png."
     },
     {
+      "id": "JointCrossLong",
+      "group": "Pipes/JointCross",
+      "sprite": "Pipe/Basic/joint_cross_long.png",
+      "drawMode": "simple",
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "tint": "none",
+      "sizePx": [
+        280,
+        280
+      ],
+      "ppu": 140.0,
+      "anchors": {
+        "west": [
+          -0.65,
+          0.0
+        ],
+        "east": [
+          0.6357,
+          0.0
+        ],
+        "north": [
+          0.0,
+          0.6929
+        ],
+        "south": [
+          0.0,
+          -0.6786
+        ]
+      },
+      "order": 1,
+      "note": "Designer d_3: cross body."
+    },
+    {
+      "id": "JointCrossLongFill",
+      "group": "Pipes/Fill",
+      "sprite": "Pipe/Basic/joint_cross_long_fill.png",
+      "drawMode": "simple",
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "tint": "liquid",
+      "sizePx": [
+        280,
+        280
+      ],
+      "ppu": 140.0,
+      "order": 2,
+      "deriveFrom": "Pipe/Basic/joint_cross_long.png",
+      "deriveErode": 11,
+      "note": "GENERATED from Pipe/Basic/joint_cross_long.png."
+    },
+    {
       "id": "HoseBody_spring",
       "group": "Hoses/Parts",
       "sprite": "Hose/hose_green.png",
