@@ -3,7 +3,7 @@
 Tài liệu này mô tả dữ liệu và prefab 2D của các phần tử trong game (namespace `WaterFlow`, công cụ editor ở `WaterFlow.EditorTools`).
 Bảng từng file PNG và cách thay art: `Assets/02_Gameplay/Res/Sprites/README.md`.
 
-Nguồn: GDD `Assets/GDD/Plumber-Rush-Master-Design.xlsx` (các sheet Pipes_Joints_Spec, Unlock_Matrix, Customers_15), cùng các quyết định GD ghi ở mục 5.
+Nguồn: GDD cũ `Plumber-Rush-Master-Design.xlsx`, đã xoá (các sheet Pipes_Joints_Spec, Unlock_Matrix, Customers_15), cùng các quyết định GD ghi ở mục 5.
 
 ## 1. Cách dựng
 

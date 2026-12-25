@@ -33,7 +33,7 @@ Assets/
 │     ├─ Textures/         Loading, Common (art loading + thanh coin, LoadingScene_Main và CurrencyBar dùng; art tạm từ SpongeArt), Flow
 │     ├─ VFX/              Leak, Materials, Meshes, Misc, Prefabs, Shaders, Sprites, Textures
 │     └─ Fonts/            NotoSans-Bold (font + TMP SDF)
-├─ GDD/                    Plumber-Rush-Master-Design.xlsx (nguồn sinh màn)
+├─ GDD/                    flow master.xlsx (khách, cơ chế từng tầng; test đọc file này)
 ├─ 03_ThirdParty/          thư viện bên thứ 3 (DevoidFramework, TigerForge, Joystick Pack, Spine, …)
 ├─ 04_Environment/         file môi trường (keystore, config SDK)
 ├─ Resources/              gộp mọi Resources (luật Base); file màn ở Levels/Level_{n}.txt (n = 1, 2...; game tự đếm)
