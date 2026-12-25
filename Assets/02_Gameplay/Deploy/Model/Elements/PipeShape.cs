@@ -97,7 +97,7 @@ namespace WaterFlow
         /// <summary>Có tranh picture_*.png trong folder level_N, không phải thân + mặt tạm.</summary>
         public bool HasArt => level > 0;
 
-        /// <summary>Folder con của khách trong Sprites/Customer và Prefabs/Customers.</summary>
+        /// <summary>Folder level của khách trong Prefabs/Customers (ảnh: Sprites/Customer/level_N/N.M).</summary>
         public string Folder => level > 0 ? "level_" + level + "/" : "";
     }
 }

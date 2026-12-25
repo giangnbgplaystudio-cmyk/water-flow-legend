@@ -130,7 +130,7 @@ namespace WaterFlow.EditorTools
             var l = new List<LevelPart>();
             foreach (var c in CustomerTable.All)
             {
-                string dir = "Customer/" + c.Folder + c.id + "/";
+                string dir = CustomerFolders.ArtDir(c).Substring(GamePaths.Sprites.Length + 1) + "/";
                 bool art = c.HasArt;   // khách chưa có tranh: thân + mặt tạm
                 l.Add(new LevelPart
                 {

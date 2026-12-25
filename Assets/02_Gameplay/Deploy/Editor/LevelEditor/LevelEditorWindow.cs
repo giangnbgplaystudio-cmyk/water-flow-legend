@@ -566,7 +566,7 @@ namespace WaterFlow.EditorTools
                 {
                     CustomerFolders.DrawIssues();
                     foreach (var (title, parts) in LevelPart.CustomersByLevel()) Group(title + (title == "Level " + _number ? "  ◄ đang mở" : ""), parts);
-                    Note("Thêm khách: folder ảnh Sprites/Customer/level_N/cust_xxx (picture_waiting.png, picture_happy.png) + prefab Prefabs/Customers/level_N/cust_xxx.prefab. Đủ cả hai là khách tự hiện ở đây.");
+                    Note("Thêm khách: folder ảnh Sprites/Customer/level_N/N.M/cust_xxx (N.M = màn, vd 12.1; picture_waiting.png, picture_happy.png) + prefab Prefabs/Customers/level_N/cust_xxx.prefab. Đủ cả hai là khách tự hiện ở đây.");
                     if (GUILayout.Button("Tìm khách mới", EditorStyles.miniButton, GUILayout.Width(100f))) { CustomerFolders.Sync(); GUIUtility.ExitGUI(); }
                     Note("Khách kéo đi đâu cũng được. Chất cần, khung, phía có miệng ống và cỡ tranh: chọn khách rồi sửa ở Inspector hoặc mục 3 bên dưới.");
                 }

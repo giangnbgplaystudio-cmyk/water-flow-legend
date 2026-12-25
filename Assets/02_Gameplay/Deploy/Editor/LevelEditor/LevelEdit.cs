@@ -27,6 +27,11 @@ namespace WaterFlow.EditorTools
         public const float CustomerWidth = 1.4f, MinScale = 0.5f, MaxScale = 3f;
         /// <summary>Tâm hai mảnh trong lưới gần hơn mức này (ô) là chồng lên nhau.</summary>
         const float MinGap = 0.6f;
+        /// <summary>Hai ống không xoay được phép đứng sát hơn: hai cột ống chạy song song cạnh nhau (demo 16.2).</summary>
+        const float MinFixedGap = 0.4f;
+
+        static float GapOf(ElementData a, ElementData b) =>
+            a.kind == ElementKinds.Joint && b.kind == ElementKinds.Joint && !a.rotatable && !b.rotatable ? MinFixedGap : MinGap;
         /// <summary>Ống được đặt cao hơn lưới chừng này (chạy vòng qua đầu tranh khách); thấp nhất là ngang bồn nước.</summary>
         const float AboveGrid = 2.6f;
 
@@ -300,7 +305,7 @@ namespace WaterFlow.EditorTools
                 if (!IsGrid(e.kind)) continue;
                 if (e.x < 0f || e.y < BoardGeometry.BottomY || e.x > p.gridSize || e.y > p.gridSize + AboveGrid) l.Add(NameOf(e) + " nằm ngoài lưới.");
                 for (int k = 0; k < i; k++)
-                    if (IsGrid(p.elements[k].kind) && BoardGeometry.Dist(e.x, e.y, p.elements[k].x, p.elements[k].y) < MinGap)
+                    if (IsGrid(p.elements[k].kind) && BoardGeometry.Dist(e.x, e.y, p.elements[k].x, p.elements[k].y) < GapOf(e, p.elements[k]))
                         l.Add(NameOf(e) + " chồng lên " + NameOf(p.elements[k]) + ".");
             }
             foreach (var e in p.elements) if (e.kind == ElementKinds.Joint && PipeShapes.Of(e) == null) l.Add("Ống loại " + e.shape + " không có trong PipeShapes.");

@@ -1018,7 +1018,12 @@ namespace WaterFlow
             if (!collar) foot = inMouth + 0.06f * unit;   // no room for a pipe worth seeing between them: straight in the collar of the mouth, deep enough for the shorter one of a target (ShowTarget)
             LayPipe(go, port, dir, port + dir * (collar ? own : 0f), d.HasShower ? 14 : -1);
             cap.sortingOrder = 18;   // over the spout and its shadow
-            var spout = Part(ElementPart.Spout, art, null, foot, 17);
+            // a customer without a frame hides the tip (ref 2026-12-25: the spout is plugged into it), a framed one shows the whole spout
+            var pic = PictureOf(go);
+            bool behind = pic && !pic.Find(ElementPart.CustomerFrame);
+            var spout = Part(ElementPart.Spout, art, null, foot, behind ? -1 : 17);
+            // turned to the right the art would lie on its back: a bent spout must still pour down
+            spout.GetComponent<SpriteRenderer>().flipX = dir.x > 0.5f;
             spout.rotation = Facing(dir) * Quaternion.Euler(0f, 0f, 90f);
             spout.localScale = Vector3.one * (s / go.transform.lossyScale.x);
             if (!collar) return false;

@@ -8,7 +8,7 @@ using UnityEngine;
 namespace WaterFlow.EditorTools
 {
     /// <summary>
-    /// Khách lấy theo folder ảnh Sprites/Customer/level_N/cust_xxx: có đủ picture_waiting.png, picture_happy.png và prefab
+    /// Khách lấy theo folder ảnh Sprites/Customer/level_N/N.M/cust_xxx (N.M = màn, vd 12.1; đặt thẳng trong level_N cũng nhận): có đủ picture_waiting.png, picture_happy.png và prefab
     /// Prefabs/Customers/level_N/cust_xxx.prefab thì tự thêm vào CustomerLibrary và ElementLibrary, prefab giữ nguyên như người dùng làm. Dời folder sang level khác thì khách đổi level theo.
     /// Prefab không có object khung = khách đứng ngoài khung (trên bệ), tỉ lệ tranh đo từ prefab. picture_wrong.png (nhận nhầm chất) có cũng được, không cũng được.
     /// Mất folder thì chỉ báo, gỡ hay không do người dùng bấm.
@@ -51,7 +51,7 @@ namespace WaterFlow.EditorTools
             foreach (var levelDir in Directory.GetDirectories(Root, "level_*"))
             {
                 if (!int.TryParse(Path.GetFileName(levelDir).Substring(6), out int level) || level < 1) { s_issues.Add(Path.GetFileName(levelDir) + ": tên folder phải là level_ + số."); continue; }
-                foreach (var full in Directory.GetDirectories(levelDir))
+                foreach (var full in ArtDirs(level))
                 {
                     string dir = full.Replace('\\', '/'), id = Path.GetFileName(dir), at = "level_" + level + "/" + id;
                     if (!Regex.IsMatch(id, "^cust_[a-z0-9_]+$")) { s_issues.Add(at + ": tên folder phải là cust_ + chữ thường không dấu, số hoặc _."); continue; }
@@ -99,6 +99,25 @@ namespace WaterFlow.EditorTools
             Refresh();
         }
 
+        /// <summary>Các folder khách của một level: trong từng folder màn (12.1, 12.2...) và nằm thẳng trong level_N.</summary>
+        static List<string> ArtDirs(int level)
+        {
+            var l = new List<string>();
+            string root = Root + "/level_" + level;
+            if (!Directory.Exists(root)) return l;
+            foreach (var d in Directory.GetDirectories(root))
+                if (Regex.IsMatch(Path.GetFileName(d), "^" + level + @"\.\d+$")) l.AddRange(Directory.GetDirectories(d));
+                else l.Add(d);
+            return l;
+        }
+
+        /// <summary>Folder ảnh của khách, nằm ở màn nào cũng tìm ra.</summary>
+        public static string ArtDir(CustomerEntry e)
+        {
+            string dir = e.level > 0 ? ArtDirs(e.level).Find(d => Path.GetFileName(d) == e.id) : null;
+            return dir != null ? dir.Replace('\\', '/') : Root + "/" + e.Folder + e.id;
+        }
+
         public static string PrefabOf(CustomerEntry e) => GamePaths.Prefabs + "/Customers/" + e.Folder + e.id + ".prefab";
 
         static string NameFrom(string id)
@@ -119,8 +138,8 @@ namespace WaterFlow.EditorTools
             if (!File.Exists(path)) return null;
             var ti = AssetImporter.GetAtPath(path) as TextureImporter;
             if (!ti) { AssetDatabase.ImportAsset(path); ti = AssetImporter.GetAtPath(path) as TextureImporter; }
-            var like = Array.Find(CustomerTable.All, e => e.artFrame.Length > 0 && !e.frameGuessed && File.Exists(Root + "/" + e.Folder + e.id + Waiting));
-            var model = like != null ? AssetImporter.GetAtPath(Root + "/" + like.Folder + like.id + Waiting) as TextureImporter : null;
+            var like = Array.Find(CustomerTable.All, e => e.artFrame.Length > 0 && !e.frameGuessed && File.Exists(ArtDir(e) + Waiting));
+            var model = like != null ? AssetImporter.GetAtPath(ArtDir(like) + Waiting) as TextureImporter : null;
             if (ti && model && (ti.textureType != model.textureType || ti.spriteImportMode != model.spriteImportMode || !Mathf.Approximately(ti.spritePixelsPerUnit, model.spritePixelsPerUnit)))
             {
                 var set = new TextureImporterSettings();
@@ -175,7 +194,7 @@ namespace WaterFlow.EditorTools
         public static string MakePrefab(string id, int level)
         {
             var e = new CustomerEntry { id = id, level = level };
-            string dir = Root + "/" + e.Folder + id;
+            string dir = ArtDir(e);
             if (File.Exists(PrefabOf(e))) return "đã có prefab";
             Sprite wait = Load(dir + Waiting), happy = Load(dir + Happy);
             bool tall = wait.rect.height > wait.rect.width;

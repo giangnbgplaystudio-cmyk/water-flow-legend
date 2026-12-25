@@ -13,7 +13,7 @@ namespace WaterFlow.EditorTools
         /// <summary>File Spine trong folder ảnh của khách (kể cả folder con). null = không có.</summary>
         public static SkeletonDataAsset Find(CustomerEntry e)
         {
-            string dir = CustomerFolders.Root + "/" + e.Folder + e.id;
+            string dir = CustomerFolders.ArtDir(e);
             if (!AssetDatabase.IsValidFolder(dir)) return null;
             var found = AssetDatabase.FindAssets("t:SkeletonDataAsset", new[] { dir });
             return found.Length > 0 ? AssetDatabase.LoadAssetAtPath<SkeletonDataAsset>(AssetDatabase.GUIDToAssetPath(found[0])) : null;
