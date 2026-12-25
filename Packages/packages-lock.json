@@ -10,22 +10,6 @@
       },
       "hash": "44f072f8f27042ce4f1d6642d8db7e5b11762247"
     },
-    "com.ascendxnow.applovin-mediation-adapter": {
-      "version": "1.2.0",
-      "depth": 0,
-      "source": "registry",
-      "dependencies": {
-        "com.ascendxnow.mediation-utils": "1.1.0"
-      },
-      "url": "https://asia-southeast1-npm.pkg.dev/ascendx-463208/asx-upm-prod"
-    },
-    "com.ascendxnow.mediation-utils": {
-      "version": "1.1.0",
-      "depth": 1,
-      "source": "registry",
-      "dependencies": {},
-      "url": "https://asia-southeast1-npm.pkg.dev/ascendx-463208/asx-upm-prod"
-    },
     "com.beans.deform": {
       "version": "https://github.com/keenanwoodall/Deform.git",
       "depth": 0,
@@ -48,46 +32,6 @@
       "source": "local-tarball",
       "dependencies": {}
     },
-    "com.google.firebase.analytics": {
-      "version": "file:../SDKs/com.google.firebase.analytics-12.10.1.tgz",
-      "depth": 0,
-      "source": "local-tarball",
-      "dependencies": {
-        "com.google.firebase.app": "12.10.1"
-      }
-    },
-    "com.google.firebase.app": {
-      "version": "file:../SDKs/com.google.firebase.app-12.10.1.tgz",
-      "depth": 0,
-      "source": "local-tarball",
-      "dependencies": {
-        "com.google.external-dependency-manager": "1.2.186"
-      }
-    },
-    "com.google.firebase.crashlytics": {
-      "version": "file:../SDKs/com.google.firebase.crashlytics-12.10.1.tgz",
-      "depth": 0,
-      "source": "local-tarball",
-      "dependencies": {
-        "com.google.firebase.app": "12.10.1"
-      }
-    },
-    "com.google.firebase.messaging": {
-      "version": "file:../SDKs/com.google.firebase.messaging-12.10.1.tgz",
-      "depth": 0,
-      "source": "local-tarball",
-      "dependencies": {
-        "com.google.firebase.app": "12.10.1"
-      }
-    },
-    "com.google.firebase.remote-config": {
-      "version": "file:../SDKs/com.google.firebase.remote-config-12.10.1.tgz",
-      "depth": 0,
-      "source": "local-tarball",
-      "dependencies": {
-        "com.google.firebase.app": "12.10.1"
-      }
-    },
     "com.unity.2d.sprite": {
       "version": "1.0.0",
       "depth": 0,
@@ -103,39 +47,12 @@
         "com.unity.modules.uielements": "1.0.0"
       }
     },
-    "com.unity.ads": {
-      "version": "4.16.4",
-      "depth": 0,
-      "source": "registry",
-      "dependencies": {
-        "com.unity.ugui": "1.0.0",
-        "com.unity.modules.androidjni": "1.0.0"
-      },
-      "url": "https://packages.unity.com"
-    },
-    "com.unity.ads.ios-support": {
-      "version": "1.0.1",
-      "depth": 0,
-      "source": "registry",
-      "dependencies": {},
-      "url": "https://packages.unity.com"
-    },
     "com.unity.ai.navigation": {
       "version": "2.0.10",
       "depth": 0,
       "source": "registry",
       "dependencies": {
         "com.unity.modules.ai": "1.0.0"
-      },
-      "url": "https://packages.unity.com"
-    },
-    "com.unity.analytics": {
-      "version": "3.8.2",
-      "depth": 0,
-      "source": "registry",
-      "dependencies": {
-        "com.unity.ugui": "1.0.0",
-        "com.unity.services.analytics": "1.0.4"
       },
       "url": "https://packages.unity.com"
     },
@@ -256,7 +173,7 @@
     },
     "com.unity.nuget.newtonsoft-json": {
       "version": "3.2.2",
-      "depth": 2,
+      "depth": 0,
       "source": "registry",
       "dependencies": {},
       "url": "https://packages.unity.com"
@@ -320,17 +237,6 @@
       "depth": 2,
       "source": "registry",
       "dependencies": {},
-      "url": "https://packages.unity.com"
-    },
-    "com.unity.services.analytics": {
-      "version": "6.2.0",
-      "depth": 1,
-      "source": "registry",
-      "dependencies": {
-        "com.unity.ugui": "1.0.0",
-        "com.unity.services.core": "1.12.4",
-        "com.unity.modules.jsonserialize": "1.0.0"
-      },
       "url": "https://packages.unity.com"
     },
     "com.unity.services.core": {

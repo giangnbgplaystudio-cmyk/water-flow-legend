@@ -68,12 +68,6 @@
         public static readonly bool IsTheme = false;
 #endif
 
-#if FEATURE_CONSENT
-        public static readonly bool IsConsent = true;
-#else
-        public static readonly bool IsConsent = false;
-#endif
-
 #if FEATURE_ADS
         public static readonly bool IsAds = true;
 #else
@@ -84,12 +78,6 @@
         public static readonly bool IsNotification = true;
 #else
         public static readonly bool IsNotification = false;
-#endif
-
-#if FEATURE_ANALYTICS_FALCON
-        public static readonly bool IsAnalyticsFalcon = true;
-#else
-        public static readonly bool IsAnalyticsFalcon = false;
 #endif
 
         public static bool IsEnabled(FeatureId id)
@@ -106,10 +94,8 @@
                 case FeatureId.Effect: return IsEffect;
                 case FeatureId.SkillUser: return IsSkillUser;
                 case FeatureId.Theme: return IsTheme;
-                case FeatureId.Consent: return IsConsent;
                 case FeatureId.Ads: return IsAds;
                 case FeatureId.Notification: return IsNotification;
-                case FeatureId.AnalyticsFalcon: return IsAnalyticsFalcon;
                 default: return false;
             }
         }

@@ -5,8 +5,6 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using Newtonsoft.Json;
-using Falcon.FalconAnalytics.Scripts.Enum;
-using Falcon.FalconAnalytics.Scripts.Models.Messages.PreDefines;
 
 [CreateAssetMenu(menuName = "Datas/GiftDatabase", fileName = "GiftDatabase.asset")]
 public class GiftDatabase : SerializedScriptableObject
@@ -86,18 +84,6 @@ public class GiftDatabase : SerializedScriptableObject
                 currency = "event_items";
                 type = "consumption_items";
                 break;
-        }
-        try
-        {
-            if (amount == 0 || currency.Equals("")|| type.Equals("")) return;
-            if (amount > 0)
-                new FResourceLog(FlowType.Source, type, currency, giftType.ToString(), amount, UseProfile.CurrentLevel).Send();
-            else
-                new FResourceLog(FlowType.Sink, type, currency, giftType.ToString(),Math.Abs(amount), UseProfile.CurrentLevel).Send();
-        }
-        catch
-        {
-
         }
        // AnalyticsController.ResouceLog(giftType, amount > 0 ? ActionGiftType.Source : ActionGiftType.Sink, Mathf.Abs(amount), reason.ToString());
     }

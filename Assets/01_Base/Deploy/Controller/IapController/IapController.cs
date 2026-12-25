@@ -13,9 +13,6 @@ using UnityEngine.Events;
 using UnityEngine.Purchasing;
 using Newtonsoft.Json;
 using System.Collections.Generic;
-using Falcon;
-using Falcon.FalconAnalytics.Scripts.Models.Messages.PreDefines;
-using Falcon.Mediation.Runtime;
 using BaseProject.Core.Feature;
 #if RECEIPT_VALIDATION
 using UnityEngine.Purchasing.Security;
@@ -643,26 +640,12 @@ public class IapController : MonoBehaviour, IStoreListener
                         EventManager.EmitEvent(EventName.RELOAD_SALE_POPUP);
                     }
                     EventManager.EmitEventData(EventName.BUY_PRODUCT_SUCCESS, pack.type);
-                    AnalyticsController.LogBuyInapp(pack.ProductID, product.transactionID);
-
-                    try { LogService.Instance.PurchaseSuccess(pack.price); }
-                    catch { }
-
                     break;
                 }
             }
         }
 
         GameUtils.RaiseMessage(new GameEvent.OnIAPSucsses());
-        AnalyticsController.AppsFlyerPurchaseEvent(product);
-        try
-        {
-            new FInAppLog(product.definition.id, product.metadata.localizedPrice, product.metadata.isoCurrencyCode, "shop", product.transactionID, "", UseProfile.CurrentLevel).Send();
-        }
-        catch (Exception e)
-        {
-            Debug.LogError(e.Message);
-        }
     }
 
     // foreach (var item in inappDatabase.dictPackItem)

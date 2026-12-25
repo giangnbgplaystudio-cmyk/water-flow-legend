@@ -3,9 +3,6 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
-#if UNITY_IOS
-using Unity.Advertisement.IosSupport;
-#endif
 
 public class TrackingBox : BaseBox
 {
@@ -42,14 +39,6 @@ public class TrackingBox : BaseBox
         this.actionCloseBox?.Invoke();
         Close();
 
-#if UNITY_IOS
- //Init();
-    if(ATTrackingStatusBinding.GetAuthorizationTrackingStatus() == 
-    ATTrackingStatusBinding.AuthorizationTrackingStatus.NOT_DETERMINED)
-    {
-        ATTrackingStatusBinding.RequestAuthorizationTracking();
-    }
-#endif
     }
 
     private void OnClickNoTracking()
@@ -59,13 +48,5 @@ public class TrackingBox : BaseBox
         UseProfile.GDPRContentValue = false;
         this.actionCloseBox?.Invoke();
         Close();
-#if UNITY_IOS
- //Init();
-    if(ATTrackingStatusBinding.GetAuthorizationTrackingStatus() == 
-    ATTrackingStatusBinding.AuthorizationTrackingStatus.NOT_DETERMINED)
-    {
-        ATTrackingStatusBinding.RequestAuthorizationTracking();
-    }
-#endif
     }
 }

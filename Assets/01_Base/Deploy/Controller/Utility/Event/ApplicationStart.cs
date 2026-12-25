@@ -16,9 +16,6 @@ public static class ApplicationStart
 
     private static void RegisterServices()
     {
-        if (!UseProfile.IsFirstTimeInstall)
-            RemoteConfigController.ReloadFirebaseKeys();
-
         RegisterService<GameServices>();
         RegisterService<LocalizeService>();
     }

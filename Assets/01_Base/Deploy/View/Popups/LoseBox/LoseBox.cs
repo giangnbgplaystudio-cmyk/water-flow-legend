@@ -54,9 +54,6 @@ public class LoseBox : PlayCampainBox
             GameController.Instance.skillUserController.AddValueCondition(ConditionChangeSkill.TypeCondition.LoseLevelWithTime, 1);
         }
         LoseLevelWithTimeCondition.isLosed = true;
-
-        if (GamePlayController.Instance != null)
-            GameController.Instance.AnalyticsController.LogLevelFail(UseProfile.CurrentLevel);
     }
 
     public virtual void OnClickClose()

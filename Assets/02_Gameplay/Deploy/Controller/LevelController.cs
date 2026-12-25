@@ -142,6 +142,17 @@ namespace WaterFlow
             SolvedCount = 0;
             if (hud) { hud.HideAll(); hud.SetLevel(LevelNumber); hud.SetStages(_puzzles.Count, 0, false); hud.SetTime(Timer.TimeLeft, false); }
             StartPuzzle(0);
+            if (!autoMode) { _reported = false; TinySauce.OnGameStarted(LevelNumber); }
+        }
+
+        /// <summary>False between the "level started" and "level finished" events of TinySauce (Voodoo analytics).</summary>
+        bool _reported = true;
+
+        void ReportEnd(bool won, float score)
+        {
+            if (_reported) return;
+            _reported = true;
+            TinySauce.OnGameFinished(won, score, LevelNumber);
         }
 
         /// <summary>Debug / screenshots: restart the current level's puzzle i (timer kept).</summary>
@@ -328,6 +339,7 @@ namespace WaterFlow
 #if UNITY_EDITOR
             if (_editorTest) { UnityEditor.EditorApplication.isPlaying = false; return; }   // back to the Level Editor
 #endif
+            ReportEnd(true, stars);
             UseProfile.CurrentLevel = LevelNumber + 1;
             if (result)
             {
@@ -341,6 +353,7 @@ namespace WaterFlow
         /// <summary>Retry: reload GamePlay through the Base flow when it is running (fade, analytics), else directly.</summary>
         public void ReloadGamePlay()
         {
+            ReportEnd(false, 0f);   // left in the middle of the level; nothing happens after a win or a lose
             if (GameController.Instance != null) GameController.Instance.LoadScene(SceneName.GAME_PLAY);
             else SceneManager.LoadScene(gameObject.scene.name);
         }
@@ -348,6 +361,7 @@ namespace WaterFlow
         /// <summary>Home button: Base GameFlow.GoHome (this game has no Home scene, so that is GamePlay again).</summary>
         public void GoHome()
         {
+            ReportEnd(false, 0f);
             if (GameController.Instance != null) GameFlow.GoHome();
             else SceneManager.LoadScene(gameObject.scene.name);
         }
@@ -369,6 +383,7 @@ namespace WaterFlow
         void Lose()
         {
             Phase = GamePhase.Lost;
+            ReportEnd(false, 0f);
             LevelEnded?.Invoke(false);
             StartCoroutine(LoseRoutine());
         }

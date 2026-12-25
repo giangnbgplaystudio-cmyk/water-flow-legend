@@ -1,4 +1,3 @@
-using Falcon.FalconAnalytics.Scripts.Models.Messages.PreDefines;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -23,7 +22,6 @@ public class LogFunnelController : MonoBehaviour
         try
         {
             Debug.Log($"LogFunnel {funnel} {checkpoint} {piority}");
-            new FFunnelLog(funnel, checkpoint, piority, level).Send();
             PlayerPrefs.SetInt($"LogFunnel_{funnel}", piority);
         }
         catch

@@ -2,7 +2,6 @@
 using BestHTTP.SocketIO;
 using BestHTTP.SocketIO.Transports;
 //using Facebook.Unity;
-using Firebase.Crashlytics;
 using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
@@ -11,7 +10,6 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using System.Linq;
 using CodeStage.AntiCheat.Storage;
-using Google;
 //using AppsFlyerSDK;
 
 public class GSocket : SingletonClass<GSocket>, IService

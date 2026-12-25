@@ -22,10 +22,8 @@ namespace BaseProject.Core.Feature
         Effect = 80,
         SkillUser = 90,
         Theme = 100,
-        Consent = 110,
         Ads = 120,
         Notification = 130,
-        AnalyticsFalcon = 140,
     }
 
     public class FeatureInfo
@@ -63,10 +61,8 @@ namespace BaseProject.Core.Feature
             new FeatureInfo(FeatureId.Effect, "FEATURE_EFFECT", "Hiệu ứng FX", "FXManager: FXController (pool hiệu ứng) + MoneyEffectController"),
             new FeatureInfo(FeatureId.SkillUser, "FEATURE_SKILL_USER", "Độ khó động", "SkillUserController: điều chỉnh độ khó theo người chơi"),
             new FeatureInfo(FeatureId.Theme, "FEATURE_THEME", "Theme / Concept", "ThemeManager: đổi concept, theme sự kiện, AssetBundle"),
-            new FeatureInfo(FeatureId.Consent, "FEATURE_CONSENT", "Consent (UMP / ATT)", "Form đồng ý GDPR + App Tracking iOS trước khi load quảng cáo"),
-            new FeatureInfo(FeatureId.Ads, "FEATURE_ADS", "Quảng cáo", "AdsManager + provider AdmobAds/MAX: banner, inter, reward, app open, MREC"),
+            new FeatureInfo(FeatureId.Ads, "FEATURE_ADS", "Quảng cáo", "AdsManager + provider AdmobAds (hiện chưa có SDK quảng cáo nào: AdMob/MAX đã gỡ)"),
             new FeatureInfo(FeatureId.Notification, "FEATURE_NOTIFICATION", "Local Notification", "NotificationController"),
-            new FeatureInfo(FeatureId.AnalyticsFalcon, "FEATURE_ANALYTICS_FALCON", "Falcon Analytics", "FalconMain: log sự kiện Falcon"),
         };
 
         /// <summary>Define cũ đã đổi tên -> tự chuyển sang define mới khi mở project.</summary>

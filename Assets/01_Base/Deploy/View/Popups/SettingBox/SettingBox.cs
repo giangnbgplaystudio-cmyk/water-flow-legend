@@ -5,7 +5,7 @@ using Gplay.Notifications;
 using UnityEngine;
 using UnityEngine.UI;
 using GPlayUI;
-using GPlay.GplayGoogleUMP;
+using Voodoo.Tiny.Sauce.Privacy;
 
 public class SettingBox : BaseBox
 {
@@ -84,11 +84,11 @@ public class SettingBox : BaseBox
             }
             else
             {
-                GplayUMP.ShowPrivacyOptionsForm(() =>
-                {
-                    GameController.Instance.moneyEffectController.SpawnEffectText_FlyUp(
+                // TinySauce's own GDPR screen
+                var privacy = FindFirstObjectByType<PrivacyManager>();
+                if (privacy != null) _ = privacy.OpenPrivacyScreen();
+                else GameController.Instance.moneyEffectController.SpawnEffectText_FlyUp(
                     privacyOptionBtn.transform.position, "Error Show Privacy Options!", Color.white, isSpawnItemPlayer: true);
-                });
             }
         });
 

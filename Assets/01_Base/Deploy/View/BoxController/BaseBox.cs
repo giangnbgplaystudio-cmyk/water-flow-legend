@@ -1,9 +1,6 @@
 ﻿using TigerForge;
 using System;
 using DG.Tweening;
-#if FEATURE_ANALYTICS_FALCON
-using Falcon.FalconAnalytics.Scripts.Models.Messages.PreDefines;
-#endif
 using Sirenix.OdinInspector;
 using UnityEngine;
 using UnityEngine.Events;
@@ -161,16 +158,6 @@ public abstract class BaseBox : MonoBehaviour
     public virtual void Show()
     {
         gameObject.SetActive(true);
-#if FEATURE_ANALYTICS_FALCON
-        try
-        {
-            new FEventLog(FalconLog.OPEN_POPUP_ + gameObject.name).Send();
-        }
-        catch (Exception _exception)
-        {
-            Debug.LogWarning("[BaseBox] Falcon log lỗi: " + _exception.Message);
-        }
-#endif
     }
 
     protected virtual void DoAppear()

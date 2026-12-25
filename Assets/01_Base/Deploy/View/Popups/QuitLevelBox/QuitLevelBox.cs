@@ -96,9 +96,6 @@ public class QuitLevelBox : BaseBox
             GameController.Instance.LoadScene(SceneName.HOME_SCENE);
         }
 
-
-        if (GamePlayController.Instance != null)
-            GameController.Instance.AnalyticsController.LogLevelFail(UseProfile.CurrentLevel);
     }
 
     private void ResetPool()

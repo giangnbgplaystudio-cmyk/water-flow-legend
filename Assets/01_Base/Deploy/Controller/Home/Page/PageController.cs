@@ -2,9 +2,6 @@
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.UI.Extensions;
-#if FEATURE_ANALYTICS_FALCON
-using Falcon.FalconAnalytics.Scripts.Models.Messages.PreDefines;
-#endif
 
 public enum PageName
 {
@@ -162,7 +159,6 @@ public class PageController : MonoBehaviour
             else
                 _page.OnHidePage();
         }
-        _LogPage(CurrentPage);
     }
 
     #endregion
@@ -234,29 +230,5 @@ public class PageController : MonoBehaviour
     {
         if (scrollPage != null)
             scrollPage.enabled = !_isLockByCode && _lsPageActive.Count > 1;
-    }
-
-    private static void _LogPage(PageName page)
-    {
-#if FEATURE_ANALYTICS_FALCON
-        string _actionName;
-        switch (page)
-        {
-            case PageName.Shop: _actionName = FalconLog.SHOP_PAGE; break;
-            case PageName.Home: _actionName = FalconLog.HOME_PAGE; break;
-            case PageName.Ranking: _actionName = FalconLog.RANKING_PAGE; break;
-            case PageName.Team: _actionName = FalconLog.TEAM_PAGE; break;
-            case PageName.HomeDecor: _actionName = FalconLog.HOME_DECOR_PAGE; break;
-            default: _actionName = page.ToString().ToLowerInvariant() + "_page"; break;
-        }
-        try
-        {
-            new FEventLog(_actionName).Send();
-        }
-        catch (System.Exception _exception)
-        {
-            Debug.LogWarning("[PageController] Falcon log lỗi: " + _exception.Message);
-        }
-#endif
     }
 }

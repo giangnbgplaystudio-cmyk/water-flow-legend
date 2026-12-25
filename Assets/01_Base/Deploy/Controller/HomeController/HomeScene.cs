@@ -6,7 +6,6 @@ using UnityEngine;
 using UnityEngine.UI;
 using System;
 using BirdSort2;
-using Falcon.FalconAnalytics.Scripts.Models.Messages.PreDefines;
 
 public class HomeScene : BaseScene
 {
@@ -71,17 +70,6 @@ public class HomeScene : BaseScene
         }
         else
         {
-            try
-            {
-                if (GameTimer.Instance.SecondsTime >= 5 && GameTimer.Instance.SecondsTime <= 172800)
-                {
-                    new FSessionLog("minigame_connect_bird", TimeSpan.FromSeconds(GameTimer.Instance.SecondsTime), UseProfile.CurrentLevel).Send();
-                }
-            }
-            catch (Exception e)
-            {
-                Debug.LogError(e.Message);
-            }
             HomeController.Instance.miniGameController.OpenMiniGameBox();
         }
     }

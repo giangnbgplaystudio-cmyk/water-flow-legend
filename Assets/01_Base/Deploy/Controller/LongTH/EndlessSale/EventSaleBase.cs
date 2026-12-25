@@ -3,7 +3,6 @@ using System;
 using UnityEngine;
 using static SaleSegmentData;
 using UnityEngine.Events;
-using Castle.Core.Internal;
 
 public enum EventSaleType
 {

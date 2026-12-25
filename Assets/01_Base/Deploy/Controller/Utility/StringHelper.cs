@@ -646,14 +646,3 @@ public static class LocalizationKey
     public const string TAP_AGAIN_EXIT = "s_tap_again_exit";
 
 }
-
-public class FalconLog
-{
-    public const string HOME_PAGE = "home_page";
-    public const string SHOP_PAGE = "shop_page";
-    public const string RANKING_PAGE = "ranking_page";
-    public const string TEAM_PAGE = "team_page";
-    public const string HOME_DECOR_PAGE = "home_decor_page";
-    public const string OPEN_POPUP_ = "open_popup_";
-    public const string OPEN_SCENE_ = "open_scene_";
-}

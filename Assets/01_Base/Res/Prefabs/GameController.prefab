@@ -206,7 +206,6 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 7879544644765736363}
   - {fileID: 270821051}
   m_Father: {fileID: 8893301431322861509}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -301,37 +300,6 @@ MonoBehaviour:
   view: {fileID: 0}
   itemChallengePrefab: {fileID: 7084627558242646595, guid: 52e2cb8b097e8804b97ae8af2c002585, type: 3}
   iconItem: {fileID: 21300000, guid: 15920e4af2013404b8cad3aafd40820c, type: 3}
---- !u!1 &607423231157960214
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 142720288088751475}
-  m_Layer: 0
-  m_Name: AppsFlyerTrackerCallbacks
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &142720288088751475
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 607423231157960214}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 7879544644765736363}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1128024602556967393
 GameObject:
   m_ObjectHideFlags: 0
@@ -1607,57 +1575,6 @@ MonoBehaviour:
         paramExtra: []
         rewards: []
   PackTimer: 0
---- !u!1 &5784054007852098426
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 7879544644765736363}
-  - component: {fileID: 5391581689796844225}
-  m_Layer: 0
-  m_Name: AppsFlyerObject
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &7879544644765736363
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5784054007852098426}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 142720288088751475}
-  m_Father: {fileID: 6545023522743761019}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &5391581689796844225
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5784054007852098426}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 2a2ec6ba1ee8b48749524f015ed572a6, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  devKey: UAVHtuYSgwSPXxXQVDGA65
-  appID: 6689494714
-  UWPAppID: 
-  macOSAppID: 
-  isDebug: 0
-  getConversionData: 0
 --- !u!1 &5835944279138603992
 GameObject:
   m_ObjectHideFlags: 0

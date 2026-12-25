@@ -2,12 +2,6 @@ using System;
 using System.Collections.Generic;
 using BaseProject.Core.Feature;
 using UnityEngine;
-using Falcon.FalconCore.Scripts;
-using GPlay.GplayGoogleUMP;
-using Falcon.FalconAnalytics.Scripts.Models.Messages.PreDefines;
-#if UNITY_IOS
-using Unity.Advertisement.IosSupport;
-#endif
 using Gplay.Notifications;
 
 /// <summary>
@@ -127,14 +121,11 @@ public class GameController : MonoBehaviour
 
         SoundManager.PlayMusicHome();
 
-        // Consent (UMP/ATT) -> Segment (cập nhật remote config) -> Ads -> Loading scene
-        _InitConsentThenLoadScene();
+        // Consent (GDPR / ATT) is asked by TinySauce, on its own.  Segment -> Ads -> Loading scene
+        InitLoadScene();
 
 #if FEATURE_NOTIFICATION
         _InitStep(FeatureId.Notification, () => notificationController.Initialize());
-#endif
-#if FEATURE_ANALYTICS_FALCON
-        _InitStep(FeatureId.AnalyticsFalcon, () => FalconMain.Init());
 #endif
     }
 
@@ -187,33 +178,6 @@ public class GameController : MonoBehaviour
         }
     }
 
-    private void _InitConsentThenLoadScene()
-    {
-#if FEATURE_CONSENT && !UNITY_EDITOR
-        try
-        {
-            GplayUMP.ShowConsentForm((consent) =>
-            {
-                UseProfile.GDPRContentValue = consent;
-#if UNITY_IOS
-                if (ATTrackingStatusBinding.GetAuthorizationTrackingStatus() == ATTrackingStatusBinding.AuthorizationTrackingStatus.NOT_DETERMINED)
-                {
-                    ATTrackingStatusBinding.RequestAuthorizationTracking();
-                }
-#endif
-                _setFeatureInited.Add(FeatureId.Consent);
-                InitLoadScene();
-            });
-            return;
-        }
-        catch (Exception _exception)
-        {
-            Debug.LogError("[GameController] Consent lỗi, tiếp tục load: " + _exception);
-        }
-#endif
-        InitLoadScene();
-    }
-
     public void InitLoadScene()
     {
         // Cập nhật lại thông số segment sau khi remote config đã có thể fetch xong
@@ -237,16 +201,6 @@ public class GameController : MonoBehaviour
             loadingAction.GotoScene(sceneName, showMrec);
         else
             Initiate.Fade(sceneName.ToString(), Color.black, 2f);
-#if FEATURE_ANALYTICS_FALCON
-        try
-        {
-            new FEventLog(FalconLog.OPEN_SCENE_ + sceneName).Send();
-            Debug.Log(FalconLog.OPEN_SCENE_ + sceneName);
-        }
-        catch
-        {
-        }
-#endif
     }
 
     public static void SetUserProperties()
@@ -266,8 +220,6 @@ public class GameController : MonoBehaviour
             UseProfile.LastTimeOpenGame = UnbiasedTime.Instance.Now();
             UseProfile.DaysPlayed++;
         }
-
-        AnalyticsController.SetUserProperties();
     }
 
     public void ResetDay()
