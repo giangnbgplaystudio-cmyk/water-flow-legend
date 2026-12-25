@@ -20,7 +20,7 @@ namespace WaterFlow
         public const string LevelsResources = "Levels";
         /// <summary>Tên file màn: string.Format(LevelFileFormat, n) → "Level_7".</summary>
         public const string LevelFileFormat = "Level_{0}";
-        /// <summary>GDD nguồn của bộ sinh màn.</summary>
-        public const string Gdd = "Assets/GDD/Plumber-Rush-Master-Design.xlsx";
+        /// <summary>GDD: khách, chất và cơ chế từng tầng.</summary>
+        public const string Gdd = "Assets/GDD/flow master.xlsx";
     }
 }

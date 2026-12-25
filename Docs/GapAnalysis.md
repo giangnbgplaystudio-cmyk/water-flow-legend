@@ -2,7 +2,7 @@
 
 > Đây là tình trạng tại ngày 21/12/2026, trước khi làm gameplay theo GDD. Phần lớn các mục đã làm xong; việc còn mở xem [GhiChu_VanDe.md](GhiChu_VanDe.md).
 
-- Nguồn: `Assets/GDD/Plumber-Rush-Master-Design.xlsx` (bộ 50 màn v7).
+- Nguồn: `Plumber-Rush-Master-Design.xlsx` (bộ 50 màn v7, file cũ, đã xoá).
 - Bản game đối chiếu: nhánh `feature/2d-sprites` (gameplay Flow Legends, cả 2D và 3D, kèm tool xếp map).
 - Ngày rà soát: 21/12/2026. Mới rà soát tài liệu, chưa code gì.
 

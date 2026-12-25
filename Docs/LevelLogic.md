@@ -2,9 +2,9 @@
 
 Tài liệu này mô tả phần **logic** của game: mô hình dữ liệu, engine luật, bộ giải, bộ sinh màn từ GDD, và 30 file màn đã sinh.
 
-> **Từ 23/12/2026** 30 level không còn theo Stage_Data mà theo bảng `Assets/02_Gameplay/Deploy/Editor/LevelGen/LevelPlan.cs` (mỗi dòng một câu đố: khách, ống, tuỳ chọn). Các bảng so số đếm với GDD bên dưới là của bộ level cũ; `GddTable` chỉ còn dùng trong test.
+> **Từ 23/12/2026** 30 level không còn theo Stage_Data mà theo bảng `Assets/02_Gameplay/Deploy/Editor/LevelGen/LevelPlan.cs` (mỗi dòng một câu đố: khách, ống, tuỳ chọn). Các bảng so số đếm với GDD bên dưới là của bộ level cũ; `GddTable` chỉ còn dùng trong test, đọc `Assets/GDD/flow master.xlsx`: file này không có số ống, nên ống suy ra từ cột "Cơ chế của tầng".
 
-Nguồn số liệu: `Assets/GDD/Plumber-Rush-Master-Design.xlsx`, các sheet Level_Curve_1_50, Stage_Data, Pipes_Joints_Spec, Situations, Rules_Params, Unlock_Matrix.
+Nguồn số liệu của các bảng bên dưới: GDD cũ `Plumber-Rush-Master-Design.xlsx` (đã xoá), các sheet Level_Curve_1_50, Stage_Data, Pipes_Joints_Spec, Situations, Rules_Params, Unlock_Matrix.
 
 ## 0. Cách chơi trong game
 
@@ -226,17 +226,17 @@ Vì vậy bộ giải tìm **trạng thái cuối** rẻ nhất, không BFS trê
 
 ## 7. Bộ sinh (`PuzzleGenerator`, `LevelGenerator`)
 
-Với mỗi dòng Stage_Data:
+Với mỗi dòng (`GddStageRow`, từ `LevelPlan` hoặc `GddTable`):
 
-1. **Đọc số lượng** và tạo danh sách phần tử: khách (theo cột Khách), nguồn, khớp, đầu bịt. Phần tử nào GDD có thì đều được đặt, kể cả khớp mồi và đầu bịt không dùng.
+1. **Đọc khách, nguồn và danh sách ống** (`pipes`). Ống ghi `~` là **khớp mồi** (`decoy = true`), được đặt nhưng không nằm trên đường giải.
 2. **Dựng cấu hình đã giải dạng cây** cho từng nhóm chất:
    - Khách pha cùng 2 nguồn của nó gặp nhau ở một khớp T.
    - Cân số nhánh: mỗi cây có Σ(bậc − 2) = −2.
      - Nguồn 1 cổng, khách, đầu bịt: −1 mỗi phần tử.
      - Khớp T: +1.
      - Khớp I/L và bồn 2 vòi: 0.
-   - Từ đó suy ra số khớp T và đầu bịt cần cho mỗi nhóm.
-   - Số khớp 2 nhánh dùng trên đường = Ống lò xo − số cạnh khung. Khớp xoay được dùng trước. Khớp thừa thành **khớp mồi** (`decoy = true`), giống tình huống T6.
+   - Ống ba miệng trong danh sách rẽ nhánh cây, nhánh thừa tự thêm đầu bịt.
+   - Ống hai miệng trong danh sách được chèn hết vào các cạnh của cây.
 3. **Ủ mô phỏng bố cục** (24 000 vòng × tối đa 4 lần khởi động lại).
    - Các thứ được ủ:
      - ô của từng phần tử;
@@ -253,7 +253,7 @@ Với mỗi dòng Stage_Data:
      - kéo bình / khách giữa tầng về cột trái, không ở hàng trên cùng hay dưới cùng.
 4. **Xuất câu đố.** Đầu neo được chọn ngẫu nhiên, có ưu tiên khớp; khách và đầu bịt không neo ống. `reach` = độ dài ở lời giải + 0,2.
 5. **Xáo trộn:**
-   - Khớp xoay trên đường giải bị lệch 1–3 nấc (khớp I: 1 hoặc 3). Tổng số nấc nhắm bằng "Bước xoay" của GDD.
+   - Khớp xoay trên đường giải bị lệch 1–3 nấc (khớp I: 1 hoặc 3). Tổng số nấc nhắm bằng `stepRotate` của dòng.
    - Ống cắm sẵn đúng chọn trong những ống có cả 2 đầu không bị xoay lệch.
    - Ống cắm nhầm cắm vào một cổng trống trong tầm, ưu tiên cổng mà ống khác cần ở lời giải (bẫy), rồi tới cổng của khớp mồi.
    - Van khoá đóng, bình mồi mở.
@@ -333,7 +333,7 @@ Ghi chú cho người làm view:
 ## 10. Sinh lại màn
 
 - Menu `Water Flow/Regenerate Existing Levels (from LevelPlan)`. Menu hỏi xác nhận, đọc bảng `Editor/LevelGen/LevelPlan.cs`, ghi đè các màn đang có file, ghi tóm tắt vào `Temp/LevelGen.txt` rồi gọi `AssetDatabase.Refresh`. **Mọi chỉnh sửa trong Level Editor bị ghi đè.**
-- **Đổi GDD:** sửa xlsx rồi sinh lại. Bộ sinh đọc giá trị đã tính sẵn trong file, nên xlsx phải được lưu bởi Excel hoặc LibreOffice để có giá trị cache.
+- **Đổi level:** sửa `LevelPlan.cs` rồi sinh lại. `flow master.xlsx` chỉ dùng trong test.
 - **Đổi luật:** sửa `LiquidFlow` / `PuzzleEngine`. Bộ giải dùng chính engine này để kiểm, nên sửa luật xong chỉ cần sinh lại.
 - **Tham số bộ sinh** (`PuzzleGenerator`):
 

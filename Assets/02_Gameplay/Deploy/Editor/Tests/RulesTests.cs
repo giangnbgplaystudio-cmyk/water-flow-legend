@@ -297,7 +297,7 @@ namespace WaterFlow.EditorTools.Tests
             Assert.AreEqual(2, sr.steps.total);
         }
 
-        // ------------------------------------------------------------------ 9 tình huống chuẩn (sheet Situations) qua bộ sinh + bộ giải
+        // ------------------------------------------------------------------ 9 tình huống chuẩn (flow master.xlsx) qua bộ sinh + bộ giải
 
         static GddTable table;
 
@@ -316,7 +316,7 @@ namespace WaterFlow.EditorTools.Tests
         {
             foreach (var r in Table().Stages)
                 if (r.level == level && r.building == building && r.floor == floor && r.turn == turn) return r;
-            Assert.Fail("không có dòng L" + level + " F" + floor + " T" + turn);
+            Assert.Fail("không có tầng L" + level + " F" + floor + " T" + turn + ". Bị bỏ qua: " + string.Join("; ", Table().Skipped));
             return null;
         }
 
@@ -379,10 +379,11 @@ namespace WaterFlow.EditorTools.Tests
         [Test]
         public void Situation_T6_WrongPreplugAndDecoyJoint()
         {
-            var p = SolveSituation(5, 3, 1, out var sr);
+            var p = SolveSituation(5, 1, 1, out var sr);
             int wrong = 0;
             foreach (var h in p.hoses) if (h.wrongPreplug) wrong++;
             Assert.AreEqual(1, wrong);
+            Assert.AreEqual(1, p.elements.FindAll(e => e.kind == ElementKinds.Joint && e.decoy).Count);
         }
 
         [Test]
@@ -395,7 +396,7 @@ namespace WaterFlow.EditorTools.Tests
         [Test]
         public void Situation_T8_MixThroughT()
         {
-            var p = SolveSituation(6, 3, 1, out var sr);
+            var p = SolveSituation(6, 1, 1, out var sr);
             int mix = 0;
             foreach (var e in p.elements) if (e.recipe.Count == 2) mix++;
             Assert.AreEqual(1, mix);
@@ -405,7 +406,7 @@ namespace WaterFlow.EditorTools.Tests
         [Test]
         public void Situation_T9_OopsThenUndo()
         {
-            var p = SolveSituation(6, 3, 1, out var sr);
+            var p = SolveSituation(6, 1, 1, out var sr);
             var eng = new PuzzleEngine(p);
             bool found = false;
             // đi dọc lời giải, ở mỗi bước thử mọi lần cắm cho tới khi gặp toang

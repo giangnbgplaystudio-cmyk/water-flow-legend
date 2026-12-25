@@ -33,7 +33,7 @@ namespace WaterFlow.EditorTools
         }
     }
 
-    /// <summary>Danh mục mặc định (GDD Plumber-Rush-Master-Design.xlsx). fromLevel 0 = GDD chưa nêu.</summary>
+    /// <summary>Danh mục mặc định. fromLevel 0 = GDD chưa nêu.</summary>
     internal static partial class ElementCatalog
     {
         public static readonly LiquidSpec[] Liquids =

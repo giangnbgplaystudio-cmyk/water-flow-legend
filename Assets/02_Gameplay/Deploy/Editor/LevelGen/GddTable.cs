@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Xml;
 
 namespace WaterFlow.EditorTools
@@ -102,18 +103,7 @@ namespace WaterFlow.EditorTools
         }
     }
 
-    /// <summary>Một dòng Level_Curve_1_50.</summary>
-    public sealed class GddLevelRow
-    {
-        public int level;
-        public string name = "", difficulty = "";
-        public int tier, buildings, floors, steps;
-        public float timeSec;
-        public float star3, star2;
-        public bool boss, mix;
-    }
-
-    /// <summary>Một dòng Stage_Data (một câu đố).</summary>
+    /// <summary>Một câu đố cho bộ sinh: từ GddTable hoặc LevelPlan.</summary>
     public sealed class GddStageRow
     {
         public int level, building, floor, floorCount, turn;
@@ -121,18 +111,16 @@ namespace WaterFlow.EditorTools
         public int customers;
         public int needWater, needGas, needXang, needSoap;
         public int srcWater, srcGas, srcXang, srcSoap;
-        public int lRot, iRot, tRot, jFixed, caps, hoses, preplugged;
+        public int preplugged;
         public int corner, locked, decoy, midTanks, midCustomers, tub2, mix;
-        public int stepRotate, stepPlug, stepUnplug, stepValve, stepTotal;
-        public string ftue = "";
+        /// <summary>Tổng số nấc xoay lệch lúc đầu.</summary>
+        public int stepRotate;
         public int wrongPreplugged;
-        /// <summary>Thứ tự dòng trong sheet (0 = dòng dữ liệu đầu tiên).</summary>
+        /// <summary>Thứ tự trong bảng, từ 0.</summary>
         public int order;
 
-        // ---- dòng của LevelPlan (GDD để trống)
-        /// <summary>Ống của câu đố: "L* T valve_corner I~" (* = bấm được, ~ = mồi). Rỗng = đếm theo các cột ở trên.</summary>
+        /// <summary>Ống của câu đố: "L* T valve_corner I~" (* = bấm được, ~ = mồi).</summary>
         public string pipes = "";
-        public bool Plan => pipes.Length > 0;
         /// <summary>Cạnh lưới, 0 = theo LevelRules.</summary>
         public int grid;
 
@@ -141,86 +129,152 @@ namespace WaterFlow.EditorTools
         public string Key => "L" + level + "_B" + building + "_F" + floor + "_T" + turn;
     }
 
-    /// <summary>Bảng GDD đọc từ Assets/GDD/Plumber-Rush-Master-Design.xlsx.</summary>
+    /// <summary>
+    /// GDD "flow master.xlsx", sheet <see cref="Sheet"/>: mỗi dòng một khách, gom theo màn · toà · tầng · lượt thành câu đố cho bộ sinh.
+    /// File chỉ tả khách, chất và cơ chế bằng chữ, không có số ống: ống suy ra từ cơ chế, thêm một ống L bấm xoay cho mỗi khách.
+    /// Khách chưa có trong CustomerLibrary được thay bằng khách khác cần đúng chất đó.
+    /// </summary>
     public sealed class GddTable
     {
-        public readonly List<GddLevelRow> Levels = new List<GddLevelRow>();
+        public const string Sheet = "Tình huống 40 màn v13";
+        const int ColLevel = 0, ColPlace = 1, ColCustomer = 2, ColLiquid = 5, ColMechanics = 14;
+
         public readonly List<GddStageRow> Stages = new List<GddStageRow>();
+        /// <summary>Tầng chưa đọc được (chất hoặc cơ chế chưa có trong bảng này): "L8_B1_F1_T1: lý do".</summary>
+        public readonly List<string> Skipped = new List<string>();
+
+        sealed class Floor
+        {
+            public GddStageRow row;
+            public string mechanics;
+            public readonly List<string> names = new List<string>();
+            public readonly List<string[]> recipes = new List<string[]>();
+            public int mid;
+        }
 
         public static GddTable Load(string xlsxPath)
         {
-            var t = new GddTable();
-            var lc = XlsxReader.ReadSheet(xlsxPath, "Level_Curve_1_50");
-            for (int i = 1; i < lc.Count; i++)
+            var floors = new List<Floor>();
+            foreach (var r in XlsxReader.ReadSheet(xlsxPath, Sheet))
             {
-                var r = lc[i];
-                if (r.Length < 7 || I(r, 0) <= 0) continue;
-                t.Levels.Add(new GddLevelRow
+                // "Xuất hiện 1 lần:\nC1·T2·L1 khung trên"; không có L = một lượt
+                var at = Regex.Match(S(r, ColPlace), @"C(\d+)·T(\d+)(?:·L(\d+))?");
+                if (!at.Success || !double.TryParse(S(r, ColLevel), NumberStyles.Float, CultureInfo.InvariantCulture, out double level)) continue;
+                var row = new GddStageRow
                 {
-                    level = I(r, 0), name = S(r, 1), difficulty = S(r, 2), tier = I(r, 3), buildings = I(r, 4), floors = I(r, 5),
-                    timeSec = F(r, 6), steps = I(r, 7), star3 = F(r, 13), star2 = F(r, 14),
-                    boss = S(r, 15).Trim().Length > 0, mix = S(r, 16).Trim().Length > 0,
-                });
+                    level = (int)level, building = int.Parse(at.Groups[1].Value), floor = int.Parse(at.Groups[2].Value),
+                    turn = at.Groups[3].Success ? int.Parse(at.Groups[3].Value) : 1,
+                };
+                var f = floors.Find(x => x.row.Key == row.Key);
+                if (f == null) floors.Add(f = new Floor { row = row, mechanics = S(r, ColMechanics) });
+                f.names.Add(S(r, ColCustomer).Trim());
+                f.recipes.Add(Array.ConvertAll(S(r, ColLiquid).Trim().Split('\n'), LiquidOf));
+                if (S(r, ColPlace).Contains("giữa tầng")) f.mid++;
             }
-            var sd = XlsxReader.ReadSheet(xlsxPath, "Stage_Data");
-            int order = 0;
-            for (int i = 1; i < sd.Count; i++)
+            var t = new GddTable();
+            foreach (var f in floors)
             {
-                var r = sd[i];
-                if (r.Length < 34 || I(r, 0) <= 0) continue;
-                ParseFloor(S(r, 2), out int fl, out int fc);
-                t.Stages.Add(new GddStageRow
-                {
-                    order = order++,
-                    level = I(r, 0), building = I(r, 1), floor = fl, floorCount = fc, turn = I(r, 3),
-                    situation = S(r, 4), customersText = S(r, 5), customers = I(r, 6),
-                    needWater = I(r, 7), needGas = I(r, 8), needXang = I(r, 9), needSoap = I(r, 10),
-                    srcWater = I(r, 11), srcGas = I(r, 12), srcXang = I(r, 13), srcSoap = I(r, 14),
-                    lRot = I(r, 15), iRot = I(r, 16), tRot = I(r, 17), jFixed = I(r, 18), caps = I(r, 19),
-                    hoses = I(r, 20), preplugged = I(r, 21), corner = I(r, 22), locked = I(r, 23), decoy = I(r, 24),
-                    midTanks = I(r, 25), midCustomers = I(r, 26), tub2 = I(r, 27), mix = I(r, 28),
-                    stepRotate = I(r, 29), stepPlug = I(r, 30), stepUnplug = I(r, 31), stepValve = I(r, 32), stepTotal = I(r, 33),
-                    ftue = S(r, 34), wrongPreplugged = I(r, 38),
-                });
+                foreach (var o in floors)
+                    if (o.row.level == f.row.level && o.row.building == f.row.building) f.row.floorCount = Math.Max(f.row.floorCount, o.row.floor);
+                string why = Fill(f);
+                if (why.Length > 0) { t.Skipped.Add(f.row.Key + ": " + why); continue; }
+                f.row.order = t.Stages.Count;
+                t.Stages.Add(f.row);
             }
             return t;
         }
 
-        public GddLevelRow Level(int n)
+        /// <summary>"Gas (lửa) — Bình gas trong suốt" → gas. Chất bộ sinh chưa có → "".</summary>
+        static string LiquidOf(string cell)
         {
-            foreach (var l in Levels) if (l.level == n) return l;
-            return null;
+            if (cell.StartsWith("Nước —", StringComparison.Ordinal)) return ElementIds.Water;
+            if (cell.StartsWith("Gas (lửa) —", StringComparison.Ordinal)) return ElementIds.Gas;
+            if (cell.StartsWith("Xăng/dầu —", StringComparison.Ordinal)) return ElementIds.Xang;
+            if (cell.StartsWith("Xà bông —", StringComparison.Ordinal)) return ElementIds.Soap;
+            return "";
         }
 
-        public List<GddStageRow> StagesOf(int level)
+        /// <summary>Điền khách, nguồn, ống của một tầng. Trả về lý do nếu bộ sinh chưa làm được tầng này.</summary>
+        static string Fill(Floor f)
         {
-            var l = new List<GddStageRow>();
-            foreach (var s in Stages) if (s.level == level) l.Add(s);
-            return l;
+            var r = f.row;
+            string[] lq = { ElementIds.Water, ElementIds.Gas, ElementIds.Xang, ElementIds.Soap };
+            var need = new int[4];
+            var used = new List<string>();
+            for (int i = 0; i < f.names.Count; i++)
+            {
+                var recipe = f.recipes[i];
+                foreach (string l in recipe)
+                {
+                    if (l.Length == 0) return "chất chưa có của khách " + f.names[i];
+                    need[Array.IndexOf(lq, l)]++;
+                }
+                var c = CustomerTable.Find(f.names[i]);
+                if (c == null || !SameRecipe(c.recipe, recipe) || used.Contains(c.name))
+                    c = Array.Find(CustomerTable.All, x => SameRecipe(x.recipe, recipe) && !used.Contains(x.name));
+                if (c == null) return "không có khách nào cần đúng chất như " + f.names[i];
+                used.Add(c.name);
+                if (recipe.Length > 1) r.mix++;
+            }
+            r.situation = string.Join(", ", f.names);
+            r.customersText = string.Join("·", used);
+            r.customers = used.Count;
+            r.midCustomers = f.mid;
+            r.needWater = need[0]; r.needGas = need[1]; r.needXang = need[2]; r.needSoap = need[3];
+            var src = Array.ConvertAll(need, n => Math.Min(n, 1));
+
+            bool midTank = false, spareBranch = false;
+            var pipes = new List<string>();
+            foreach (string m in f.mechanics.Split(new[] { ", " }, StringSplitOptions.RemoveEmptyEntries))
+                switch (m.Trim())
+                {
+                    case "1 nguồn chia 2 khách":
+                    case "pha 2 chất ở khớp chữ T":
+                    case "3 khách":
+                    case "khách giữa tầng (cắm thẳng vào đồ vật)": break;   // đã có trong danh sách khách
+                    case "bình đặt giữa tầng": midTank = true; break;
+                    case "bồn 2 vòi": r.tub2 = 1; break;
+                    case "nhánh thừa phải bịt": spareBranch = true; break;
+                    case "van khoá": r.corner = r.locked = 1; break;
+                    case "bình mồi đang rỉ": r.corner = r.decoy = 1; break;
+                    case "ống cắm nhầm sẵn": r.preplugged = r.wrongPreplugged = 1; break;
+                    case "khớp mồi": pipes.Add("I~"); break;
+                    default: return "cơ chế chưa có: " + m;
+                }
+            if (r.locked + r.decoy > 1) return "cần 2 bình góc";
+
+            // chất ngoài nước ở bình góc nếu GDD không nói "bình đặt giữa tầng"
+            int tanks = src[1] + src[2] + src[3];
+            if (tanks > 0 && !midTank) r.corner = 1;
+            if (r.locked > 0 && tanks == 0) return "van khoá nhưng không có bình";
+            r.midTanks = r.corner > 0 && r.decoy == 0 ? tanks - 1 : tanks;
+            if (r.decoy > 0)
+            {
+                int spare = Array.FindIndex(src, 1, n => n == 0);
+                if (spare < 0) return "không còn chất cho bình mồi";
+                src[spare] = 1;
+            }
+            r.srcWater = src[0]; r.srcGas = src[1]; r.srcXang = src[2]; r.srcSoap = src[3];
+
+            // chữ T: mỗi chỗ pha một cái, mỗi khách thứ hai trên cùng một nguồn một cái (bồn 2 vòi bớt một), thêm một cho nhánh thừa
+            int tees = r.mix + (spareBranch ? 1 : 0);
+            for (int l = 0; l < 4; l++)
+            {
+                int alone = f.recipes.FindAll(x => x.Length == 1 && x[0] == lq[l]).Count;
+                tees += Math.Max(0, alone - (l == 0 && r.tub2 > 0 ? 2 : 1));
+            }
+            for (int i = 0; i < tees; i++) pipes.Add("T");
+
+            // câu đầu tiên của game: trong hình mọi ống đã cắm sẵn, chỉ còn một đầu phải kéo
+            bool first = r.level == 1 && r.turn == 1;
+            if (first) { pipes.Add("L"); r.preplugged = 1; }
+            else for (int i = 0; i < r.customers; i++) { pipes.Add("L*"); r.stepRotate++; }
+            r.pipes = string.Join(" ", pipes);
+            return "";
         }
 
-        static void ParseFloor(string s, out int floor, out int count)
-        {
-            // "Tầng 3/4"
-            floor = 1; count = 1;
-            int slash = s.IndexOf('/');
-            if (slash < 0) return;
-            int i = slash - 1;
-            while (i >= 0 && char.IsDigit(s[i])) i--;
-            int.TryParse(s.Substring(i + 1, slash - i - 1), NumberStyles.Integer, CultureInfo.InvariantCulture, out floor);
-            int j = slash + 1;
-            while (j < s.Length && char.IsDigit(s[j])) j++;
-            int.TryParse(s.Substring(slash + 1, j - slash - 1), NumberStyles.Integer, CultureInfo.InvariantCulture, out count);
-        }
+        static bool SameRecipe(string[] a, string[] b) => a.Length == b.Length && Array.TrueForAll(a, x => Array.IndexOf(b, x) >= 0);
 
         static string S(string[] r, int i) => i < r.Length && r[i] != null ? r[i] : "";
-
-        static float F(string[] r, int i)
-        {
-            double.TryParse(S(r, i), NumberStyles.Float, CultureInfo.InvariantCulture, out double d);
-            return (float)d;
-        }
-
-        static int I(string[] r, int i) => (int)Math.Round(F(r, i));
     }
 }
