@@ -589,11 +589,57 @@ namespace WaterFlow
             }
             else e.water = new[] { new PipeWater(go, pipeFills) };
             if (d.kind == ElementKinds.Tub) AddTankLiquid(e);
+            for (int p = 0; p < np; p++) if (Engine.Board.IsTarget(d.id, p)) ShowTarget(e.mouth[p], TargetPlug());
             // last: the shadows copy the art as it is now (arms already shortened) and no other pass may see them
             PipeShadow.AddDrop(go, ShadowMat(), pipeShadowColor, pipeShadowOrder, pipeShadowGrow);
             // a spout stuck straight in the collar: no pipe there for the collar to shade
             if (pipeIn) foreach (var m in e.mouth) PipeShadow.AddShade(m, pipeShade, pipeShadeAlpha, pipeShadeReach, -1);
             return e;
+        }
+
+        /// <summary>Plug art of the level's hose colour.</summary>
+        Sprite TargetPlug()
+        {
+            var soft = Engine.Data.hoses.Find(h => !h.Rigid);
+            return PlugOf(elementLibrary.ColorOf(soft != null ? soft.color : ""));
+        }
+
+        public static Sprite PlugOf(HoseColor color)
+        {
+            var rope = color != null && color.prefab ? color.prefab.GetComponent<CorrugatedHose>() : null;
+            return rope && rope.movableConnectorMesh is SpriteRenderer sr ? sr.sprite : null;
+        }
+
+        static readonly Dictionary<string, Sprite> s_targets = new Dictionary<string, Sprite>();
+
+        /// <summary>A mouth a hose can be plugged into wears the collar of the hose plugs. Its middle stays where the pipe collar's was:
+        /// the plug art gets a pivot of its own for that.</summary>
+        public static void ShowTarget(Transform mouth, Sprite plug)
+        {
+            var sr = mouth ? mouth.GetComponent<SpriteRenderer>() : null;
+            if (!sr || !sr.sprite || !plug) return;
+            string key = sr.sprite.name + " " + plug.name;
+            if (!s_targets.TryGetValue(key, out var target) || !target)
+            {
+                float ppu = plug.pixelsPerUnit;
+                Vector2 size = plug.rect.size, pivot = size * 0.5f - (Vector2)sr.sprite.bounds.center * ppu;
+                target = Sprite.Create(plug.texture, plug.rect, new Vector2(pivot.x / size.x, pivot.y / size.y), ppu, 0, SpriteMeshType.FullRect);
+                target.name = TargetPrefix + plug.name;
+                target.hideFlags = HideFlags.HideAndDontSave;
+                s_targets[key] = target;
+            }
+            sr.sprite = target;
+        }
+
+        public const string TargetPrefix = "target_";
+
+        /// <summary>The fixed end of a hose is held by the collar of the pipe it hangs on; only the end the player pulls has the hose's colour.</summary>
+        public static void ShowFixedEnd(CorrugatedHose rope, Sprite pipeCollar)
+        {
+            if (!(rope.startConnectorMesh is SpriteRenderer sr) || !pipeCollar || sr.sprite == pipeCollar) return;
+            Vector3 middle = sr.transform.TransformPoint(sr.sprite ? sr.sprite.bounds.center : Vector3.zero);
+            sr.sprite = rope.connectedSprite = pipeCollar;
+            sr.transform.position += middle - sr.transform.TransformPoint(pipeCollar.bounds.center);
         }
 
         /// <summary>Port of a prefab without mouth art (mixing bulb): an empty child in its place.</summary>
@@ -969,7 +1015,7 @@ namespace WaterFlow
             float inMouth = (cap.sprite.bounds.min.x + SpoutTuck) * unit, foot = tip + len;
             float own = foot + (cap.sprite.bounds.max.x - SpoutTuck) * unit;   // pipe end inside a collar of its own
             bool collar = own < inMouth - MinSpoutPipe * unit;
-            if (!collar) foot = inMouth;   // no room for a pipe worth seeing between them: straight in the collar of the mouth
+            if (!collar) foot = inMouth + 0.06f * unit;   // no room for a pipe worth seeing between them: straight in the collar of the mouth, deep enough for the shorter one of a target (ShowTarget)
             LayPipe(go, port, dir, port + dir * (collar ? own : 0f), d.HasShower ? 14 : -1);
             cap.sortingOrder = 18;   // over the spout and its shadow
             var spout = Part(ElementPart.Spout, art, null, foot, 17);
@@ -1140,7 +1186,7 @@ namespace WaterFlow
             var hv = new Hose { d = d, order = 30 + index * 4 };
             var anchor = elems[d.anchorElement];
             bool preplugged = d.preplugged || d.prefabId == ElementIds.HosePreplugged;
-            var prefab = elementLibrary.ColorOf(d.color, preplugged)?.prefab;
+            var prefab = elementLibrary.ColorOf(d.color)?.prefab;
             if (!prefab) { Debug.LogError("[BoardView] hose prefab missing"); return hv; }
 
             var holder = new GameObject("HoseHolder");
@@ -1161,6 +1207,7 @@ namespace WaterFlow
             float ang = Mathf.Atan2(outward.y, outward.x) * Mathf.Rad2Deg + 180f;
             go.transform.rotation = Quaternion.Euler(0f, 0f, ang);
             go.transform.position = Vector3.zero;
+            ShowFixedEnd(rope, PipeCollar(anchor, d.anchorPort));
             // start cap centre over the anchor mouth
             Vector3 capC = rope.startConnectorMesh ? SpriteCenter(rope.startConnectorMesh) : rope.firstPoint.position;
             Vector3 capOff = capC - go.transform.position; capOff.z = 0f;
@@ -1193,6 +1240,21 @@ namespace WaterFlow
             hv.endT.SetParent(_root.Find(ElementKinds.PipeGroup), false);
             CalibratePlug(hv);
             return hv;
+        }
+
+        /// <summary>Collar art of a mouth; one without (mixing bulb) borrows that of a straight pipe.</summary>
+        Sprite PipeCollar(Elem e, int p)
+        {
+            var sr = e.mouth[p] ? e.mouth[p].GetComponent<SpriteRenderer>() : null;
+            return sr && sr.sprite ? sr.sprite : CollarOf(elementLibrary);
+        }
+
+        public static Sprite CollarOf(ElementLibrary lib)
+        {
+            var def = lib ? lib.Find("joint_i_fixed") : null;
+            if (def != null && def.prefab2D)
+                foreach (var r in def.prefab2D.GetComponentsInChildren<SpriteRenderer>(true)) if (r.name.StartsWith(ElementPart.Mouth)) return r.sprite;
+            return null;
         }
 
         /// <summary>Shadows of a hose collar: the drop shadow under it, and the contact shadow the fixed one throws on the pipe

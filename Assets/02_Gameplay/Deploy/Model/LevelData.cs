@@ -41,6 +41,16 @@ namespace WaterFlow
         /// <summary>Tổng bước giải bộ giải của mình tìm được (cộng mọi câu đố).</summary>
         public int solverTotalSteps;
         public List<BuildingData> buildings = new List<BuildingData>();
+
+        /// <summary>Cả màn chỉ có một màu vòi mềm: mọi vòi lấy màu <paramref name="color"/>, bỏ trống thì lấy màu đầu tiên đã chọn
+        /// trong màn (chưa chọn màu nào: để trống, tức màu mặc định). Ống cứng không đổi.</summary>
+        public void OneHoseColor(string color = "")
+        {
+            var soft = new List<HoseData>();
+            foreach (var b in buildings) foreach (var f in b.floors) foreach (var p in f.puzzles) foreach (var h in p.hoses) if (!h.Rigid) soft.Add(h);
+            if (string.IsNullOrEmpty(color)) color = soft.Find(h => !string.IsNullOrEmpty(h.color))?.color;
+            if (!string.IsNullOrEmpty(color)) foreach (var h in soft) h.color = color;
+        }
     }
 
     [Serializable]
@@ -207,7 +217,7 @@ namespace WaterFlow
         /// <summary>Đầu mắt chưa cắm nằm cách cổng neo chừng này (ô).</summary>
         public float RestLength => minLength > 0f ? minLength : Math.Min(BoardGeometry.EyeRestLen, Math.Max(0.2f, reach * 0.5f));
         public bool preplugged;
-        /// <summary>Id trong ElementLibrary.hoseColors, "" = theo preplugged. Chỉ là hình, không ảnh hưởng luật chơi, trừ <see cref="Pipe"/>.</summary>
+        /// <summary>Id trong ElementLibrary.hoseColors, "" = xanh lá; cả màn một màu (<see cref="LevelData.OneHoseColor"/>). Chỉ là hình, không ảnh hưởng luật chơi, trừ <see cref="Pipe"/>.</summary>
         [OmitZero] public string color = "";
         /// <summary>color = "pipe": ống cứng nối thẳng hai miệng đối diện nhau, luôn cắm sẵn, người chơi không rút được.</summary>
         public const string Pipe = "pipe";

@@ -164,6 +164,29 @@ namespace WaterFlow
             x += Dir.Dx(d) * hd.RestLength; y += Dir.Dy(d) * hd.RestLength;
         }
 
+        /// <summary>Miệng (e, p) là chỗ cắm: không neo ống nào, không nối ống cứng, và có vòi mềm với tới được. Vẽ cổ nối màu vòi.</summary>
+        public bool IsTarget(int e, int p)
+        {
+            if (AnchoredAt[e][p] >= 0) return false;
+            foreach (var h in Data.hoses) if (h.Rigid && h.plugElement == e && h.plugPort == p) return false;
+            foreach (var h in Data.hoses)
+                if (!h.Rigid && h.anchorElement != e && InReach(Data.elements[h.anchorElement], h.anchorPort, Data.elements[e], p, h.Reach)) return true;
+            return false;
+        }
+
+        /// <summary>Hai miệng cách nhau không quá reach; khớp xoay được thì chỉ cần một góc xoay nào đó.</summary>
+        public static bool InReach(ElementData a, int ap, ElementData b, int bp, float reach)
+        {
+            for (int i = 0; i < (a.rotatable ? 4 : 1); i++)
+                for (int j = 0; j < (b.rotatable ? 4 : 1); j++)
+                {
+                    BoardGeometry.PortPosition(a, ap, Dir.Mod4(a.rot + i), out float ax, out float ay);
+                    BoardGeometry.PortPosition(b, bp, Dir.Mod4(b.rot + j), out float bx, out float by);
+                    if (BoardGeometry.Dist(ax, ay, bx, by) <= reach + BoardGeometry.ReachEps) return true;
+                }
+            return false;
+        }
+
         /// <summary>Ống h có cắm được vào (e, p) ở trạng thái s không: cổng trống (không neo ống, không có mắt ống khác),
         /// khác phần tử neo, trong tầm reach.</summary>
         public bool CanPlug(int h, int e, int p, BoardState s)

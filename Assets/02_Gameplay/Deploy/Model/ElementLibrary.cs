@@ -41,11 +41,11 @@ namespace WaterFlow
 
         public Sprite Frame(string id) => string.IsNullOrEmpty(id) ? null : customerFrames.Find(s => s && s.name == id);
 
-        /// <summary>Màu của một vòi. Vòi không chọn màu: tím khi cắm sẵn, xanh lá khi còn rời.</summary>
-        public HoseColor ColorOf(string color, bool preplugged)
+        /// <summary>Màu của một vòi, không chọn thì xanh lá.</summary>
+        public HoseColor ColorOf(string color)
         {
             var c = string.IsNullOrEmpty(color) ? null : hoseColors.Find(x => x.id == color);
-            return c ?? hoseColors.Find(x => x.id == (preplugged ? "purple" : "green"));
+            return c ?? hoseColors.Find(x => x.id == "green");
         }
 
         public ElementDefinition Find(string id)

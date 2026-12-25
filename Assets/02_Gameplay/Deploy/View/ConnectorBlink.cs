@@ -35,6 +35,8 @@ namespace WaterFlow
         Sequence _seq;
         GameObject _star;
         Vector3 _baseScale, _basePos;
+        Transform _shade;
+        Vector3 _shadeScale, _shadePos;
         float _size = 1f;
 
         static Material _tintMaterial;
@@ -64,6 +66,8 @@ namespace WaterFlow
             // pulse is relative to it (identical when the base scale is 1).
             _baseScale = transform.localScale;
             _basePos = transform.localPosition;
+            _shade = transform.Find(PipeShadow.ShadeName);
+            if (_shade) { _shadeScale = _shade.localScale; _shadePos = _shade.localPosition; }
         }
 
         Vector3 SpriteMiddle => _r is SpriteRenderer sr && sr.sprite && sr.drawMode == SpriteDrawMode.Simple ? sr.sprite.bounds.center : Vector3.zero;
@@ -75,6 +79,10 @@ namespace WaterFlow
             _size = k;
             transform.localScale = _baseScale * k;
             transform.localPosition = _basePos + transform.localRotation * Vector3.Scale(SpriteMiddle, _baseScale * (1f - k));
+            // the contact shadow lies on the pipe, which does not pulse: it keeps its place and width (else it sticks out beside the pipe)
+            if (!_shade || k < 1e-5f) return;
+            _shade.localScale = _shadeScale / k;
+            _shade.localPosition = (_shadePos - SpriteMiddle * (1f - k)) / k;
         }
 
         Tween SizeTo(float from, float to, float time) => DOVirtual.Float(from, to, time, SetSize);

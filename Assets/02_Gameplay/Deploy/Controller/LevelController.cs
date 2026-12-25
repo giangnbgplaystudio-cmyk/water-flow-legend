@@ -124,7 +124,9 @@ namespace WaterFlow
         {
             var ta = Resources.Load<TextAsset>(GamePaths.LevelsResources + "/" + string.Format(GamePaths.LevelFileFormat, n));
             if (!ta) { Debug.LogError("[Level] level file missing: " + n); return null; }
-            return JsonUtility.FromJson<LevelData>(ta.text);
+            var level = JsonUtility.FromJson<LevelData>(ta.text);
+            level.OneHoseColor();
+            return level;
         }
 
         public void StartLevel(int n)

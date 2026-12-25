@@ -156,6 +156,7 @@ namespace WaterFlow.EditorTools
                 return;
             }
             if (n != _number) _index = 0;
+            data.OneHoseColor();
             _level = data;
             _number = n;
             _diskText = text;
@@ -224,6 +225,8 @@ namespace WaterFlow.EditorTools
             var p = SceneBoard.Collect(st.Root, s.p, _loose);
             if (_index < _keys.Length && LevelJsonWriter.Write(p) == _keys[_index]) return;
             s.f.puzzles[s.f.puzzles.IndexOf(s.p)] = p;
+            var painted = p.hoses.Find(h => !h.Rigid && !string.IsNullOrEmpty(h.color));
+            if (painted != null) Level.OneHoseColor(painted.color);   // đổi màu ở một lượt là đổi cả màn
             Changed();
         }
 

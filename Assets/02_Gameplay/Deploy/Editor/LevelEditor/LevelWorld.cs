@@ -261,6 +261,7 @@ namespace WaterFlow.EditorTools
             foreach (var o in SceneBoard.Hoses(_root)) if (o != h && !o.anchor.Attached && !o.plug.Attached && o.anchor.free.x >= x) x = o.anchor.free.x + 0.3f;
             h.anchor.free = new Vector2(x, 1f); h.plug.free = new Vector2(x, 2f);
             Added(h.gameObject, "Thêm vòi");
+            if (color != HoseData.Pipe) SceneBoard.OneHoseColor(_root, color, "Thêm vòi");
         }
 
         static void Added(GameObject go, string name)

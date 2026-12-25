@@ -297,6 +297,7 @@ namespace WaterFlow.EditorTools
                 }
                 Dress(o);
             }
+            PaintTargets(root, pieces);
             WithLook(look => { SceneDecor.Refresh(root, n, look); return 0; });
         }
 
@@ -377,6 +378,54 @@ namespace WaterFlow.EditorTools
             BoardView.LaySpout(go, mouth, d, b, Elements);
         }
 
+        /// <summary>Mọi vòi mềm trong scene cùng một màu.</summary>
+        public static void OneHoseColor(Transform root, string color, string undo)
+        {
+            foreach (var h in Hoses(root))
+            {
+                if (h.color == HoseData.Pipe || h.color == color) continue;
+                Undo.RecordObject(h, undo);
+                h.color = color;
+            }
+        }
+
+        /// <summary>Miệng cắm được vẽ cổ nối màu vòi như trong game (PuzzleBoard.IsTarget), miệng khác giữ cổ nối của ống.</summary>
+        static void PaintTargets(Transform root, LevelPiece[] pieces)
+        {
+            var hoses = Hoses(root);
+            var soft = System.Array.Find(hoses, h => h.color != HoseData.Pipe);
+            var plug = BoardView.PlugOf(Elements.ColorOf(soft ? soft.color : ""));
+            foreach (var o in pieces)
+            {
+                var caps = new List<SpriteRenderer>();
+                foreach (var r in o.GetComponentsInChildren<SpriteRenderer>())
+                    if (r.name.StartsWith(ElementPart.Mouth) || r.name.StartsWith(ElementPart.Flange)) caps.Add(r);
+                for (int p = 0; p < o.data.ports.Count && caps.Count > 0; p++)
+                {
+                    Vector2 at = o.PortPos(p);
+                    SpriteRenderer cap = null;
+                    foreach (var r in caps) if (!cap || ((Vector2)r.transform.position - at).sqrMagnitude < ((Vector2)cap.transform.position - at).sqrMagnitude) cap = r;
+                    caps.Remove(cap);
+                    bool Here(LevelHose.End e) => e.piece == o && e.port == p;
+                    bool taken = false, target = false;
+                    foreach (var h in hoses)
+                    {
+                        bool pipe = h.color == HoseData.Pipe;
+                        taken |= Here(h.anchor) || pipe && Here(h.plug);
+                        target |= !pipe && (Here(h.plug) || Here(h.solved) || h.anchor.Attached && h.anchor.piece != o
+                            && PuzzleBoard.InReach(h.anchor.piece.data, h.anchor.port, o.data, p, h.Reach));
+                    }
+                    var source = PrefabUtility.GetCorrespondingObjectFromSource(cap);
+                    var own = source ? source.sprite : cap.sprite;
+                    bool painted = !cap.sprite || cap.sprite.name.StartsWith(BoardView.TargetPrefix);
+                    bool want = target && !taken;
+                    if (want ? painted && cap.sprite && plug && cap.sprite.name == BoardView.TargetPrefix + plug.name : !painted) continue;
+                    if (painted) cap.sprite = own;
+                    if (want) BoardView.ShowTarget(cap.transform, plug);
+                }
+            }
+        }
+
         // ------------------------------------------------------------------ vòi: hình
 
         static Material s_line;
@@ -392,7 +441,7 @@ namespace WaterFlow.EditorTools
                 Line(h.gameObject, 2, PipeW * BoardView.PipeSize, new Color(0.31f, 0.7f, 0.95f), s_rope);
                 return;
             }
-            var color = Elements.ColorOf(h.color, h.preplugged);
+            var color = Elements.ColorOf(h.color);
             var rope = color.prefab;
             float pipe = PipeW * BoardView.HoseSizeOf(Elements, h.preplugged, rope);
             Vector2 outA = Out(a, p3 - p0), outB = Out(b, p0 - p3);
@@ -425,6 +474,7 @@ namespace WaterFlow.EditorTools
             if (!rope || !rope.startConnectorMesh || !rope.movableConnectorMesh) return b.Pos;
             var scale = Vector3.one * (HoseScale * BoardView.HoseSizeOf(Elements, h.preplugged, prefab));
             if (t.localScale != scale) t.localScale = scale;
+            BoardView.ShowFixedEnd(rope, BoardView.CollarOf(Elements));
             Turn(t, -outA);   // đầu gốc trong prefab quay về -X
             Move(t, rope.startConnectorMesh, a.Pos);
             Turn(rope.lastPoint, -outB);

@@ -248,10 +248,22 @@ namespace WaterFlow.EditorTools.Tests
                 h.color = c.id;
                 var p = JsonUtility.FromJson<PuzzleData>(LevelJsonWriter.Write(Read(basis)));
                 Assert.AreEqual(c.id, p.hoses[0].color);
-                Assert.AreSame(c, SceneBoard.Elements.ColorOf(p.hoses[0].color, true));
+                Assert.AreSame(c, SceneBoard.Elements.ColorOf(p.hoses[0].color));
             }
-            Assert.AreEqual("purple", SceneBoard.Elements.ColorOf("", true).id);
-            Assert.AreEqual("green", SceneBoard.Elements.ColorOf("", false).id);
+            Assert.AreEqual("green", SceneBoard.Elements.ColorOf("").id);
+        }
+
+        [Test]
+        public void Level_HasOneHoseColor()
+        {
+            HoseData H(string color) => new HoseData { color = color };
+            PuzzleData P(params HoseData[] h) => new PuzzleData { hoses = new System.Collections.Generic.List<HoseData>(h) };
+            var level = new LevelData();
+            var floor = new FloorData();
+            floor.puzzles.Add(P(H(""), H(HoseData.Pipe))); floor.puzzles.Add(P(H("red"), H("purple")));
+            level.buildings.Add(new BuildingData()); level.buildings[0].floors.Add(floor);
+            level.OneHoseColor();
+            Assert.AreEqual("red pipe red red", string.Join(" ", floor.puzzles.ConvertAll(p => string.Join(" ", p.hoses.ConvertAll(h => h.color)))));
         }
 
         [Test]

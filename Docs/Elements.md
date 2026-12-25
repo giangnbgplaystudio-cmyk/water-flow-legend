@@ -161,7 +161,7 @@ GD đã chốt: các khớp và van này **không dùng trong 30 màn đầu** m
 
 ### 2.5 Ống mềm trong màn chơi
 
-Trong trận, `BoardView` dựng ống mềm từ prefab `Hoses/hose_rope_<màu>.prefab` theo `ElementLibrary.hoseColors` và `HoseData.color` (không chọn màu: xanh lá cho ống thường, tím cho ống cắm sẵn), đều là variant của `Hoses/hose_rope.prefab` (component `CorrugatedHose`). `hose_spring` và `hose_spring_preplugged` là phần tử tĩnh trong thư viện.
+Trong trận, `BoardView` dựng ống mềm từ prefab `Hoses/hose_rope_<màu>.prefab` theo `ElementLibrary.hoseColors` và `HoseData.color` (không chọn màu: xanh lá; cả màn một màu, `LevelData.OneHoseColor`). Đầu cố định dùng cổ nối của ống, đầu kéo được và mọi miệng vòi với tới (`PuzzleBoard.IsTarget`) dùng cổ nối màu vòi. Các prefab đó đều là variant của `Hoses/hose_rope.prefab` (component `CorrugatedHose`). `hose_spring` và `hose_spring_preplugged` là phần tử tĩnh trong thư viện.
 
 ## 3. Bảng chất lỏng (15 chất riêng biệt)
 

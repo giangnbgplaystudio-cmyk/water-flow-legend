@@ -165,15 +165,15 @@ namespace WaterFlow.EditorTools
             SceneView.RepaintAll();
         }
 
-        /// <summary>Màu vòi. Áp cho mọi vòi đang chọn.</summary>
+        /// <summary>Màu vòi: cả màn một màu, chọn ở vòi nào cũng đổi hết. Ống cứng: chỉ các vòi đang chọn.</summary>
         static void DrawColor(LevelHose h, float width)
         {
-            string color = h.color;
-            if (EditorGUILayout.Toggle("Màu theo cắm sẵn", color == "")) color = "";
-            else if (color == "") color = SceneBoard.Elements.ColorOf("", h.preplugged).id;
+            string color = h.color == "" ? SceneBoard.Elements.ColorOf("").id : h.color;
             var hit = LevelPart.Grid(width, LevelPart.Hoses, x => x.arg == color);
-            if (hit != null) color = hit.arg;
-            if (color != h.color) Set(h, "Đổi màu vòi", o => { o.color = color; o.preplugged |= color == HoseData.Pipe; });
+            if (hit == null || hit.arg == color) return;
+            color = hit.arg;
+            Set(h, "Đổi màu vòi", o => { o.color = color; o.preplugged |= color == HoseData.Pipe; });
+            if (color != HoseData.Pipe) SceneBoard.OneHoseColor(h.transform.root, color, "Đổi màu vòi");
         }
 
         static string NameOf(LevelHose.End e) => e.Attached ? LevelEdit.NameOf(e.piece.data) : "(chưa gắn)";
