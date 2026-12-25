@@ -46,6 +46,17 @@ namespace WaterFlow
             aim.localScale = Vector3.one * Mathf.Abs(aim.localScale.x);   // layers are tilted onto Z: keep the scale uniform
         }
 
+        /// <summary>The same layers as the stream of a customer's spout: they start exactly at the anchor. width: world, of the opening.</summary>
+        public void OnShower(float width)
+        {
+            var end = transform.parent;
+            if (!aim || !end) return;
+            Vector3 up = end.up;
+            aim.SetPositionAndRotation(end.position, Quaternion.Euler(0f, 0f, Mathf.Atan2(-up.x, up.y) * Mathf.Rad2Deg));
+            SetWorldScale(aim, width);
+            aim.localScale = Vector3.one * Mathf.Abs(aim.localScale.x);
+        }
+
         /// <summary>How far the outer edge of the collar art lies in front of <paramref name="from"/>: the liquid starts there,
         /// outside the opening, and not behind the collar where it would well up around its sides.</summary>
         static float Rim(SpriteRenderer collar, Vector3 from, Vector3 outward)

@@ -55,16 +55,19 @@ namespace WaterFlow.EditorTools
                 go.transform.localScale = new Vector3(s, s, 1f);
                 go.transform.localPosition = new Vector3(centre.x - (x + w * 0.5f) * s, centre.y - (y + h * 0.5f) * s, 0f);
 
-                // khói, thớt... vẽ lố khỏi nền: chỉ thấy phần trong tranh
+                // khói, thớt... vẽ lố khỏi nền: chỉ thấy phần trong tranh. Khách không khung thì để nguyên, che theo dáng tranh chờ là mất hình
                 var hole = pic.Find("anim_mask");
                 if (hole) UnityEngine.Object.DestroyImmediate(hole.gameObject);
-                var mask = new GameObject("anim_mask") { layer = go.layer }.AddComponent<SpriteMask>();
-                mask.transform.SetParent(wait.transform.parent, false);
-                mask.transform.SetLocalPositionAndRotation(wait.transform.localPosition, wait.transform.localRotation);
-                mask.transform.localScale = wait.transform.localScale;
-                mask.transform.SetParent(pic, true);
-                mask.sprite = wait.sprite;
-                sk.maskInteraction = SpriteMaskInteraction.VisibleInsideMask;
+                if (pic.Find(ElementPart.CustomerFrame))
+                {
+                    var mask = new GameObject("anim_mask") { layer = go.layer }.AddComponent<SpriteMask>();
+                    mask.transform.SetParent(wait.transform.parent, false);
+                    mask.transform.SetLocalPositionAndRotation(wait.transform.localPosition, wait.transform.localRotation);
+                    mask.transform.localScale = wait.transform.localScale;
+                    mask.transform.SetParent(pic, true);
+                    mask.sprite = wait.sprite;
+                    sk.maskInteraction = SpriteMaskInteraction.VisibleInsideMask;
+                }
 
                 // tranh tĩnh vẫn nằm trong prefab, chỉ tắt hình
                 foreach (var st in view.states) foreach (var r in st.root.GetComponentsInChildren<SpriteRenderer>(true)) r.enabled = false;

@@ -87,6 +87,8 @@ namespace WaterFlow
         public AudioClip[] pipeFilled;          // tube_full_up_01..05 (vol 0.7)                   RECOVERED keys
         public float pipeFilledVolume = 0.7f;
         public AudioClip waterDrip;             // water_drip
+        public AudioClip shower;                // Shower       (key "shower", vol 0.6, no loop)   RECOVERED: final ShowerConnector fills
+        public float showerVolume = 0.6f;
         public AudioClip valveClick;            // red_valve    (vol 0.6)                          RECOVERED
         public float valveVolume = 0.6f;
 
@@ -247,6 +249,20 @@ namespace WaterFlow
             StartLeak(openEnd, prefab, s, !lf || lf.liquidStream, !hose);
         }
 
+        /// <summary>Liquid pours out of a customer's spout into the picture, as long as the customer is fed (original: VFX_Shower_&lt;liquid&gt;
+        /// at the final ShowerConnector). Same particles as the leak of that liquid; StopLeak ends it. tip: +Y = out of the spout.
+        /// order: sorting order of the top layer.</summary>
+        public void StartShower(Transform tip, GameObject prefab, float width, SpriteRenderer spout, int order)
+        {
+            if (!tip || !prefab || _leaks.ContainsKey(tip)) return;
+            var go = Instantiate(prefab, tip, false);
+            _leaks[tip] = go;
+            if (go.TryGetComponent<LeakFx>(out var fx)) fx.OnShower(width);
+            SortUnder(go, spout.sortingLayerID, order);
+            PlayAll(go);
+            OneShot(shower, showerVolume);
+        }
+
         /// <param name="quick">What is already in the air goes too, within about a tenth of a second (a hose is about to plug in);
         /// otherwise it falls to its end.</param>
         public void StopLeak(Transform openEnd, bool quick = false)
@@ -281,7 +297,7 @@ namespace WaterFlow
             if (go.TryGetComponent<LeakFx>(out var leak)) leak.OnSpawn(pipeMouth);
             // The burst draws just behind the open-end connector sprite, so the connector art
             // covers its base. Every sub-system keeps its prefab order relative to the others (top one = owner - 1).
-            if (owner) SortBelow(go, owner);
+            if (owner) SortUnder(go, owner.sortingLayerID, owner.sortingOrder - 1);
             PlayAll(go);
             if (stream) AddStream(go, EmitterOf(go), s);
             OneShot(waterDrip);
@@ -389,15 +405,15 @@ namespace WaterFlow
             return best;
         }
 
-        static void SortBelow(GameObject go, Renderer owner)
+        static void SortUnder(GameObject go, int layer, int top)
         {
             var prs = go.GetComponentsInChildren<ParticleSystemRenderer>(true);
             int maxOff = int.MinValue;
             foreach (var pr in prs) maxOff = Mathf.Max(maxOff, pr.sortingOrder);
             foreach (var pr in prs)
             {
-                pr.sortingLayerID = owner.sortingLayerID;
-                pr.sortingOrder = owner.sortingOrder - 1 - (maxOff - pr.sortingOrder);
+                pr.sortingLayerID = layer;
+                pr.sortingOrder = top - (maxOff - pr.sortingOrder);
             }
         }
 

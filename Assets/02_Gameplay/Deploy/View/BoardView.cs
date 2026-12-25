@@ -143,6 +143,9 @@ namespace WaterFlow
             public float angle, scale;
             public Transform[] mouth;
             public Transform[] leakAnchor;
+            /// <summary>Customer: opening of its spout, +Y = the way the liquid leaves it (null: no spout); world width of the stream.</summary>
+            public Transform showerTip;
+            public float showerWidth;
             public ElementView badge;
             public Tween rotTween;
             /// <summary>What a tap on a pipe valve may hit (wheel, arrow); shape: null when the element is not a pipe.</summary>
@@ -397,7 +400,30 @@ namespace WaterFlow
                 if (!r.enabled || !r.sprite || (skip != null && skip(r))) continue;
                 if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
             }
+            var still = HiddenStill(go);
+            if (still)
+            {
+                var s = still.sprite.bounds;
+                var m = still.transform.localToWorldMatrix;
+                var sb = new Bounds(m.MultiplyPoint3x4(s.min), Vector3.zero);
+                sb.Encapsulate(m.MultiplyPoint3x4(s.max));
+                if (!any) { b = sb; any = true; } else b.Encapsulate(sb);
+            }
             return any;
+        }
+
+        /// <summary>A customer without a frame that plays a Spine anim: its waiting picture is switched off but still tells how big
+        /// the customer is (the anim itself changes size all the time). null for everyone else.</summary>
+        static SpriteRenderer HiddenStill(GameObject go)
+        {
+            var anim = go.GetComponentInParent<CustomerAnim>(true);
+            if (!anim) return null;
+            var pic = PictureOf(anim.gameObject);
+            if (!pic || pic.Find(ElementPart.CustomerFrame)) return null;
+            var view = anim.GetComponent<ElementView>();
+            var wait = view ? view.states.Find(x => x.state == ElementState.Waiting) : null;
+            var r = wait != null && wait.root ? wait.root.GetComponentInChildren<SpriteRenderer>(true) : null;
+            return r && !r.enabled && r.sprite ? r : null;
         }
 
         /// <summary>Ref layout: the plumber stands on the floor right of the tub, behind the tub's tap pipe (which runs
@@ -582,6 +608,7 @@ namespace WaterFlow
                 m.position -= m.right * (mouthSleeve * K * size + longer + (oneCell ? armTrim * e.scale : 0f));
             }
             bool pipeIn = !(e.picture && np > 0) || LaySpout(go, e.mouth[0], d, e.pictureBounds, elementLibrary);
+            if (e.picture && np > 0) FindShower(e);
             if (e.shape != null && e.shape.twoPipes)
             {
                 bool Second(SpriteRenderer r) => e.shape.secondBelow ? r.transform.localPosition.y < 0f : r.sortingOrder >= 10;
@@ -1018,10 +1045,7 @@ namespace WaterFlow
             if (!collar) foot = inMouth + 0.06f * unit;   // no room for a pipe worth seeing between them: straight in the collar of the mouth, deep enough for the shorter one of a target (ShowTarget)
             LayPipe(go, port, dir, port + dir * (collar ? own : 0f), d.HasShower ? 14 : -1);
             cap.sortingOrder = 18;   // over the spout and its shadow
-            // a customer without a frame hides the tip (ref 2026-12-25: the spout is plugged into it), a framed one shows the whole spout
-            var pic = PictureOf(go);
-            bool behind = pic && !pic.Find(ElementPart.CustomerFrame);
-            var spout = Part(ElementPart.Spout, art, null, foot, behind ? -1 : 17);
+            var spout = Part(ElementPart.Spout, art, null, foot, 17);   // always over the customer, with or without a frame
             // turned to the right the art would lie on its back: a bent spout must still pour down
             spout.GetComponent<SpriteRenderer>().flipX = dir.x > 0.5f;
             spout.rotation = Facing(dir) * Quaternion.Euler(0f, 0f, 90f);
@@ -1043,6 +1067,31 @@ namespace WaterFlow
                 if (mat) r.sharedMaterial = mat;
                 return o.transform;
             }
+        }
+
+        /// <summary>Width of the stream out of a spout, in collar widths. A customer without a frame gets a small one: a big one would
+        /// cover its face.</summary>
+        const float ShowerWidth = 0.8f, ShowerWidthBare = 0.45f;
+        /// <summary>Over the picture and its frame, under a spout in front of them.</summary>
+        const int ShowerOrder = 16;
+
+        void FindShower(Elem e)
+        {
+            var spout = e.go.transform.Find(ElementPart.Spout);
+            var sr = spout ? spout.GetComponent<SpriteRenderer>() : null;
+            var cap = e.mouth[0] ? e.mouth[0].GetComponent<SpriteRenderer>() : null;
+            if (!sr || !cap || !cap.sprite) return;
+            var b = sr.sprite.bounds;
+            // the bent spout opens to the side, all others at the top
+            bool bent = sr.sprite.name == "spout_4";
+            float side = sr.flipX ? -1f : 1f;
+            bool bare = e.picture && !e.picture.Find(ElementPart.CustomerFrame);
+            var tip = new GameObject("ShowerTip").transform;
+            tip.SetParent(spout, false);
+            tip.localPosition = bent ? new Vector3(side * 0.75f * b.max.x, 0.78f * b.max.y, 0f) : new Vector3(b.center.x * side, 0.86f * b.max.y, 0f);
+            tip.localRotation = Quaternion.Euler(0f, 0f, bent ? -65f * side : 0f);
+            e.showerTip = tip;
+            e.showerWidth = cap.sprite.bounds.size.y * Mathf.Abs(e.mouth[0].lossyScale.y) * (bare ? ShowerWidthBare : ShowerWidth);
         }
 
         /// <summary>tank_mid in the ref layout: the bottle sits in a dark-blue framed box (its pipe runs out of the box).</summary>
@@ -2420,6 +2469,16 @@ namespace WaterFlow
                 _leakNow.Add(t);
                 _leakLiquidNow[t] = lk.liquidMask != 0 ? ElementIds.LiquidOfBit(lk.liquidMask & -lk.liquidMask) : ElementIds.Water;
             }
+            // a fed customer: its liquid keeps pouring out of the spout into the picture
+            foreach (var e in elems)
+            {
+                if (!e.showerTip || !e.view || e.view.CurrentState != ElementState.Happy) continue;
+                int m = 0;
+                for (int l = 0; l < e.fill.Length; l++) if (e.fill[l] > 0f) m |= e.liquid[l];
+                if (m == 0) continue;
+                _leakNow.Add(e.showerTip);
+                _leakLiquidNow[e.showerTip] = ElementIds.LiquidOfBit(m & -m);
+            }
             // a leak whose liquid changed restarts with the new liquid's prefab
             var gone = new List<Transform>();
             foreach (var t in _leaking)
@@ -2431,6 +2490,8 @@ namespace WaterFlow
                     string lid = _leakLiquidNow[t];
                     _leakLiquid[t] = lid;
                     if (!fx) continue;
+                    var fed = elems.Find(x => x.showerTip == t);
+                    if (fed != null) { fx.StartShower(t, LeakPrefab(lid), fed.showerWidth, t.parent.GetComponent<SpriteRenderer>(), ShowerOrder); continue; }
                     bool hose = t.GetComponentInParent<CorrugatedHose>();
                     fx.StartLeakFx(t, LeakPrefab(lid), hose);
                 }
