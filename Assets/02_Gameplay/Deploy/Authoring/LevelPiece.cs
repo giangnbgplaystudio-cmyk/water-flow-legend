@@ -28,6 +28,8 @@ namespace WaterFlow
 
         /// <summary>Cỡ prefab đang vẽ (1 = một ô), theo scale người dùng đặt ở root prefab; miệng ống xa tâm ra theo. Khách: miệng đứng yên.</summary>
         [System.NonSerialized] public float size;
+        /// <summary>Mỗi miệng: khấc dời được (dưới nó là đoạn ống thẳng). Đặt lúc dựng hình (SceneBoard).</summary>
+        [System.NonSerialized] public bool[] slidable;
         float MouthScale => size > 0f && !ElementKinds.IsCustomer(data.kind) ? size : 1f;
 
         public Vector2 Pos => transform.localPosition;

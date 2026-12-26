@@ -146,7 +146,7 @@ namespace WaterFlow
 
         static void Copy(PortData[] from, List<PortData> to)
         {
-            foreach (var d in from) to.Add(new PortData { dir = d.dir, dx = d.dx, dy = d.dy });
+            foreach (var d in from) to.Add(new PortData { dir = d.dir, dx = d.dx, dy = d.dy, slide = d.slide });
         }
 
         /// <summary>Cổng ở rot 0 cho từng loại phần tử (tub: 1 hoặc 2 vòi, 0 = vòi ngang). shape: loại ống trong PipeShapes, loại bình trong TankShapes.</summary>

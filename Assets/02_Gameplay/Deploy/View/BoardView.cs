@@ -145,6 +145,8 @@ namespace WaterFlow
             public Transform[] leakAnchor;
             /// <summary>Customer: opening of its spout, +Y = the way the liquid leaves it (null: no spout); world width of the stream.</summary>
             public Transform showerTip;
+            /// <summary>Customer: served, as shown (ApplyFlowView).</summary>
+            public bool fed;
             public float showerWidth;
             public ElementView badge;
             public Tween rotTween;
@@ -567,6 +569,7 @@ namespace WaterFlow
             e.mouth = new Transform[np];
             e.leakAnchor = new Transform[np];
             e.offset0 = MatchMouths(go, d, K, e.mouth) * size;
+            FitArms(go, d, K, e.mouth);
             PipeWater.Thicken(go, PipeSize);
             go.transform.localScale = Vector3.one * e.scale;
             int lanes = Mathf.Max(1, np);
@@ -751,7 +754,7 @@ namespace WaterFlow
             {
                 var pd = d.ports[p];
                 Vector2 dv = DirVec(pd.dir);
-                Vector3 want = new Vector3(pd.dx * k, pd.dy * k, 0f);
+                Vector3 want = new Vector3(pd.dx * k, pd.dy * k, 0f) - (Vector3)(dv * (pd.slide * k));   // where the art has it; FitArms moves it
                 Transform best = null; float bd = float.MaxValue;
                 foreach (var t in cands)
                 {
@@ -768,6 +771,44 @@ namespace WaterFlow
             if (cnt > 0) sum /= cnt;
             sum.z = 0f;
             return sum;
+        }
+
+        /// <summary>Collars moved by hand in the Level Editor (PortData.slide): the collar goes to its port and the straight pipe that ends
+        /// under it gets longer or shorter with it. Call right after <see cref="MatchMouths"/>, prefab still at rotation 0.</summary>
+        public static void FitArms(GameObject go, ElementData d, float k, Transform[] mouth)
+        {
+            for (int p = 0; p < mouth.Length; p++)
+            {
+                float slide = d.ports[p].slide;
+                if (slide == 0f || !mouth[p]) continue;
+                Vector3 by = (Vector3)DirVec(d.ports[p].dir) * (slide * k);
+                var arms = ArmArt(go.transform, mouth[p].position, DirVec(d.ports[p].dir));
+                foreach (var sr in arms)
+                {
+                    float unit = Mathf.Abs(sr.transform.lossyScale.x);
+                    sr.size = new Vector2(Mathf.Max(0.05f, sr.size.x + slide * k / Mathf.Max(1e-4f, unit)), sr.size.y);
+                    // the liquid art is a child of its pipe art: it moves along with it
+                    if (!System.Array.Exists(arms, o => o != sr && sr.transform.IsChildOf(o.transform))) sr.transform.position += by * 0.5f;
+                }
+                mouth[p].position += by;
+            }
+        }
+
+        /// <summary>Straight (tiled) pipe art of a prefab that ends under the collar at <paramref name="mouth"/> (world), which opens
+        /// along <paramref name="dir"/>. Empty: an elbow, tee or cross ends there and the collar cannot be moved.</summary>
+        public static SpriteRenderer[] ArmArt(Transform root, Vector2 mouth, Vector2 dir)
+        {
+            var list = new List<SpriteRenderer>();
+            foreach (var sr in root.GetComponentsInChildren<SpriteRenderer>(true))
+            {
+                if (!sr.sprite || sr.drawMode != SpriteDrawMode.Tiled || !sr.sprite.name.StartsWith("pipe_straight") || PipeShadow.Is(sr)) continue;
+                Vector2 along = sr.transform.right;
+                if (Mathf.Abs(Vector2.Dot(along, dir)) < 0.9f) continue;
+                float half = 0.5f * sr.size.x * Mathf.Abs(sr.transform.lossyScale.x), wide = sr.size.y * Mathf.Abs(sr.transform.lossyScale.y);
+                Vector2 end = (Vector2)sr.transform.position + dir * half, off = mouth - end;
+                if (Mathf.Abs(Vector2.Dot(off, dir)) < wide && Mathf.Abs(off.x * dir.y - off.y * dir.x) < 0.25f * wide) list.Add(sr);
+            }
+            return list.ToArray();
         }
 
         /// <summary>Shows a tank's own liquid. The valve prefabs carry one corner-tank body (valve_lock: gas, valve_open_decoy:
@@ -1117,6 +1158,23 @@ namespace WaterFlow
             tip.localRotation = Quaternion.Euler(0f, 0f, bent ? -65f * side : 0f);
             e.showerTip = tip;
             e.showerWidth = cap.sprite.bounds.size.y * Mathf.Abs(e.mouth[0].lossyScale.y) * (bare ? ShowerWidthBare : ShowerWidth);
+        }
+
+        /// <summary>World box the stream of a customer's spout stays in: the inside of its frame, without a frame the picture itself.
+        /// It reaches up to the spout, wherever that is.</summary>
+        Rect ShowerBox(Elem e)
+        {
+            var frame = e.picture ? e.picture.Find(ElementPart.CustomerFrame) : null;
+            Bounds b;
+            if (frame && frame.TryGetComponent<SpriteRenderer>(out var sr) && sr.sprite)
+            {
+                b = sr.bounds;
+                b.Expand(new Vector3(-2f, -2f, 0f) * (CustomerFrameInset * Mathf.Min(b.size.x, b.size.y)));
+            }
+            else if (!e.picture || !TryBounds(e.picture.gameObject, out b, r => IsVfx(r.transform))) return default;
+            var box = Rect.MinMaxRect(b.min.x, b.min.y, b.max.x, b.max.y);
+            if (e.showerTip) { Vector2 tip = e.showerTip.position; box.yMax = Mathf.Max(box.yMax, tip.y + e.showerWidth); box.xMin = Mathf.Min(box.xMin, tip.x - e.showerWidth); box.xMax = Mathf.Max(box.xMax, tip.x + e.showerWidth); }
+            return box;
         }
 
         /// <summary>tank_mid in the ref layout: the bottle sits in a dark-blue framed box (its pipe runs out of the box).</summary>
@@ -2379,6 +2437,7 @@ namespace WaterFlow
                     if (e.anim) e.anim.Show(fed ? CustomerMood.Win : CustomerMood.Idle);
                     if (e.badge) e.badge.SetState(fed ? ElementState.Done : ElementState.WaitingOne);
                     if (fed && !was && live) HappyCount++;
+                    e.fed = fed;
                 }
                 else if (d.kind == ElementKinds.Joint && v)
                 {
@@ -2397,6 +2456,9 @@ namespace WaterFlow
             }
             UpdateLeaks(flow);
         }
+
+        /// <summary>Every customer has got its liquid and shows it (the front has arrived).</summary>
+        public bool CustomersHappy => !elems.Exists(e => ElementKinds.IsCustomer(e.d.kind) && !e.fed);
 
         /// <summary>A customer is still being filled (CustomerAnim.preWin).</summary>
         public bool CustomerFilling => elems.Exists(e => e.anim && e.anim.Filling);
@@ -2516,7 +2578,7 @@ namespace WaterFlow
                     _leakLiquid[t] = lid;
                     if (!fx) continue;
                     var fed = elems.Find(x => x.showerTip == t);
-                    if (fed != null) { fx.StartShower(t, LeakPrefab(lid), fed.showerWidth, t.parent.GetComponent<SpriteRenderer>(), ShowerOrder); continue; }
+                    if (fed != null) { fx.StartShower(t, LeakPrefab(lid), fed.showerWidth, t.parent.GetComponent<SpriteRenderer>(), ShowerOrder, ShowerBox(fed)); continue; }
                     bool hose = t.GetComponentInParent<CorrugatedHose>();
                     fx.StartLeakFx(t, LeakPrefab(lid), hose);
                 }
@@ -2643,26 +2705,11 @@ namespace WaterFlow
         }
 
         /// <summary>
-        /// How far a dragged hose gives when it is pulled that way (pull: from its fixed end). Short in the open, but pulled
-        /// towards a port it can be plugged into it always reaches that port.
+        /// How far a dragged hose gives: its own length (HoseData.Reach), the same whichever way it is pulled and whatever ports are
+        /// free at the moment. It used to be shorter in the open and longer towards a port it could go into, so the same hose came
+        /// out longer after a joint had been turned.
         /// </summary>
-        float FreeLength(Hose hv, Vector2 pull)
-        {
-            if (hv.d.maxLength > 0f) return hv.d.maxLength * K;
-            Vector2 rest = hv.rope.RestWorld - hv.rope.firstPoint.position, from = AnchorWorld(hv.d.id);
-            float open = Mathf.Max(HoseSettings.FreeStretch * rest.magnitude, HoseSettings.FreeStretchMin * PipeWorld), free = open;
-            int h = hv.d.id;
-            foreach (var t in Engine.GetPlugTargets(h)) Give(t.element, t.port);
-            if (Engine.State.eyeElement[h] >= 0) Give(Engine.State.eyeElement[h], Engine.State.eyePort[h]);
-            return free;
-
-            void Give(int e, int p)
-            {
-                Vector2 way = (Vector2)PlugPoint(h, e, p) - from;
-                float towards = Mathf.InverseLerp(HoseSettings.PortPullNone, HoseSettings.PortPullFull, Vector2.Angle(pull, way));
-                free = Mathf.Max(free, Mathf.Lerp(open, way.magnitude, towards));
-            }
-        }
+        float FreeLength(Hose hv, Vector2 pull) => hv.d.Reach * K;
 
         /// <summary>HoseMovementHandler.FixedUpdate: pos += (target - pos) * 0.22 per 0.02 s step. Done per drawn frame with the
         /// same speed, because fixed steps and frames do not line up and the dragged plug would shake.</summary>

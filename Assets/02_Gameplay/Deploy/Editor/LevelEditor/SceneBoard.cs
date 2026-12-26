@@ -323,7 +323,7 @@ namespace WaterFlow.EditorTools
         {
             var d = o.data;
             string id = BoardView.PrefabIdOf(d, Elements);
-            string key = id + (string.IsNullOrEmpty(d.liquid) ? "" : " " + d.liquid) + (d.kind == ElementKinds.Joint && d.valveOpen ? " open" : "") + (ElementKinds.IsCustomer(d.kind) ? d.inlet + " " + d.spout + " " + d.width + " mouth " + d.ports[0].dir + " " + d.ports[0].dx + " " + d.ports[0].dy + " " + string.Join("+", d.recipe) + " " + d.frame : "");
+            string key = id + (d.ports.Exists(q => q.slide != 0f) ? " slide " + string.Join(" ", d.ports.ConvertAll(q => q.slide.ToString("0.###"))) : "") + (string.IsNullOrEmpty(d.liquid) ? "" : " " + d.liquid) + (d.kind == ElementKinds.Joint && d.valveOpen ? " open" : "") + (ElementKinds.IsCustomer(d.kind) ? d.inlet + " " + d.spout + " " + d.width + " mouth " + d.ports[0].dir + " " + d.ports[0].dx + " " + d.ports[0].dy + " " + string.Join("+", d.recipe) + " " + d.frame : "");
             var def = Elements ? Elements.Find(id) : null;
             bool art = def != null && def.prefab2D;
             float size = art ? BoardView.SizeOf(def.prefab2D) : 1f;
@@ -351,6 +351,8 @@ namespace WaterFlow.EditorTools
             if (view) { view.ApplyAll(); BoardView.ShowTankLiquid(view, d, Elements); BoardView.ShowPipeState(view, d, d.valveOpen); }
             var mouth = new Transform[d.ports.Count];
             Vector3 shift = BoardView.MatchMouths(go, d, 1f, mouth);
+            BoardView.FitArms(go, d, 1f, mouth);
+            o.slidable = System.Array.ConvertAll(mouth, m => m && !ElementKinds.IsCustomer(d.kind) && BoardView.ArmArt(go.transform, m.position, m.right).Length > 0);
             PipeWater.Thicken(go, BoardView.PipeSize);
             if (ElementKinds.IsCustomer(d.kind)) {
                 BoardView.ShowNeed(go, d, Liquids.Find);

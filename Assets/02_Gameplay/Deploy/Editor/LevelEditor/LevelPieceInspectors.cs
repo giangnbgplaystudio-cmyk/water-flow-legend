@@ -24,6 +24,7 @@ namespace WaterFlow.EditorTools
                 GUILayout.FlexibleSpace();
             }
             if (ElementKinds.IsFree(d)) DrawCustomer(pieces, width);
+            else if (pieces.Count == 1) DrawCollars(pieces[0]);
             LevelPart to = null;
             if (ElementKinds.IsCustomer(d.kind))
                 foreach (var (title, parts) in LevelPart.CustomersByLevel())
@@ -33,6 +34,38 @@ namespace WaterFlow.EditorTools
                 }
             else to = LevelPart.Grid(width, LevelPart.ChoicesFor(d), d);
             if (to != null) { LevelWorld.Change(pieces, to); GUIUtility.ExitGUI(); }
+        }
+
+        static readonly string[] SideNames = { "phải", "trên", "trái", "dưới" };
+
+        /// <summary>Vị trí từng khấc (miệng ống) của mảnh: kéo ra xa hay vào gần dọc theo ống, khi khấc quá sát khấc khác hay sát nút xoay / van.
+        /// Chỉ khấc nằm cuối một đoạn ống thẳng mới dời được; khấc ở đầu khúc cong, chữ T, chữ thập thì đứng yên.</summary>
+        static void DrawCollars(LevelPiece o)
+        {
+            var d = o.data;
+            if (o.slidable == null || d.ports.Count == 0 || !Array.Exists(o.slidable, x => x)) return;
+            GUILayout.Label("Vị trí khấc (ô, 0 = như hình gốc)", EditorStyles.miniBoldLabel);
+            for (int p = 0; p < d.ports.Count && p < o.slidable.Length; p++)
+            {
+                if (!o.slidable[p]) continue;
+                var q = d.ports[p];
+                int side = Dir.Rotate(q.dir, o.Rot);
+                float arm = q.dx * Dir.Dx(q.dir) + q.dy * Dir.Dy(q.dir) - q.slide;
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    EditorGUI.BeginChangeCheck();
+                    float v = EditorGUILayout.Slider(new GUIContent("Khấc " + SideNames[side], "Dời khấc này dọc theo ống: số dương ra xa tâm mảnh, số âm vào gần. Vòi gắn ở khấc đi theo."),
+                        q.slide, Mathf.Min(0f, LevelEdit.ShortestArm - arm), LevelEdit.LongestSlide);
+                    bool reset = GUILayout.Button("Gốc", EditorStyles.miniButton, GUILayout.Width(44f));
+                    if (EditorGUI.EndChangeCheck() || reset)
+                    {
+                        int port = p;
+                        Undo.RecordObject(o, "Dời khấc");
+                        LevelEdit.SlidePort(d, port, reset ? 0f : v);
+                        SceneView.RepaintAll();
+                    }
+                }
+            }
         }
 
         static readonly string[] Sides = { "Dưới", "Trên", "Trái", "Phải" }, SidesDragged = { "Dưới", "Trên", "Trái", "Phải", "Tự kéo" };

@@ -92,6 +92,8 @@ namespace WaterFlow
         [Header("Hide / next level")]
         public float screenHideDelay = 1.5f;     // RECOVERED: DOVirtual.DelayedCall(screenHideDelay, DoFade)
         public float fadeTime = 0.3f;            // ESTIMATED: CustomFade.FadeInOut timing not traced
+        [Tooltip("Colour the screen fades through on the way to the next level (the blue of this screen).")]
+        public Color fadeColor = new Color32(11, 190, 255, 255);
         public AudioClip fireworks;              // RECOVERED: fireworks = TotalLevelCompleted (played on show)
         public AudioClip confettiDropSound;      // RECOVERED: confettiDropSound = WinBells06 (ESTIMATED: played with the stars)
         [Tooltip("Next level. No persistent listener -> reload the active scene (ESTIMATED stand-in for LevelService.NextLevel).")]
@@ -294,12 +296,9 @@ namespace WaterFlow
             }
         }
 
-        /// <summary>ESTIMATED stand-in for CustomFade.FadeInOut(onFadeIn: next level).</summary>
-        void DoFade()
-        {
-            if (screenGroup) screenGroup.DOFade(0f, fadeTime).SetLink(gameObject).OnComplete(NextLevel);
-            else NextLevel();
-        }
+        /// <summary>ESTIMATED stand-in for CustomFade.FadeInOut(onFadeIn: next level): the screen goes to one colour, the next level is
+        /// loaded behind it, and only then it clears. Fading this screen out first showed the finished level again for a moment.</summary>
+        void DoFade() => ScreenFade.Through(fadeColor, fadeTime, NextLevel);
 
         void NextLevel()
         {
@@ -310,5 +309,53 @@ namespace WaterFlow
         }
 
         void Play(AudioClip c) { if (c && sfx) sfx.PlayOneShot(c); }
+    }
+
+    /// <summary>Full-screen colour over everything that lives through a scene load: in, do the change, out. It runs on its own clock
+    /// (the scene load kills the tweens of the scene it leaves).</summary>
+    public class ScreenFade : MonoBehaviour
+    {
+        /// <summary>Seconds the colour stays after the change: a loaded scene builds its level in its first frames.</summary>
+        const float Hold = 0.12f;
+
+        UnityEngine.UI.Image _img;
+        System.Action _change;
+        float _time, _t;
+        int _phase;   // 0 in, 1 hold, 2 out
+
+        public static void Through(Color color, float time, System.Action change)
+        {
+            var go = new GameObject("ScreenFade", typeof(Canvas), typeof(GraphicRaycaster));
+            DontDestroyOnLoad(go);
+            var canvas = go.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = short.MaxValue;
+            var img = new GameObject("Colour", typeof(Image)).GetComponent<Image>();
+            img.transform.SetParent(go.transform, false);
+            var rt = img.rectTransform;
+            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = rt.offsetMax = Vector2.zero;
+            color.a = 0f;
+            img.color = color;   // it takes the taps meanwhile
+            var fade = go.AddComponent<ScreenFade>();
+            fade._img = img; fade._change = change; fade._time = Mathf.Max(0.01f, time);
+        }
+
+        void Update()
+        {
+            _t += Mathf.Min(Time.unscaledDeltaTime, 0.05f);   // a long frame (the scene load) does not eat the fade
+            var c = _img.color;
+            if (_phase == 0)
+            {
+                c.a = Mathf.Clamp01(_t / _time);
+                if (_t >= _time) { _phase = 1; _t = 0f; c.a = 1f; _img.color = c; _change?.Invoke(); return; }
+            }
+            else if (_phase == 1) { if (_t >= Hold) { _phase = 2; _t = 0f; } }
+            else
+            {
+                c.a = 1f - Mathf.Clamp01(_t / _time);
+                if (_t >= _time) { Destroy(gameObject); return; }
+            }
+            _img.color = c;
+        }
     }
 }

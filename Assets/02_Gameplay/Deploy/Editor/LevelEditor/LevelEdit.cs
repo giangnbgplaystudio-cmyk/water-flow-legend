@@ -101,6 +101,19 @@ namespace WaterFlow.EditorTools
             e.solvedRot = e.rot;
         }
 
+        /// <summary>Khấc dời nhiều nhất chừng này ô ra xa tâm; vào gần thì đoạn ống còn lại ít nhất ShortestArm.</summary>
+        public const float LongestSlide = 1.5f, ShortestArm = 0.2f;
+
+        /// <summary>Dời khấc ở miệng p dọc theo ống: slide ô so với hình gốc của mảnh (+ ra xa tâm). Miệng ống dời theo, vòi gắn ở đó đi theo.</summary>
+        public static void SlidePort(ElementData e, int p, float slide)
+        {
+            var q = e.ports[p];
+            float dx = Dir.Dx(q.dir), dy = Dir.Dy(q.dir), arm = (q.dx * dx + q.dy * dy) - q.slide;   // gốc: từ tâm tới khấc dọc theo ống
+            slide = (float)Math.Round(Math.Min(LongestSlide, Math.Max(slide, Math.Min(0f, ShortestArm - arm))), 2);
+            q.dx += dx * (slide - q.slide); q.dy += dy * (slide - q.slide);
+            q.slide = slide;
+        }
+
         /// <summary>Miệng mới ứng với miệng cũ sau khi mảnh đổi loại: đúng chỗ cũ, không có thì cùng hướng. -1 = không còn.</summary>
         public static int MatchPort(List<PortData> was, int port, List<PortData> now)
         {

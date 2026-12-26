@@ -131,6 +131,9 @@ namespace WaterFlow
         public int dir;
         public float dx;
         public float dy;
+        /// <summary>Khấc ở miệng này đã dời ra xa tâm (+) hay vào gần (−) chừng này ô so với hình gốc của mảnh, đặt tay trong Level Editor;
+        /// dx / dy đã tính cả phần này. Đoạn ống thẳng tới khấc dài / ngắn theo (BoardView.FitArms).</summary>
+        [OmitZero] public float slide;
     }
 
     /// <summary>LevelJsonWriter bỏ qua field này khi bằng 0 hoặc chuỗi rỗng (file level cũ không phải ghi lại).</summary>

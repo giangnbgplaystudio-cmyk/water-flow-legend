@@ -299,6 +299,9 @@ namespace WaterFlow
             }
         }
 
+        /// <summary>Longest the game waits for the water to arrive after the last move (seconds).</summary>
+        const float ClearWaitMax = 20f;
+
         IEnumerator ClearRoutine()
         {
             Phase = GamePhase.Clearing;
@@ -306,9 +309,10 @@ namespace WaterFlow
             Timer.OnPuzzleCleared();
             if (hud) { hud.SetStages(_puzzles.Count, PuzzleIndex + 1, true); hud.PulseTime(); }
             // the puzzle completes once the last pipe is full (front arrived), then 0.1 s
-            float waitUntil = Time.time + 4f;
             yield return new WaitForSeconds(0.25f);   // let the last snap land
-            while (!board.FlowSettled && Time.time < waitUntil) yield return null;
+            // The PERFECT card closes in on a customer: it comes only once every customer shows its happy picture. A long way
+            // from the tank takes the water more than a few seconds; the limit is only there so a bug cannot hold the game.
+            for (float t = 0f; t < ClearWaitMax && !(board.FlowSettled && board.CustomersHappy); t += Time.deltaTime) yield return null;
             for (float t = 0f; t < 4f && !autoMode && board.CustomerFilling; t += Time.deltaTime) yield return null;
             yield return new WaitForSeconds(0.1f);
             if (VfxAudio.Instance) VfxAudio.Instance.PlayPuzzleComplete();

@@ -252,11 +252,13 @@ namespace WaterFlow
         /// <summary>Liquid pours out of a customer's spout into the picture, as long as the customer is fed (original: VFX_Shower_&lt;liquid&gt;
         /// at the final ShowerConnector). Same particles as the leak of that liquid; StopLeak ends it. tip: +Y = out of the spout.
         /// order: sorting order of the top layer.</summary>
-        public void StartShower(Transform tip, GameObject prefab, float width, SpriteRenderer spout, int order)
+        /// <param name="box">World box the drops stay in (ShowerClip), zero size = anywhere.</param>
+        public void StartShower(Transform tip, GameObject prefab, float width, SpriteRenderer spout, int order, Rect box = default)
         {
             if (!tip || !prefab || _leaks.ContainsKey(tip)) return;
             var go = Instantiate(prefab, tip, false);
             _leaks[tip] = go;
+            if (box.width > 0f && box.height > 0f) go.AddComponent<ShowerClip>().box = box;
             if (go.TryGetComponent<LeakFx>(out var fx)) fx.OnShower(width);
             SortUnder(go, spout.sortingLayerID, order);
             PlayAll(go);
